@@ -51,6 +51,7 @@
   }
   function aprBtn(a) { return a === 'approved' ? '<span class="pill good">approve</span>' : a === 'rejected' ? '<span class="pill bad">reject</span>' : '<span class="pill warn">approval baaki</span>'; }
 
+  function catName(id) { var l = (S.data && S.data.workcats) || [], n = id === 'mech' ? 'Mechanical' : id === 'civil' ? 'Civil' : id; l.forEach(function (x) { if (x.id === id) n = x.name; }); return n; }
   function party(id) { return S.data.parties.filter(function (p) { return p.id === id; })[0]; }
 
   /* "Kaam ho gaya" ki chhoti screen ke liye details */
@@ -74,7 +75,7 @@
     return '<label>' + esc(label) + '<select name="' + name + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val == null ? '' : val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
   }
   function purgePanel(col, r, what, lost) {
-    return '<h3>' + esc(r.name) + ' ko hamesha ke liye hatayein</h3><div class="note bad"><b>Dhyan:</b> ye wapas nahi aayega. Hat jayega: ' + esc(lost) + '. Purane mahine ke report / total badal sakte hain. Pehle Excel download kar lein. Sirf kaam band karna ho to "Edit" me Halat = Band karein (itihaas bacha rehta hai).</div><form data-form="purge" class="grid"><input type="hidden" name="col" value="' + col + '"><input type="hidden" name="id" value="' + esc(r.id) + '">' + fld('confirm', 'Confirm ke liye poora naam likhein: ' + r.name, '', { req: 1 }) + '<div class="msg" id="msg" role="alert"></div><div class="row"><button class="btn bad" type="submit">Haan, hamesha ke liye hatayein</button><button class="btn sec" type="button" data-act="closepanel">Band karein</button></div></form>';
+    return '<h3>' + esc(r.name) + ' ko hamesha ke liye hatayein</h3><div class="note bad"><b>Dhyan:</b> ye wapas nahi aayega. Hat jayega: ' + esc(lost) + '. Purane mahine ke report / total badal sakte hain. Pehle Excel download kar lein. Sirf kaam band karna ho to "Edit" me Halat = Band karein (itihaas bacha rehta hai).</div><p class="sm">Surakshit delete 2 kadam me hota hai: (1) neeche poora naam likhkar <b>"OTP bhejein"</b> dabayein, (2) admin ki email par aaya 6 ank ka OTP daalkar delete karein. Bina OTP kuch delete nahi hota.</p><form data-form="purge" class="grid"><input type="hidden" name="col" value="' + col + '"><input type="hidden" name="id" value="' + esc(r.id) + '">' + fld('confirm', 'Poora naam likhein: ' + r.name, '', { req: 1 }) + '<div class="row"><button class="btn sec" type="button" data-act="purgeotp">OTP bhejein</button></div>' + fld('otp', 'Email par aaya OTP (6 ank)', '', { inputmode: 'numeric', auto: 'one-time-code', req: 1 }) + '<div class="msg" id="msg" role="alert"></div><div class="row"><button class="btn bad" type="submit">Haan, OTP ke saath hamesha ke liye hatayein</button><button class="btn sec" type="button" data-act="closepanel">Band karein</button></div></form>';
   }
   function partyOpts(blank) { return (blank ? [['', blank]] : []).concat(S.data.parties.filter(function (p) { return p.active !== false; }).map(function (p) { return [p.id, p.name]; })); }
   function staffOpts(blank) { return [['', blank || '— koi nahi —']].concat(S.data.staff.map(function (s) { return [s.id, s.name]; })); }
@@ -165,7 +166,7 @@
       ctx: function () {
         var d = S.data, cat = d.catalog || [], sites = [], seen = {}, teams = {};
         (d.worklogs || []).forEach(function (l) { var k = l.partyId + '|' + l.site; if (!seen[k]) { seen[k] = 1; sites.push({ partyId: l.partyId, site: l.site }); } teams[l.team] = 1; });
-        return { parties: d.parties.filter(function (p) { return p.model !== 'labour'; }), works: cat.filter(function (x) { return x.kind === 'work'; }), labour: cat.filter(function (x) { return x.kind === 'labour'; }), sites: sites, teams: Object.keys(teams), today: d.today, catalog: cat, staff: d.staff,
+        return { cats: d.workcats || [], parties: d.parties.filter(function (p) { return p.model !== 'labour'; }), works: cat.filter(function (x) { return x.kind === 'work'; }), labour: cat.filter(function (x) { return x.kind === 'labour'; }), sites: sites, teams: Object.keys(teams), today: d.today, catalog: cat, staff: d.staff,
           rateOf: function (wid, pid) { var p = d.parties.filter(function (x) { return x.id === pid; })[0], o = (p && p.workRates || []).filter(function (r) { return r.workId === wid; })[0], w = cat.filter(function (x) { return x.id === wid; })[0]; return o ? +o.rate || 0 : (w ? +w.rate || 0 : 0); },
           lrate: function (id) { var w = cat.filter(function (x) { return x.id === id; })[0]; return w ? +w.rate || 0 : 0; } };
       },
@@ -176,6 +177,8 @@
       del: async function (id) { await api('POST', '/api/admin/work-del', { id: id }); await load(); P.toast('Entry hata di'); },
       excel: function (logs) { if (!logs.length) { P.toast('Is mahine koi kaam darj nahi'); return; } xbook(window.A2ZWork.sheets(logs, window.A2ZWork.host.ctx()), 'A2Z-daily-kaam'); },
       catSave: async function (item) { if (!item.id) delete item.id; await api('POST', '/api/admin/save', { col: 'catalog', item: item }); await load(); P.toast('\u2713 List me save ho gaya'); },
+      catKind: async function (o) { await api('POST', '/api/admin/cat-save', o); await load(); P.toast('\u2713 Kaam ka prakar save ho gaya'); },
+      catKindDel: async function (id) { await api('POST', '/api/admin/cat-del', { id: id }); await load(); P.toast('Prakar hata diya'); },
       catDel: async function (id) { await api('POST', '/api/admin/delete', { col: 'catalog', id: id }); await load(); P.toast('List se hata diya'); },
       seed: async function () { var r = await api('POST', '/api/admin/catalog-seed', {}); await load(); P.toast(r.added + ' naye kaam / labour jude. Ab rate bharein.'); }
     };
@@ -184,7 +187,7 @@
 
   /* party ka commission kise jata hai */
   function modelLine(p) {
-    var catTag = p.category ? '<div class="xs"><span class="pill">' + (p.category === 'mech' ? 'Mechanical kaam' : 'Civil kaam') + '</span>' + (p.company ? ' Company: <b>' + esc(p.company) + '</b>' : '') + '</div>' : '';
+    var catTag = p.category ? '<div class="xs"><span class="pill">' + (catName(p.category) + ' kaam') + '</span>' + (p.company ? ' Company: <b>' + esc(p.company) + '</b>' : '') + '</div>' : '';
     return catTag + modelLine2(p);
   }
   function modelLine2(p) {
@@ -492,7 +495,23 @@
     return h;
   };
   async function secLoad() { S.sec = await api('GET', '/api/admin/sec-data'); if (S.data) S.data.sec = S.sec.counts; render(); }
-  V.agr = function () { return '<h2>Agreement / Forms</h2><div class="note">Company, staff, labour aur gaadi-kiraye ke agreement ke namoone. PDF print karein ya Word me badal kar bharein. Ye files staff panel (aur company ke liye public site ke Terms page) par bhi dikhti hain.</div>' + (window.A2ZAgr ? window.A2ZAgr.html('admin') : ''); };
+  function newForms() { return ((S.data && S.data.forms) || []).filter(function (f) { return f.status === 'new'; }).length; }
+  function formWho(f) { if (f.src === 'staff') { var st = staff(f.staffId); return 'Staff: ' + (st ? st.name : '(hata diya gaya)'); } return 'Website (party)'; }
+  V.agr = function () {
+    var all = (S.data && S.data.forms) || [], fl = S.formF || 'all', sh = all.filter(function (f) { return fl === 'all' || f.status === fl; }), A = window.A2ZAgr;
+    var h = '<h2>Agreement / Forms</h2><div class="note">Neeche chaaron agreement ke blank namoone hain. Party aur staff ye form website par hi bharkar bhejte hain: wo yahin "Aaye hue forms" me aate hain, bhari hui scan file Google Drive ke "A2Z Agreements" folder me jati hai. <b>Manzoor</b> karne par email sirf us party ko jati hai (staff ko kabhi nahi).</div>' + (A ? A.html('admin') : '');
+    h += '<h3>Aaye hue forms</h3><div class="row">' + [['all', 'Sab (' + all.length + ')']].concat(Object.keys(A.status).map(function (k) { return [k, A.status[k][0] + ' (' + all.filter(function (f) { return f.status === k; }).length + ')']; })).map(function (x) { return '<button class="btn sm ' + (fl === x[0] ? '' : 'sec') + '" data-act="formf" data-f="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '<button class="btn sm sec" data-act="xforms">Excel</button></div>';
+    if (!sh.length) return h + '<div class="card mu">Abhi koi form nahi aaya.</div>';
+    h += '<div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Form</th><th>Naam</th><th>Kisne bheja</th><th>File</th><th>Halat</th><th></th></tr></thead><tbody>' + sh.map(function (f) {
+      var open = S.formOpen === f.id;
+      return '<tr><td>' + P.dd(String(f.createdAt).slice(0, 10)) + '</td><td>' + esc(A.title(f.ftype)) + '</td><td class="b">' + esc(f.name) + '</td><td>' + esc(formWho(f)) + '</td><td>' + ((f.files || []).length || '-') + '</td><td>' + A.statusPill(f.status) + '</td><td><button class="btn sm sec" data-act="formopen" data-id="' + esc(f.id) + '">' + (open ? 'Band' : 'Kholein') + '</button></td></tr>' +
+        (open ? '<tr><td colspan="7"><div class="card">' + A.detail(f) + '<p class="sm mu">' + esc(f.phone ? 'Mobile: ' + f.phone : '') + (f.email ? ' · Email: ' + f.email : '') + (f.mailedAt ? ' · Manzoori ki email party ko ja chuki hai' : '') + '</p>' +
+          ((f.files || []).length ? '<div class="row">' + f.files.map(function (x, i) { return '<button class="btn sm sec" data-act="formfile" data-id="' + esc(f.id) + '" data-i="' + i + '">⬇ ' + esc(x.name) + ' (' + Math.round(x.size / 1024) + ' KB)</button>'; }).join('') + '</div>' : '') +
+          '<label>Note / sandesh (party ko manzoori email me jayega)<input data-fnote="' + esc(f.id) + '" maxlength="300" value="' + esc(f.note || '') + '"></label>' +
+          '<div class="row"><button class="btn sm" data-act="formset" data-id="' + esc(f.id) + '" data-st="approved">✓ Manzoor' + (f.src === 'pub' && f.email ? ' (party ko email jayegi)' : '') + '</button><button class="btn sm sec" data-act="formset" data-id="' + esc(f.id) + '" data-st="seen">Dekha gaya</button><button class="btn sm sec" data-act="formset" data-id="' + esc(f.id) + '" data-st="rejected">Mana karein</button><button class="btn sm sec" data-act="formprint" data-id="' + esc(f.id) + '">Print / PDF</button><button class="btn sm bad" data-act="formdel" data-id="' + esc(f.id) + '">Hatayein</button></div></div></td></tr>' : '');
+    }).join('') + '</tbody></table></div>';
+    return h;
+  };
   V.help = function () { return '<h2>Madad (Help) - A2Z Sahayak</h2><div class="note">Website me jo bhi kaam hote hain (form kahan milega, hazri kaise bharein, paisa kaise chukayein...) uska step-by-step tareeka poochhein. Gupt cheezein (password, OTP, SETUP_CODE) ye kabhi nahi batata.</div><div id="helpBox"></div>'; };
   V.money = function () {
     var d = S.data, r = d.report, m = money(), h = '<div class="row between"><h2>Hisaab: kitna aaya, kitna jana hai (' + P.monthName(S.month) + ')</h2><div class="row"><button class="btn sec" data-act="xall">Sab kuch Excel me</button><button class="btn" data-act="panel" data-k="advance">+ Advance</button></div></div>';
@@ -661,12 +680,12 @@
     if (!works.length) return '<div class="note span-all">Daily Kaam me is party ke kaam ka alag rate likhna ho to pehle "Daily Kaam" tab me kaam ki list bharein.</div>';
     var mine = {}; (p.workRates || []).forEach(function (r) { mine[r.workId] = r.rate; });
     return '<div class="card span-all"><h4>Daily Kaam: is party ke kaam ke rate</h4><div class="note">Khali chhodne par list wala rate lagta hai. Is party ke liye alag rate ho to yahan likhein.</div><div class="scroll"><table><thead><tr><th>Kaam</th><th>List ka rate</th><th>Is party ka rate (₹ per ikai)</th></tr></thead><tbody>' +
-      works.map(function (w) { return '<tr><td>' + esc(w.name) + ' <span class="xs mu">' + esc(w.category === 'civil' ? 'Civil' : 'Mech') + ' · ' + esc(w.unit) + '</span></td><td class="n">' + (w.rate ? inr(w.rate) : 'tay nahi') + '</td><td><input class="wr" data-id="' + esc(w.id) + '" type="number" min="0" step="any" value="' + (mine[w.id] == null ? '' : esc(mine[w.id])) + '"></td></tr>'; }).join('') + '</tbody></table></div></div>';
+      works.map(function (w) { return '<tr><td>' + esc(w.name) + ' <span class="xs mu">' + esc(catName(w.category)) + ' · ' + esc(w.unit) + '</span></td><td class="n">' + (w.rate ? inr(w.rate) : 'tay nahi') + '</td><td><input class="wr" data-id="' + esc(w.id) + '" type="number" min="0" step="any" value="' + (mine[w.id] == null ? '' : esc(mine[w.id])) + '"></td></tr>'; }).join('') + '</tbody></table></div></div>';
   }
   var PANELS = {
     party: function (id) {
       var p = id ? party(id) : ((S.panel && S.panel.preset) || { name: '', phone: '', contact: '', address: '', gstin: '', billPct: '', basisDays: '', payDays: '', rates: [], active: true });
-      return '<h3>' + (id ? 'Party edit' : 'Nayi party') + '</h3><form data-form="party" class="grid" data-model="' + esc(p.model || '') + '"><input type="hidden" name="id" value="' + esc(id || '') + '">' + fld('name', 'Party / Company ka naam', p.name, { req: 1 }) + fld('contact', 'Contact person', p.contact) + fld('phone', 'Mobile', p.phone, { type: 'tel' }) + fld('email', 'Email (reminder ke liye)', p.email, { type: 'email' }) + fld('gstin', 'GSTIN', p.gstin) + fld('address', 'Pata', p.address) + sel('category', 'Kaam ka prakar (is party ki ye entry kiske liye)', [['', 'Dono / tay nahi'], ['civil', 'Civil kaam'], ['mech', 'Mechanical kaam']], p.category || '') + fld('company', 'Company ka naam (ek hi company ki civil + mechanical entry jodne ke liye)', p.company || '') + '<div class="note span-all">Agar ek hi company hame civil aur mechanical dono kaam de, to <b>dono ke liye alag entry</b> banayein (jaise "Sany Civil" aur "Sany Mechanical"). Har entry ka rate, kaam ka tarika, labour rate aur commission alag rahega. Party card par "Isi company ka doosra kaam" dabane se jankari apne-aap bhar jati hai.</div>' +
+      return '<h3>' + (id ? 'Party edit' : 'Nayi party') + '</h3><form data-form="party" class="grid" data-model="' + esc(p.model || '') + '"><input type="hidden" name="id" value="' + esc(id || '') + '">' + fld('name', 'Party / Company ka naam', p.name, { req: 1 }) + fld('contact', 'Contact person', p.contact) + fld('phone', 'Mobile', p.phone, { type: 'tel' }) + fld('email', 'Email (reminder ke liye)', p.email, { type: 'email' }) + fld('gstin', 'GSTIN', p.gstin) + fld('address', 'Pata', p.address) + sel('category', 'Kaam ka prakar (is party ki ye entry kiske liye)', [['', 'Dono / tay nahi']].concat(((S.data && S.data.workcats) || [{ id: 'civil', name: 'Civil' }, { id: 'mech', name: 'Mechanical' }]).map(function (x) { return [x.id, x.name + ' kaam']; })), p.category || '') + fld('company', 'Company ka naam (ek hi company ki civil + mechanical entry jodne ke liye)', p.company || '') + '<div class="note span-all">Agar ek hi company hame civil aur mechanical dono kaam de, to <b>dono ke liye alag entry</b> banayein (jaise "Sany Civil" aur "Sany Mechanical"). Har entry ka rate, kaam ka tarika, labour rate aur commission alag rahega. Party card par "Isi company ka doosra kaam" dabane se jankari apne-aap bhar jati hai.</div>' +
         fld('billPct', 'Is party ka commission % (khali = default)', p.billPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('basisDays', 'Mahine ke din (sirf mahine-wale rate me)', p.basisDays, { type: 'number', min: 1, max: 31 }) + fld('payDays', 'Payment ke din (khali = default)', p.payDays, { type: 'number', min: 0 }) +
         sel('active', 'Halat', [['true', 'Chalu'], ['false', 'Band']], String(p.active !== false)) +
         modelBox(p) +
@@ -773,7 +792,7 @@
       if (o.amount > row.left + 0.5) throw new Error('Baaki sirf ' + inr(row.left) + ' hai. Isse zyada nahi chukaya ja sakta.');
       await save('payments', { kind: o.key.slice(0, i), refId: o.key.slice(i + 1), month: S.month, amount: o.amount, date: o.date, mode: o.mode, note: o.note });
     },
-    purge: async function (f) { var o = collect(f); var r = await api('POST', '/api/admin/purge', { col: o.col, id: o.id, confirm: o.confirm }); S.panel = null; await load(); P.toast('Hamesha ke liye hata diya' + (r && r.lost ? '' : '')); },
+    purge: async function (f) { var o = collect(f); var r = await api('POST', '/api/admin/purge', { col: o.col, id: o.id, confirm: o.confirm, otp: o.otp }); S.panel = null; await load(); P.toast('Hamesha ke liye hata diya' + (r && r.lost ? '' : '')); },
     partyadv: async function (f) { var o = collect(f); await save('receipts', { partyId: o.partyId, month: String(o.date).slice(0, 7), amount: o.amount, date: o.date, note: o.note, kind: 'advance' }); },
     receipt: async function (f) { var o = collect(f); await save('receipts', { partyId: o.partyId, month: S.month, amount: o.amount, date: o.date, note: o.note }); },
     expense: async function (f) { var o = collect(f); await save('expenses', { month: S.month, category: o.category, label: o.label, amount: o.amount }); },
@@ -795,7 +814,7 @@
   function keepScroll() { var e = $('#hzs'); S.hzKeep = e ? e.scrollLeft : null; }
   function render() {
     shell(true);
-    $('#tabs').innerHTML = TABS.map(function (t) { return '<button data-act="tab" data-id="' + t[0] + '" aria-current="' + (t[0] === S.tab) + '">' + t[1] + (t[0] === 'sec' && S.data.sec && S.data.sec.n ? ' <span class="pill bad">' + S.data.sec.n + '</span>' : '') + (t[0] === 'enq' && newEnq() ? ' <span class="pill warn">' + newEnq() + '</span>' : '') + (t[0] === 'appr' && S.data.pendingCount ? ' <span class="pill warn">' + S.data.pendingCount + '</span>' : '') + '</button>'; }).join('');
+    $('#tabs').innerHTML = TABS.map(function (t) { return '<button data-act="tab" data-id="' + t[0] + '" aria-current="' + (t[0] === S.tab) + '">' + t[1] + (t[0] === 'sec' && S.data.sec && S.data.sec.n ? ' <span class="pill bad">' + S.data.sec.n + '</span>' : '') + (t[0] === 'enq' && newEnq() ? ' <span class="pill warn">' + newEnq() + '</span>' : '') + (t[0] === 'agr' && newForms() ? ' <span class="pill warn">' + newForms() + '</span>' : '') + (t[0] === 'appr' && S.data.pendingCount ? ' <span class="pill warn">' + S.data.pendingCount + '</span>' : '') + '</button>'; }).join('');
     $('#month').value = S.month;
     var pn = S.panel ? '<div class="panel" id="panel">' + PANELS[S.panel.k](S.panel.id) + '</div>' : '';
     var ae = document.activeElement, keep = ae && ae.id === 'fq' ? ae.selectionStart : null;
@@ -910,6 +929,18 @@
     xledger: function () { var L = S.ledger; if (!L) return; var rows = [['Party', 'Kul bill', 'Advance mila', 'Payment mila', 'Abhi bacha (baaki)']]; L.rows.forEach(function (x) { rows.push([x.name, x.bill, x.advances, x.payments, x.balance]); });
       var ad = [['Party', 'Tarikh', 'Advance rakam', 'Note']]; L.rows.forEach(function (x) { x.advList.forEach(function (a) { ad.push([x.name, a.date ? P.dd(a.date) : '', a.amount, a.note]); }); });
       xbook([{ name: 'Party hisaab', rows: rows, widths: [28, 16, 16, 16, 20], title: 'Party Ledger (Total Bill - Advance - Payment)', totalHeaders: ['Kul bill', 'Advance mila', 'Payment mila', 'Abhi bacha (baaki)'] }, { name: 'Advance list', rows: ad, widths: [28, 14, 16, 40], title: 'Party Advance Entries', totalHeaders: ['Advance rakam'] }], 'A2Z-party-hisaab'); },
+    formf: function (b) { S.formF = b.dataset.f; render(); },
+    formopen: function (b) { S.formOpen = S.formOpen === b.dataset.id ? null : b.dataset.id; render(); },
+    formset: async function (b) { var id = b.dataset.id, inp = document.querySelector('[data-fnote="' + id + '"]'), r = await api('POST', '/api/admin/form-set', { id: id, status: b.dataset.st, note: inp ? inp.value : undefined }); await load(); P.toast(r.mailed ? 'Manzoor ho gaya; party ko email bhej di' : 'Halat badal di'); },
+    formfile: async function (b) { var r = await api('POST', '/api/admin/form-file', { id: b.dataset.id, idx: +b.dataset.i }), bin = atob(r.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); P.download(u, r.name, r.mime); },
+    formdel: async function (b) { if (S.armed !== b) { arm(b, 'Pakka hatayein? (file bhi Drive se hat jayegi)'); return; } await api('POST', '/api/admin/form-del', { id: b.dataset.id }); S.armed = null; S.formOpen = null; await load(); P.toast('Form hata diya'); },
+    formprint: function (b) {
+      var f = ((S.data && S.data.forms) || []).filter(function (x) { return x.id === b.dataset.id; })[0]; if (!f) return;
+      var w = window.open('', '_blank'); if (!w) { P.toast('Popup band hai: browser me allow karein'); return; }
+      w.document.write('<!doctype html><meta charset="utf-8"><title>' + esc(window.A2ZAgr.title(f.ftype)) + '</title><style>body{font:14px/1.5 Arial,sans-serif;max-width:780px;margin:24px auto;padding:0 16px;color:#111}h1{font-size:20px;margin:0}h4{margin:18px 0 6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee;width:34%}.n{text-align:right}.sig{margin-top:60px;display:flex;justify-content:space-between}.sig div{border-top:1px solid #000;padding-top:4px;width:40%;text-align:center}</style><h1>A2Z Build Tech (All Type Manpower Supplier)</h1><div>Vivek Nagar, Ward 19, Maihar (M.P.) - 485771</div><h2>' + esc(window.A2ZAgr.title(f.ftype)) + '</h2><div>Form ki tarikh: ' + esc(String(f.createdAt).slice(0, 10)) + ' · ' + esc(formWho(f)) + '</div>' + window.A2ZAgr.detail(f).replace(/<table class="agr-detail">/, '<table>') + '<div class="sig"><div>Pehla paksh (A2Z Build Tech)</div><div>Doosra paksh</div></div>');
+      w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 300);
+    },
+    xforms: function () { var rows = [['Tarikh', 'Form', 'Naam', 'Mobile', 'Email', 'Kisne bheja', 'Halat', 'Note', 'File']]; (S.data.forms || []).forEach(function (f) { rows.push([P.dd(String(f.createdAt).slice(0, 10)), window.A2ZAgr.title(f.ftype), f.name, f.phone, f.email, formWho(f), (window.A2ZAgr.status[f.status] || [f.status])[0], f.note, (f.files || []).length]); }); xbook([{ name: 'Agreement forms', rows: rows, widths: [14, 36, 28, 14, 28, 20, 12, 30, 8], title: 'Agreement Forms', total: false }], 'A2Z-agreement-forms'); },
     enqf: function (b) { S.enq = b.dataset.f; render(); },
     enqdel: async function (b) { if (!window.confirm('Ye enquiry hamesha ke liye hata dein?')) return; await api('POST', '/api/admin/enq-del', { id: b.dataset.id }); await load(); P.toast('Enquiry hata di'); },
     pwdone: async function (b) { await api('POST', '/api/admin/pwreset-done', { id: b.dataset.id }); await load(); P.toast('Request band ki'); },
@@ -974,6 +1005,11 @@
     apattall: async function () { var items = S.data.approvals.att.map(function (x) { return { candId: x.candId, month: x.month }; }); await api('POST', '/api/admin/att-approve', { items: items }); await load(); P.toast(items.length + ' hazri approve ho gayi'); },
     aprq: async function (b) { await api('POST', '/api/admin/request-decide', { id: b.dataset.id }); await load(); P.toast('Naya rate lag gaya'); },
     rjrq: async function (b) { await api('POST', '/api/admin/request-decide', { id: b.dataset.id, ok: false }); await load(); P.toast('Request mana kar di'); },
+    purgeotp: async function (b) {
+      var f = b.closest('form'), o = collect(f), m = f.querySelector('#msg'); m.textContent = '';
+      try { b.disabled = true; var r = await api('POST', '/api/admin/purge-otp', { col: o.col, id: o.id, confirm: o.confirm }); P.toast('OTP bheja gaya: ' + (r.sent || 'admin email')); m.textContent = 'OTP ' + (r.sent || 'admin email') + ' par bheja gaya (5 minute chalega). Wo OTP neeche daalein.'; m.className = 'msg ok'; }
+      catch (e) { m.textContent = e.message; m.className = 'msg'; } finally { b.disabled = false; }
+    },
     closepanel: function () { S.panel = null; S.pph = ''; S.pdocs = {}; render(); },
     open: function (b) { S.open[b.dataset.id] = !S.open[b.dataset.id]; render(); },
     logout: async function () { try { await api('POST', '/api/admin/logout', {}); } catch (e) { /* ignore */ } S.data = null; loginScreen(); },

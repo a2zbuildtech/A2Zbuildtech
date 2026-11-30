@@ -165,6 +165,7 @@ V.contact=function(){
 /* ---------- server (Apps Script) se baat: enquiry bhejna, rate lena ---------- */
 function apiUrl(){var u=(window.A2Z_CONFIG&&window.A2Z_CONFIG.API_URL)||'';return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)?u:''}
 function post(a,body){var u=apiUrl();if(!u||!window.fetch)return Promise.reject(new Error('no server'));return fetch(u,{method:'POST',cache:'no-store',body:JSON.stringify(Object.assign({a:a},body||{}))}).then(function(r){return r.json()}).then(function(j){if(!j||(j._s&&j._s>=400))throw new Error((j&&j.error)||'server error');return j})}
+window.A2ZAgrHost={pub:function(b){return post('public/form',b)}};
 FORMS.quote=function(f,fd){
   var q={id:uid(),date:new Date(Date.now()+330*60000).toISOString().slice(0,10),name:fd.get('name'),phone:fd.get('phone'),work:fd.get('work'),msg:fd.get('msg')};
   var text='Quote request for A2Z Build Tech\nName: '+q.name+'\nPhone: '+q.phone+'\nWork: '+q.work+'\nDetails: '+q.msg;

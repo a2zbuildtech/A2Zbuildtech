@@ -181,3 +181,28 @@ form:not([data-type="office"]) .m-office{display:none}
 
 .btn.bad{background:transparent;color:var(--bad);border:1px solid var(--bad)}
 .note.bad{border-left:3px solid var(--bad)}
+.msg.ok{color:var(--ok)}
+
+/* ---- Agreement forms (online bharna) ---- */
+.agr-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.agr-form h3{margin:0 0 6px}
+.agr-fs{border:1px solid var(--ln);border-radius:8px;margin:14px 0;padding:12px 14px;min-width:0}
+.agr-fs legend{font-weight:700;padding:0 6px;color:var(--st)}
+.agr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px}
+.agr-grid label,.agr-fs>label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;min-width:0}
+.agr-grid input,.agr-grid select,.agr-grid textarea,.agr-row input{font:inherit;padding:9px 10px;border:1px solid var(--ln);border-radius:6px;background:var(--sf);color:var(--fg);min-width:0;width:100%}
+.agr-grid .span-all,.agr-agree{grid-column:1/-1}
+.agr-agree{flex-direction:row!important;align-items:flex-start;gap:8px!important}
+.agr-agree input{width:auto;margin-top:3px}
+.agr-req{color:var(--bad);font-weight:700}
+.agr-rows{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.agr-row{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:8px}
+@media(max-width:560px){.agr-row{grid-template-columns:1fr 1fr}.agr-row input:nth-child(3){grid-column:1/-1}}
+.agr-files{list-style:none;margin:8px 0 0;padding:0}
+.agr-files li{padding:4px 0;font-size:13.5px}
+.agr-done{border-left:4px solid var(--ok)}
+.agr-detail{width:100%;border-collapse:collapse;margin:8px 0}
+.agr-detail th{text-align:left;width:38%;color:var(--mu);font-weight:600;vertical-align:top;padding:5px 8px 5px 0}
+.agr-detail td{padding:5px 0;word-break:break-word}
+.agr-note{margin-top:12px}
+.msg.ok{color:var(--ok)}

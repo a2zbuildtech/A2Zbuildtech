@@ -108,7 +108,17 @@
     S.duty.gps = true; S.duty.err = ''; if (S.tab === 'duty') render();
     return window.A2ZDuty.pos(false).then(function (p) { S.duty.pos = p; S.duty.gps = false; S.duty.err = ''; }).catch(function (e) { S.duty.pos = null; S.duty.gps = false; S.duty.err = e.message; }).then(function () { if (S.tab === 'duty') render(); });
   }
-  function agrView() { return '<h2>Agreement / Forms</h2><div class="note">Agreement ke namoone. Candidate / labour ke joining ke liye "Labour Joining Form", company ke liye "Manpower Supply Agreement" print karein.</div>' + (window.A2ZAgr ? window.A2ZAgr.html('staff') : ''); }
+  function agrView() {
+    if (!S.myForms && !S.myFormsBusy) loadMyForms();
+    return '<h2>Agreement / Forms</h2><div class="note">Agreement form yahin website par bharkar seedha admin ko bhej sakte hain (download / print / mail ki zaroorat nahi). Chahein to blank PDF / Word download karke bharein aur bhari hui copy form ke saath laga dein.</div>' + (window.A2ZAgr ? window.A2ZAgr.html('staff') : '') + '<h3>Meri bheji hui forms</h3><div id="myForms">' + myFormsHtml() + '</div>';
+  }
+  function myFormsHtml() {
+    var l = S.myForms; if (!l) return '<div class="mu sm">Dekh rahe hain...</div>'; if (!l.length) return '<div class="mu sm">Abhi aapne koi form nahi bheja.</div>';
+    return '<div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Form</th><th>Naam</th><th>Halat</th></tr></thead><tbody>' + l.map(function (f) { return '<tr><td>' + P.dd(String(f.createdAt).slice(0, 10)) + '</td><td>' + esc(window.A2ZAgr.title(f.ftype)) + '</td><td>' + esc(f.name) + '</td><td>' + window.A2ZAgr.statusPill(f.status) + (f.note ? '<div class="xs mu">' + esc(f.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  async function loadMyForms() { S.myFormsBusy = true; try { var r = await api('POST', '/api/staff/forms', {}); S.myForms = r.forms || []; } catch (e) { S.myForms = []; } S.myFormsBusy = false; var el = document.getElementById('myForms'); if (el) el.innerHTML = myFormsHtml(); }
+  window.A2ZAgrHost = { staff: function (b) { return api('POST', '/api/staff/form', b); } };
+  window.A2ZAgr && (window.A2ZAgr.onSent = function () { S.myForms = null; loadMyForms(); });
   function helpView() { return '<h2>Madad (Help) - A2Z Sahayak</h2><div class="note">Koi bhi kaam samajh na aaye to yahan poochhein; step-by-step bataya jayega.</div><div id="helpBox"></div>'; }
   function pendingCands() { return S.view.candidates.filter(function (c) { return c.approval === 'pending'; }).length; }
   function k(l, v) { return '<div class="card"><span class="lbl">' + esc(l) + '</span><span class="kpi">' + v + '</span></div>'; }
