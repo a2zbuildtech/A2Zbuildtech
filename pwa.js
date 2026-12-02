@@ -21,24 +21,25 @@
      Ye sab password khanon par apne-aap lagta hai (admin, staff aur main website), isliye is file me hai. */
   var EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   var EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19C5 19 1 12 1 12a19 19 0 0 1 5-5.9M9.9 5.2A10.4 10.4 0 0 1 12 5c7 0 11 7 11 7a19 19 0 0 1-2.2 3.2M14.1 14.1A3 3 0 1 1 9.9 9.9"/><path d="M1 1l22 22"/></svg>';
-  function hide(inp, btn) { if (inp.type !== 'password') { inp.type = 'password'; } btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-label', 'Password dikhayein'); btn.title = 'Password dikhayein'; btn.innerHTML = EYE; }
+  /* Eye ka niyam: eye dabate hi password dikhna chahiye aur jab tak dobara eye na dabaein, dikhta rahe.
+     (Pehle 20 second baad ya app badalne par apne-aap chhup jata tha, jisse "kabhi dikhta hai kabhi nahi" lagta tha.) */
+  function hide(inp, btn) { btn._shown = false; if (inp.type !== 'password') { inp.type = 'password'; } btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-label', 'Password dikhayein'); btn.title = 'Password dikhayein'; btn.innerHTML = EYE; }
+  function show(inp, btn) { btn._shown = true; if (inp.type !== 'text') { inp.type = 'text'; } btn.setAttribute('aria-pressed', 'true'); btn.setAttribute('aria-label', 'Password chhupayein'); btn.title = 'Password chhupayein'; btn.innerHTML = EYE_OFF; }
   function wrapOne(inp) {
     if (inp.getAttribute('data-eye') || !inp.parentNode) return;
     inp.setAttribute('data-eye', '1');
     var w = document.createElement('span'); w.className = 'pwwrap';
     inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
     var b = document.createElement('button'); b.type = 'button'; b.className = 'pweye'; b.tabIndex = 0; hide(inp, b); w.appendChild(b);
-    var timer = 0;
     b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    b.addEventListener('click', function () {
-      if (inp.type === 'password') {
-        inp.type = 'text'; b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', 'Password chhupayein'); b.title = 'Password chhupayein'; b.innerHTML = EYE_OFF;
-        clearTimeout(timer); timer = setTimeout(function () { hide(inp, b); }, 20000);   // 20 second baad apne-aap chhup jata hai
-      } else { clearTimeout(timer); hide(inp, b); }
-      try { inp.focus(); } catch (e) {}
+    b.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();   // <label> ke andar hone par label dobara click na bheje
+      if (b._shown) hide(inp, b); else show(inp, b);
+      try { inp.focus(); var n = inp.value.length; if (inp.setSelectionRange) inp.setSelectionRange(n, n); } catch (x) {}
     });
-    var f = inp.form; if (f) f.addEventListener('submit', function () { clearTimeout(timer); hide(inp, b); }, true);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(timer); hide(inp, b); } });
+    /* agar browser / koi aur code dikhate samay type wapas 'password' kar de, to dobara 'text' kar do */
+    try { new MutationObserver(function () { if (b._shown && inp.type === 'password') inp.type = 'text'; else if (!b._shown && inp.type === 'text') inp.type = 'password'; }).observe(inp, { attributes: true, attributeFilter: ['type'] }); } catch (x) {}
+    var f = inp.form; if (f) f.addEventListener('reset', function () { hide(inp, b); });
   }
   var queued = false;
   function scan() { queued = false; var l = document.querySelectorAll('input[type="password"]:not([data-eye])'); for (var i = 0; i < l.length; i++) wrapOne(l[i]); }

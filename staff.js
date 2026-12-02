@@ -272,9 +272,15 @@
       '<label>Note (zaruri nahi)<input data-af="note" maxlength="100" value="' + esc(f.note || '') + '"></label></div><div class="msg" id="advmsg" role="alert"></div>' +
       '<div class="row"><button class="btn" data-act="advsave">Advance save karein</button><button class="btn sec" data-act="advcancel">Band karein</button></div></div>';
   }
+  /* Payment slip: mahina poora hone par (agle mahine ki 1 tarikh se) hi khulti hai */
+  function slipBtn(v) {
+    var today = (v.duty && v.duty.today) || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    if (window.A2ZSlip && window.A2ZSlip.available(S.month, today)) return '<button class="btn" data-act="slip">Payment slip (PDF)</button>';
+    return '<span class="note nomg">Payment slip ' + (window.A2ZSlip ? window.A2ZSlip.nextMonthFirst(S.month).split('-').reverse().join('-') : '') + ' se milegi</span>';
+  }
   function hisaabView() {
     var v = S.view, t = v.totals;
-    return '<div class="row between noprint"><h2>Mera hisaab (' + P.monthName(S.month) + ')</h2><button class="btn sec" data-act="print">Print</button></div>' + summary() +
+    return '<div class="row between noprint"><h2>Mera hisaab (' + P.monthName(S.month) + ')</h2><div class="row gap8">' + slipBtn(v) + '<button class="btn sec" data-act="print">Print</button></div></div>' + summary() +
       '<h3>Party-wise</h3><div class="card scroll"><table><thead><tr><th>Party</th><th class="n">Candidates</th><th class="n">Din</th><th class="n">Candidates ka wage</th><th class="n">Commission</th><th class="n">GST</th><th class="n">Net</th></tr></thead><tbody>' +
       (v.byParty.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="n">' + p.candidates + '</td><td class="n">' + nf(p.days) + '</td><td class="n">' + inr(p.pay) + '</td><td class="n">' + inr(p.commission) + '</td><td class="n">' + inr(p.gst) + '</td><td class="n">' + inr(p.net) + '</td></tr>'; }).join('') || '<tr><td colspan="7" class="mu">Abhi koi hisaab nahi</td></tr>') +
       '<tr class="tot"><td>Kul</td><td class="n">' + t.candidates + '</td><td class="n">' + nf(t.days) + '</td><td class="n">' + inr(t.pay) + '</td><td class="n">' + inr(t.commission) + '</td><td class="n">' + inr(t.gst) + '</td><td class="n">' + inr(t.net) + '</td></tr></tbody></table></div>' +
@@ -397,6 +403,7 @@
       try { var r = await api('POST', '/api/staff/hazri-save', { month: S.month, items: ids.map(function (id) { return { candId: id, marks: dr.marks[id] }; }) }); S.view = r.view; S.hz = null; render(); P.toast('Hazri save ho gayi. Admin approve karega.'); }
       catch (e) { b.disabled = false; P.toast(e.message); }
     },
+    slip: function () { var v = S.view, today = (v.duty && v.duty.today) || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); if (window.A2ZSlip && window.A2ZSlip.available(S.month, today)) window.A2ZSlip.open(v, today); },
     print: function () { window.print(); }
   };
 
