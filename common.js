@@ -59,15 +59,17 @@
   /* Apps Script se baat: har request POST {a:'kaam', ...data, t:admin token, st:staff token}.
      Purane REST jaise naam (GET /api/admin/data?month=..) yahan action me badal jate hain. */
   var TKEY = 'a2z_admin_token';
+  C.hasAdminToken = function () { return !!tget(); };
   /* login tab tak rahe jab tak logout na karein: localStorage me rakhte hain (refresh / naya tab / mobile band-khol par bhi) */
   function tget() { try { return localStorage.getItem(TKEY) || sessionStorage.getItem(TKEY) || ''; } catch (e) { return ''; } }
   function tset(v) { try { if (v) { localStorage.setItem(TKEY, v); } else { localStorage.removeItem(TKEY); sessionStorage.removeItem(TKEY); } } catch (e) { try { if (v) sessionStorage.setItem(TKEY, v); else sessionStorage.removeItem(TKEY); } catch (x) { /* ignore */ } } }
-  C.api = async function (method, url, body, headers) {
+  C.api = async function (method, url, body, headers, opt) {
+    var quiet = !!(opt && opt.silent);
     var cfg = window.A2Z_CONFIG || {}, base = cfg.API_URL || '';
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(base)) throw new Error('config.js me Apps Script ka link (API_URL) abhi daala nahi gaya. Guide dekhein.');
     var u = String(url).replace(/^\/api\//, ''), qi = u.indexOf('?'), action = qi < 0 ? u : u.slice(0, qi), q = {};
     if (qi >= 0) u.slice(qi + 1).split('&').forEach(function (p) { var kv = p.split('='); q[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); });
-    var r, j = null; busyOn();
+    var r, j = null; if (!quiet) busyOn();
     try {
       if (action === 'health') r = await fetch(base, { method: 'GET', cache: 'no-store' });
       else {
@@ -77,15 +79,73 @@
         r = await fetch(base, { method: 'POST', cache: 'no-store', body: JSON.stringify(payload) });   // content-type nahi: "simple request", Google ke liye zaruri
       }
       j = await r.json();
-    } catch (e) { busyOff(); throw new Error('Server se connect nahi ho pa raha. Internet jaanchein ya thodi der baad koshish karein.'); }
-    busyOff();
+    } catch (e) { if (!quiet) busyOff(); var ne = new Error('Server se connect nahi ho pa raha. Internet jaanchein ya thodi der baad koshish karein.'); ne.offline = true; throw ne; }
+    if (!quiet) busyOff();
     if (!j || typeof j !== 'object') throw new Error('Server ka jawab samajh nahi aaya');
     var code = j._s || 200;
-    if (action === 'admin/verify' && code === 200 && j.token) { tset(j.token); delete j.token; }
-    if (action === 'admin/logout' || (action === 'admin/password' && code === 200)) tset('');
-    if (code === 401 && /^admin\//.test(action) && action !== 'admin/login' && action !== 'admin/verify' && action !== 'admin/password' && action !== 'admin/contact') tset('');
+    if (action === 'admin/verify' && code === 200 && j.token) { C.snap.clear('admin:'); tset(j.token); delete j.token; }
+    if (action === 'admin/logout' || (action === 'admin/password' && code === 200)) { tset(''); C.snap.clear('admin:'); }
+    if (code === 401 && /^admin\//.test(action) && action !== 'admin/login' && action !== 'admin/verify' && action !== 'admin/password' && action !== 'admin/contact') { tset(''); C.snap.clear('admin:'); }
     if (code >= 400) { var err = new Error(j.error || ('Galti ' + code)); err.status = code; err.errors = j.errors; throw err; }
     return j;
+  };
+
+
+  /* ---------- Chhota database (IndexedDB) : aakhri data phone me, taaki app khulte hi turant dikhe ----------
+     C.snap.get(key) / set(key, data) / clear(prefix). Purane version ka data ya kharab data apne-aap ignore hota hai.
+     Logout / login badalne par saaf. Jahan IndexedDB na ho wahan localStorage. */
+  C.SNAP_V = 'v28';
+  var snapP = null;
+  function snapOpen() {
+    if (snapP) return snapP;
+    snapP = new Promise(function (res) {
+      try { var q = indexedDB.open('a2z_snap', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); }; q.onsuccess = function () { res(q.result); }; q.onerror = function () { res(null); }; q.onblocked = function () { res(null); }; } catch (e) { res(null); }
+    });
+    return snapP;
+  }
+  function snapOk(r) { return r && r.v === C.SNAP_V && r.d && typeof r.d === 'object' ? r : null; }
+  C.snap = {
+    get: function (k) {
+      return snapOpen().then(function (db) {
+        if (!db) { try { return snapOk(JSON.parse(localStorage.getItem('a2z_snap:' + k) || 'null')); } catch (e) { return null; } }
+        return new Promise(function (res) { try { var r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = function () { res(snapOk(r.result)); }; r.onerror = function () { res(null); }; } catch (e) { res(null); } });
+      }).catch(function () { return null; });
+    },
+    set: function (k, d) {
+      var rec = { t: Date.now(), v: C.SNAP_V, d: d };
+      return snapOpen().then(function (db) {
+        if (!db) { try { localStorage.setItem('a2z_snap:' + k, JSON.stringify(rec)); } catch (e) { /* jagah kam: koi baat nahi */ } return; }
+        return new Promise(function (res) { try { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(rec, k); tx.oncomplete = tx.onerror = tx.onabort = function () { res(); }; } catch (e) { res(); } });
+      }).catch(function () {});
+    },
+    clear: function (prefix) {
+      try { Object.keys(localStorage).forEach(function (x) { if (x.indexOf('a2z_snap:' + (prefix || '')) === 0) localStorage.removeItem(x); }); } catch (e) { /* ignore */ }
+      return snapOpen().then(function (db) {
+        if (!db) return;
+        return new Promise(function (res) {
+          try { var tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), q = st.openCursor();
+            q.onsuccess = function () { var c = q.result; if (c) { if (!prefix || String(c.key).indexOf(prefix) === 0) c.delete(); c.continue(); } };
+            tx.oncomplete = tx.onerror = tx.onabort = function () { res(); }; } catch (e) { res(); }
+        });
+      }).catch(function () {});
+    }
+  };
+  /* kone ki chhoti patti: naya data aa raha hai / taaza / offline. Click ya kaam me rukawat nahi. */
+  var syncT = null;
+  function hhmm(ts) {
+    var d = new Date(ts), n = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    return d.toDateString() === n.toDateString() ? t : ('0' + d.getDate()).slice(-2) + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + t;
+  }
+  C.sync = function (state, ts) {
+    var el = document.getElementById('syncchip');
+    if (!state) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'syncchip'; el.className = 'syncchip'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    clearTimeout(syncT); el.className = 'syncchip ' + state;
+    var when = ts ? hhmm(ts) : '';
+    el.textContent = state === 'syncing' ? ('🔄 Naya data aa raha hai…' + (when ? ' (abhi aakhri data: ' + when + ')' : ''))
+      : state === 'offline' ? ('📴 Internet nahi — aakhri data dikh raha hai' + (when ? ' (' + when + ' ka)' : '') + '. Internet aate hi apne-aap update hoga.')
+      : ('✓ Taaza data' + (when ? ' · ' + when : ''));
+    if (state === 'ok') syncT = setTimeout(function () { var e2 = document.getElementById('syncchip'); if (e2 && e2.className.indexOf('ok') > -1) e2.remove(); }, 2500);
   };
 
   C.copy = function (text) {

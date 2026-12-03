@@ -33,14 +33,33 @@
     return h + '<p class="xs mu">Ye page sirf dekhne ke liye hai. Staff / candidate ki nijji jankari yahan nahi dikhti.</p>';
   }
   function xbook(sheets, name) { P.download(A2ZXlsx.writeBook(sheets.map(function (s) { return { name: s.name, rows: s.rows, title: s.title }; }), { period: P.monthName(S.month) }), name + '-' + S.month + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
+  function paint(d) {
+    S.d = d; if (KIND === 'party') $('#who').textContent = d.party.name;
+    var y = window.scrollY; $('#app').innerHTML = KIND === 'acct' ? acctView(d) : partyView(d); window.scrollTo(0, y);
+  }
+  var vbusy = false;
   async function load() {
     if (!/^[0-9a-f]{32}$/.test(TOKEN)) { $('#app').innerHTML = '<div class="card"><b>Link adhoora hai.</b> Admin se poora link maangein.</div>'; return; }
+    var key = 'view:' + KIND + ':' + TOKEN + ':' + S.month, shown = false, at = 0;
+    if (!S.d || S.shownKey !== key) {
+      var r = await P.snap.get(key);
+      if (r && r.d && (KIND === 'acct' ? r.d.invoices : r.d.party)) { try { paint(r.d); S.shownKey = key; shown = true; at = r.t; P.sync('syncing', r.t); } catch (e) { /* kharab purana data: seedha naya lenge */ } }
+    }
+    if (vbusy) return; vbusy = true;
     try {
-      S.d = await P.api('POST', '/api/' + (KIND === 'acct' ? 'portal/acct' : 'portal/party'), { vt: TOKEN, month: S.month });
-      if (KIND === 'party') $('#who').textContent = S.d.party.name;
-      $('#app').innerHTML = KIND === 'acct' ? acctView(S.d) : partyView(S.d);
-    } catch (e) { $('#app').innerHTML = '<div class="card"><b>' + esc(e.message) + '</b></div>'; }
+      var d = await P.api('POST', '/api/' + (KIND === 'acct' ? 'portal/acct' : 'portal/party'), { vt: TOKEN, month: S.month }, null, { silent: shown });
+      if (key !== 'view:' + KIND + ':' + TOKEN + ':' + S.month) return;
+      P.snap.set(key, d); S.shownKey = key;
+      if (JSON.stringify(d) !== JSON.stringify(S.d)) paint(d);
+      P.sync(shown ? 'ok' : null, Date.now());
+    } catch (e) {
+      if (shown && e.offline) P.sync('offline', at);
+      else { if (!e.offline) P.snap.clear('view:' + KIND + ':' + TOKEN); P.sync(null); $('#app').innerHTML = '<div class="card"><b>' + esc(e.message) + '</b></div>'; }
+    } finally { vbusy = false; }
   }
+  setInterval(function () { if (!document.hidden && navigator.onLine !== false && S.d) load(); }, 120000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.d) load(); });
+  window.addEventListener('online', function () { if (S.d) load(); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-v]') : null; if (!b || !S.d) return; var w = b.getAttribute('data-v');
     if (w === 'inv') { var inv = S.d.invoices.filter(function (i) { return i.id === b.getAttribute('data-id'); })[0]; if (inv) A2ZInvoice.view(inv, S.d.company || {}); }

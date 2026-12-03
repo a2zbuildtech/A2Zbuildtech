@@ -87,12 +87,18 @@
   async function boot() {
     $('#month').value = S.month;
     try {
+      if (P.hasAdminToken()) {
+        /* login pehle se hai: aakhri data turant dikhao, naya peeche se aata rahe. Pehli baar (data nahi) to seedha data mangao (health / me ke alag round-trip nahi). */
+        if (await showSnap()) return;
+        return await load();
+      }
       var h = await api('GET', '/api/health');
       if (h.needsSetup) return setupScreen();
-      var me = await api('GET', '/api/admin/me');
-      if (me.user) return load();
       loginScreen();
-    } catch (e) { $('#app').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; }
+    } catch (e) {
+      if (e && e.status === 401) return loginScreen();
+      $('#app').innerHTML = '<div class="note warn">' + esc(e.message) + (e && e.offline ? '<br>Pehli baar ke liye internet chahiye. Ek baar khulne ke baad aakhri data offline bhi dikhega.' : '') + '</div>';
+    }
   }
   function shell(on) { $('#tabs').classList.toggle('hide', !on); $('#topTools').classList.toggle('hide', !on); }
 
@@ -105,7 +111,7 @@
       '<div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Account banayein</button></form></div>';
   }
   function loginScreen() {
-    shell(false); S.challenge = null;
+    shell(false); S.challenge = null; P.sync(null);
     $('#app').innerHTML = '<div class="sheet login"><h2>Admin login</h2><form data-form="login" class="grid">' + fld('user', 'Username', '', { req: 1, auto: 'username' }) +
       '<label>Password<input name="pass" type="password" required autocomplete="current-password"></label><div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Aage badhein, OTP email par bhejein</button></form></div>';
   }
@@ -117,9 +123,66 @@
   }
 
   async function load() {
+    S.ver = (S.ver || 0) + 1;
     S.data = await api('GET', '/api/admin/data?month=' + S.month);
+    S.snapAt = Date.now(); snapSave(); S.pend = null; P.sync(null);
     S.hz = null; S.hzKeep = null; S.ledger = null;
     render();
+  }
+
+  /* ---------- aakhri data turant + peeche se chupke update (phone me chhota database) ---------- */
+  var bgBusy = '', bgTimer = null, bgOn = false;
+  function snapKey(m) { return 'admin:' + (m || S.month); }
+  function snapSave(m, d) { if (d || S.data) P.snap.set(snapKey(m), d || S.data); }
+  function resetView() { S.hz = null; S.hzKeep = null; S.ledger = null; }
+  async function showSnap() {
+    var r = await P.snap.get(snapKey()); if (!r) return false;
+    try { S.data = r.d; S.snapAt = r.t; resetView(); render(); }
+    catch (e) { S.data = null; P.snap.clear('admin:'); return false; }
+    P.sync('syncing', r.t); startBg(); bgLoad(); return true;
+  }
+  async function loadFast() {
+    var r = await P.snap.get(snapKey());
+    if (r) { try { S.data = r.d; S.snapAt = r.t; resetView(); render(); P.sync('syncing', r.t); bgLoad(); return; } catch (e) { S.data = null; } }
+    await load();
+  }
+  /* user kuch likh raha ho / panel khula ho to screen mat badlo, thodi der baad badlo */
+  function busyUI() {
+    if (S.panel || S.tab === 'help') return true;
+    if (S.hz && S.hz.dirty && Object.keys(S.hz.dirty).length) return true;
+    var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest && ae.closest('#app')) return true;
+    if (document.querySelector('.imged-ov, #slipmodal, #doneBox, .modal')) return true;
+    if (S.dstate && (S.dstate.view || S.dstate.close)) return true;
+    return false;
+  }
+  function applyData(d) {
+    if (JSON.stringify(d) === JSON.stringify(S.data)) return;
+    var y = window.scrollY; S.data = d; resetView(); render(); window.scrollTo(0, y);
+  }
+  function applyPend() {
+    if (!S.pend) return;
+    if (busyUI()) { setTimeout(applyPend, 6000); return; }
+    var d = S.pend; S.pend = null; applyData(d); P.sync('ok', S.snapAt);
+  }
+  async function bgLoad() {
+    var month = S.month; if (!S.data || bgBusy === month) return; bgBusy = month;
+    var v0 = S.ver || 0;
+    try {
+      var d = await api('GET', '/api/admin/data?month=' + month, null, null, { silent: true });
+      if (month !== S.month || (S.ver || 0) !== v0 || !S.data) return;       // beech me mahina badla ya koi kaam hua: ye purana jawab hai, chhod do
+      S.snapAt = Date.now(); snapSave(month, d);
+      if (busyUI()) { S.pend = d; setTimeout(applyPend, 6000); } else { S.pend = null; applyData(d); P.sync('ok', S.snapAt); }
+    } catch (e) {
+      if (e && e.status === 401) { S.data = null; P.sync(null); loginScreen(); P.toast('Login ka samay khatam ho gaya. Dobara login karein.'); }
+      else P.sync('offline', S.snapAt);
+    } finally { if (bgBusy === month) bgBusy = ''; }
+  }
+  function startBg() {
+    if (bgOn) return; bgOn = true;
+    bgTimer = setInterval(function () { if (!document.hidden && navigator.onLine !== false && S.data) bgLoad(); }, 120000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && S.data) bgLoad(); });
+    window.addEventListener('online', function () { if (S.data) bgLoad(); });
+    window.addEventListener('offline', function () { if (S.data) P.sync('offline', S.snapAt); });
   }
 
   /* ---------- views ---------- */
@@ -1203,7 +1266,7 @@
     }
     if (t.id === 'remText') { var a = $('#waBtn'); if (a && S.panel) { var p = party(S.panel.id); a.href = P.waLink(p.phone, t.value); } }
   });
-  $('#month').addEventListener('change', function (e) { if (/^\d{4}-\d{2}$/.test(e.target.value)) { S.month = e.target.value; guard(load)(); } });
+  $('#month').addEventListener('change', function (e) { if (/^\d{4}-\d{2}$/.test(e.target.value)) { S.month = e.target.value; S.pend = null; guard(loadFast)(); } });
 
   boot();
 })();

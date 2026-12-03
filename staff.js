@@ -29,6 +29,7 @@
 
   /* ---------- login / registration ---------- */
   function loginScreen(msg) {
+    P.snap.clear('staff:'); P.sync(null);
     S.screen = 'login'; setTopbar(false); $('#who').textContent = 'A2Z Build Tech'; $('#whoSub').textContent = 'Staff panel';
     showPage('<div class="panel login"><h2>Staff login</h2>' + (msg ? '<div class="note warn">' + esc(msg) + '</div>' : '') +
       '<label>Staff ID (jaise A2Z-S-0001) ya mobile number<input id="lid" autocomplete="username" maxlength="40"></label>' +
@@ -54,13 +55,68 @@
 
   /* ---------- load ---------- */
   async function load() {
+    S.ver = (S.ver || 0) + 1;
     try { S.view = await api('GET', '/api/staff/me?month=' + S.month); }
     catch (e) {
-      if (!LINK && e.status === 401) { tset(''); TOKEN = ''; loginScreen('Login ka samay khatam ho gaya. Dobara login karein.'); return; }
-      setTopbar(false); showPage('<div class="note warn"><b>Ye kaam nahi kar raha.</b><br>' + esc(e.message) + '</div>' + (LINK ? '' : '<button class="btn" data-act="backlogin">Login par jayein</button>')); return;
+      if (!LINK && e.status === 401) { tset(''); TOKEN = ''; P.snap.clear('staff:'); loginScreen('Login ka samay khatam ho gaya. Dobara login karein.'); return; }
+      setTopbar(false); showPage('<div class="note warn"><b>Ye kaam nahi kar raha.</b><br>' + esc(e.message) + (e.offline ? '<br>Pehli baar ke liye internet chahiye. Ek baar khulne ke baad aakhri data offline bhi dikhega.' : '') + '</div>' + (LINK ? '' : '<button class="btn" data-act="backlogin">Login par jayein</button>')); return;
     }
+    S.snapAt = Date.now(); snapSave(); S.pend = null; P.sync(null);
+    paintApp(); pingSync();
+  }
+  function paintApp() {
     S.screen = 'app'; $('#who').textContent = S.view.staff.name; $('#whoSub').textContent = (TYPE[S.view.staff.type] || 'Staff') + (S.view.staff.serial ? ' · ' + S.view.staff.serial : '');
-    setTopbar(true); $('#month').value = S.month; S.hz = null; render(); pingSync();
+    setTopbar(true); $('#month').value = S.month; S.hz = null; render();
+  }
+
+  /* ---------- aakhri data turant + peeche se chupke update (phone me chhota database) ---------- */
+  var bgBusy = '', bgOn = false;
+  function snapKey(m) { return 'staff:' + (m || S.month); }
+  function snapSave(m, d) { if (!LINK && (d || S.view)) P.snap.set(snapKey(m), d || S.view); }
+  async function showSnap() {
+    if (LINK) return false;
+    var r = await P.snap.get(snapKey()); if (!r || !r.d.staff) return false;
+    try { S.view = r.d; S.snapAt = r.t; paintApp(); }
+    catch (e) { S.view = null; P.snap.clear('staff:'); return false; }
+    P.sync('syncing', r.t); startBg(); bgLoad(); pingSync(); return true;
+  }
+  async function loadFast() { if (await showSnap()) return; await load(); }
+  function busyUI() {
+    if (S.tab === 'help') return true;
+    if (S.hz && S.hz.dirty && Object.keys(S.hz.dirty).length) return true;
+    var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+    if (document.querySelector('.imged-ov, #slipmodal, #doneBox, .modal')) return true;
+    if (S.duty && (S.duty.view || S.duty.photo || S.duty.busy)) return true;
+    return false;
+  }
+  function applyView(v) {
+    if (JSON.stringify(v) === JSON.stringify(S.view)) return;
+    var y = window.scrollY; S.view = v; paintApp(); window.scrollTo(0, y);
+  }
+  function applyPend() {
+    if (!S.pend) return;
+    if (busyUI()) { setTimeout(applyPend, 6000); return; }
+    var v = S.pend; S.pend = null; applyView(v); P.sync('ok', S.snapAt);
+  }
+  async function bgLoad() {
+    var month = S.month; if (!S.view || S.screen !== 'app' || bgBusy === month) return; bgBusy = month;
+    var v0 = S.ver || 0;
+    try {
+      var v = await api('GET', '/api/staff/me?month=' + month, null, null, { silent: true });
+      if (month !== S.month || (S.ver || 0) !== v0 || S.screen !== 'app') return;
+      S.snapAt = Date.now(); snapSave(month, v);
+      if (busyUI()) { S.pend = v; setTimeout(applyPend, 6000); } else { S.pend = null; applyView(v); P.sync('ok', S.snapAt); }
+    } catch (e) {
+      if (!LINK && e && e.status === 401) { tset(''); TOKEN = ''; P.snap.clear('staff:'); P.sync(null); loginScreen('Login ka samay khatam ho gaya. Dobara login karein.'); }
+      else P.sync('offline', S.snapAt);
+    } finally { if (bgBusy === month) bgBusy = ''; }
+  }
+  function startBg() {
+    if (bgOn) return; bgOn = true;
+    setInterval(function () { if (!document.hidden && navigator.onLine !== false && S.view) bgLoad(); }, 120000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && S.view) bgLoad(); });
+    window.addEventListener('online', function () { if (S.view) bgLoad(); });
+    window.addEventListener('offline', function () { if (S.view && S.screen === 'app') P.sync('offline', S.snapAt); });
   }
   function render() {
     if (S.screen !== 'app') return;
@@ -436,9 +492,9 @@
   $('#month').addEventListener('change', function (e) {
     if (!/^\d{4}-\d{2}$/.test(e.target.value)) return;
     if (S.hz && Object.keys(S.hz.dirty).length && !window.confirm('Bina save ki hazri hai. Mahina badalne par ye hat jayegi. Aage badhein?')) { e.target.value = S.month; return; }
-    S.month = e.target.value; load();
+    S.month = e.target.value; S.pend = null; loadFast();
   });
   window.addEventListener('hashchange', function () { if (/^[0-9a-f]{32}$/.test((location.hash || '').slice(1))) location.reload(); });
 
-  if (TOKEN) load(); else loginScreen();
+  if (TOKEN) { if (LINK) load(); else showSnap().then(function (ok) { if (!ok) load(); }); } else loginScreen();
 })();
