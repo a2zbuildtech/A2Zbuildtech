@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
-  var S = { enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
+  var S = { enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } } };
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -517,6 +517,60 @@
   V.ids = function () {
     return '<h2>ID dekhein</h2><div class="card"><label>Mobile / naam / ID likhiye<input id="idq" type="search" inputmode="search" autocomplete="off" placeholder="jaise 9876543210, Ram ya A2Z-S-0001" value="' + esc(S.idq || '') + '"></label><div id="idres">' + idRows(S.idq) + '</div></div>';
   };
+
+  /* ---- Khoj: Company aur Candidate dhundhna (sirf admin) — upar box me likhte hi neeche poori list badalti hai ---- */
+  function kjData() {
+    var k = S.kj, q = String(k.q || '').toLowerCase().trim(), d = S.data, cnt = {}, left = {};
+    d.candidates.forEach(function (c) { if (c.status === 'left') left[c.partyId] = (left[c.partyId] || 0) + 1; else cnt[c.partyId] = (cnt[c.partyId] || 0) + 1; });
+    if (k.k === 'party') {
+      var all = d.parties, rows = all.filter(function (p) {
+        if (k.st === 'on' && p.active === false) return false;
+        if (k.st === 'off' && p.active !== false) return false;
+        if (!q) return true;
+        return [p.name, p.serial, p.phone, p.contact, p.email, p.address, p.gstin].join(' ').toLowerCase().indexOf(q) >= 0;
+      });
+      return { kind: 'party', all: all.length, rows: rows, cnt: cnt, left: left, on: all.filter(function (p) { return p.active !== false; }).length };
+    }
+    var base = d.candidates.filter(function (c) {
+      if (k.st === 'on' && c.status === 'left') return false;
+      if (k.st === 'left' && c.status !== 'left') return false;
+      if (k.st === 'pend' && (c.approval === 'approved' || c.approval === 'rejected')) return false;
+      return true;
+    }), trades = {};
+    base.forEach(function (c) { var t = String(c.trade || '').trim() || '(trade nahi likha)'; trades[t] = (trades[t] || 0) + 1; });
+    var rows2 = base.filter(function (c) {
+      if (k.trade && (String(c.trade || '').trim() || '(trade nahi likha)') !== k.trade) return false;
+      if (!q) return true;
+      var p = party(c.partyId), t = c.staffId ? staff(c.staffId) : null;
+      return [c.name, c.serial, c.mobile, c.mobile2, c.trade, p ? p.name : '', t ? t.name : '', c.address].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    return { kind: 'cand', all: d.candidates.length, rows: rows2, trades: trades, base: base.length };
+  }
+  function kjCols(x) {
+    if (x.kind === 'party') return { head: ['Serial', 'Company / Party', 'Contact', 'Mobile', 'Pata', 'GSTIN', 'Candidate (chalu)', 'Chhod gaye', 'Halat'], row: function (p) { return [p.serial || '', p.name, p.contact || '', p.phone || '', p.address || '', p.gstin || '', x.cnt[p.id] || 0, x.left[p.id] || 0, p.active === false ? 'Band' : 'Chalu']; } };
+    return { head: ['Serial', 'Naam', 'Mobile', 'Trade', 'Company / Party', 'Staff', 'Joining', 'Halat', 'Approval'], row: function (c) { var p = party(c.partyId), t = c.staffId ? staff(c.staffId) : null; return [c.serial || '', c.name, c.mobile || '', c.trade || '', p ? p.name : '', t ? t.name : 'Direct', c.joinDate || '', c.status === 'left' ? 'Chhoda' : 'Chalu', c.approval === 'approved' ? 'approve' : c.approval === 'rejected' ? 'reject' : 'baaki']; } };
+  }
+  function kjResult() {
+    var x = kjData(), k = S.kj, cc = kjCols(x), h = '';
+    if (x.kind === 'party') {
+      h += '<div class="cards">' + mini('Kul company', x.all) + mini('Chalu', x.on) + mini('Band', x.all - x.on) + mini('Ye mili', '<span id="kjN">' + x.rows.length + '</span>') + '</div>';
+    } else {
+      var tk = Object.keys(x.trades).sort(function (a, b) { return x.trades[b] - x.trades[a] || a.localeCompare(b); });
+      h += '<div class="cards">' + mini('Kul candidate', x.all) + mini('Is filter me', x.base) + mini('Kitne prakar (trade)', tk.length) + mini('Ye mile', '<span id="kjN">' + x.rows.length + '</span>') + '</div>';
+      h += '<div class="trades"><b class="sm">Prakar (trade) ke hisaab se:</b> ' + (tk.map(function (t) { return '<button class="btn sm ' + (k.trade === t ? '' : 'sec') + '" data-act="kjtrade" data-t="' + esc(t) + '">' + esc(t) + ' (' + x.trades[t] + ')</button>'; }).join(' ') || '<span class="mu">Abhi koi candidate nahi.</span>') + (k.trade ? ' <button class="btn sm sec" data-act="kjtrade" data-t="">Sab trade</button>' : '') + '</div>';
+    }
+    h += '<div class="card scroll"><table><thead><tr>' + cc.head.map(function (t, i) { return '<th' + (x.kind === 'party' && i > 5 && i < 8 ? ' class="n"' : '') + '>' + esc(t) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (x.rows.map(function (r) { return '<tr>' + cc.row(r).map(function (v, i) { return '<td' + (i === 0 ? ' class="b"' : '') + (x.kind === 'party' && i > 5 && i < 8 ? ' class="n"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') || '<tr><td colspan="9" class="mu">Koi ' + (x.kind === 'party' ? 'company' : 'candidate') + ' nahi mila.</td></tr>') + '</tbody></table></div>';
+    return h;
+  }
+  V.khoj = function () {
+    var k = S.kj, isP = k.k === 'party';
+    return '<div class="row between"><h2>Khoj (Search)</h2><button class="btn sec" data-act="xkhoj">Excel</button></div>' +
+      '<div class="card"><div class="row"><button class="btn ' + (isP ? '' : 'sec') + '" data-act="kjk" data-k="party">Company / Party (' + S.data.parties.length + ')</button><button class="btn ' + (isP ? 'sec' : '') + '" data-act="kjk" data-k="cand">Candidate (' + S.data.candidates.length + ')</button></div>' +
+      '<div class="grid"><label>' + (isP ? 'Company ka naam / mobile / GSTIN / ID' : 'Candidate ka naam / mobile / trade / ID / company') + '<input id="kjq" type="search" inputmode="search" autocomplete="off" placeholder="khali chhodein to poori list aayegi" value="' + esc(k.q) + '"></label>' +
+      sel('kjst', 'Halat', isP ? [['', 'Sab'], ['on', 'Sirf chalu'], ['off', 'Sirf band']] : [['', 'Sab'], ['on', 'Sirf chalu'], ['left', 'Chhod diye'], ['pend', 'Approval baaki']], k.st) + '</div></div>' +
+      '<div id="kjRes">' + kjResult() + '</div>';
+  };
   V.sup = function () {
     var L = supData(), h = '<div class="row between"><h2>Manpower supplier: kaun si site me kitne candidate (' + P.monthName(S.month) + ')</h2><button class="btn sec" data-act="xsup">Sab suppliers ki Excel</button></div>';
     h += '<div class="note">Yahan har manpower supplier ke candidate, unki site (party), din aur commission dikhte hain. Supplier ko payment/salary nahi milti, sirf commission.</div>';
@@ -941,13 +995,13 @@
     $('#tabs').innerHTML = TABS.map(function (t) { return '<button data-act="tab" data-id="' + t[0] + '" aria-current="' + (t[0] === S.tab) + '">' + t[1] + (t[0] === 'sec' && S.data.sec && S.data.sec.n ? ' <span class="pill bad">' + S.data.sec.n + '</span>' : '') + (t[0] === 'enq' && newEnq() ? ' <span class="pill warn">' + newEnq() + '</span>' : '') + (t[0] === 'agr' && newForms() ? ' <span class="pill warn">' + newForms() + '</span>' : '') + (t[0] === 'appr' && S.data.pendingCount ? ' <span class="pill warn">' + S.data.pendingCount + '</span>' : '') + '</button>'; }).join('');
     $('#month').value = S.month;
     var pn = S.panel ? '<div class="panel" id="panel">' + PANELS[S.panel.k](S.panel.id) + '</div>' : '';
-    var ae = document.activeElement, keep = ae && ae.id === 'fq' ? ae.selectionStart : null;
+    var ae = document.activeElement, keepId = ae && (ae.id === 'fq' || ae.id === 'kjq') ? ae.id : '', keep = keepId ? ae.selectionStart : null;
     $('#app').innerHTML = pn + secBanner() + V[S.tab]();
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'admin', { ai: function (q, kb, hist) { return api('POST', '/api/admin/ai', { q: q, kb: kb, hist: hist, month: S.month }); }, quick: ['a-setup', 'a-cand-admin', 'a-hazri', 'a-paid', 'a-money', 'a-staff-approve', 'a-excel'], hello: 'Admin ke saare kaam: staff / candidate approve karna, hazri, advance, kise kitna chukaya, owners ka hissa, Excel, backup. Apna sawal likhein ya chunein.' });
     if (S.panel && S.panel.k === 'party') { var pf = $('form[data-form=party]'); if (pf) rcAuto(pf); }
     if (S.panel) { var el = $('#panel'); if (el && S.panel.fresh) { el.scrollIntoView({ block: 'nearest' }); S.panel.fresh = false; } }
     if (S.hzKeep != null) { var hs = $('#hzs'); if (hs) hs.scrollLeft = S.hzKeep; S.hzKeep = null; }
-    if (keep !== null) { var q = $('#fq'); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
+    if (keep !== null) { var q = $('#' + keepId); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
   }
 
   /* ---------- exports ---------- */
@@ -1025,7 +1079,7 @@
     'Company-wise': 'Party-wise Billing Summary', 'Payment kram': 'Payment Sequence Statement', 'Owners ka hissa': 'Owners Profit Share Statement', 'Party-wise hisaab': 'Party-wise Account Statement', 'Staff-wise hisaab': 'Staff-wise Account Statement',
     'Aaya-gaya': 'Cash Inflow & Outflow Statement', 'Chukaya (paid)': 'Payments Made Statement', 'Payment record': 'Payment Register', 'Advance': 'Advance Register', 'Kharch': 'Expense Register', 'Supplier': 'Manpower Supplier Statement',
     'Site-wise': 'Site-wise Deployment Report', 'Candidates': 'Candidates List', 'Party': 'Client Party List', 'Staff': 'Staff List', 'Suraksha alerts': 'Security Alert Report', 'Hazri': 'Daily Attendance Register', 'Daily Kaam': 'Daily Work & Labour Cost Statement', 'Duty': 'Staff Duty (IN / OUT) Register', 'Kul jod': 'Overall Business Summary (Since Start)', 'Mahine-wise': 'Month-wise Business Summary', 'Sab entries': 'All Entries Register (Since Start)', 'Staff-wise': 'Staff-wise Attendance (Duty)', 'Party-wise': 'Party-wise Work & Labour Summary', 'Jagah-wise': 'Site-wise Work & Labour Summary', 'Team-wise': 'Team-wise Work & Labour Summary', 'Din-wise': 'Day-wise Work & Labour Summary', 'Din-wise ginti': 'Day-wise Man-days Summary' };
-  var XNT = { 'Payment kram': 1, 'Staff-wise hisaab': 1, 'Owners ka hissa': 1, 'Aaya-gaya': 1, 'Suraksha alerts': 1, 'Party': 1, 'Candidates': 1, 'Staff': 1, 'Supplier': 1 };
+  var XNT = { 'Payment kram': 1, 'Staff-wise hisaab': 1, 'Owners ka hissa': 1, 'Aaya-gaya': 1, 'Suraksha alerts': 1, 'Party': 1, 'Candidates': 1, 'Staff': 1, 'Supplier': 1, 'Company khoj': 1, 'Candidate khoj': 1 };
   function xbook(sheets, name) {
     var meta = { period: P.monthName(S.month) };
     sheets = sheets.map(function (sh) { return { name: sh.name, rows: sh.rows, widths: sh.widths, title: sh.title || XT[sh.name] || sh.name, total: XNT[sh.name] ? false : sh.total, totalHeaders: sh.totalHeaders }; });
@@ -1190,6 +1244,12 @@
       var rows = [['Party', 'Mobile', 'Email', 'Contact', 'Pata', 'GSTIN', 'Company %', 'Mahine ke din', 'Payment ke din', 'Halat', 'Rate card']].concat(S.data.parties.map(function (p) { return [p.name, p.phone, p.email || '', p.contact, p.address, p.gstin, p.billPct == null ? '' : p.billPct, p.basisDays == null ? '' : p.basisDays, p.payDays == null ? '' : p.payDays, p.active === false ? 'Band' : 'Chalu', (p.rates || []).map(function (r) { return r.trade + ': company ' + r.bill + ' / candidate ' + r.pay; }).join(' | ')]; }));
       xbook([{ name: 'Party', rows: rows, widths: [24, 14, 24, 18, 30, 18, 10, 10, 10, 8, 60] }], 'A2Z-parties');
     },
+    kjk: function (b) { S.kj.k = b.dataset.k; S.kj.trade = ''; S.kj.st = ''; render(); },
+    kjtrade: function (b) { S.kj.trade = b.dataset.t || ''; var r = $('#kjRes'); if (r) r.innerHTML = kjResult(); },
+    xkhoj: function () {
+      var x = kjData(), cc = kjCols(x);
+      xbook([{ name: x.kind === 'party' ? 'Company khoj' : 'Candidate khoj', rows: [cc.head].concat(x.rows.map(cc.row)), widths: x.kind === 'party' ? [12, 26, 18, 14, 30, 18, 10, 10, 8] : [14, 22, 14, 16, 24, 18, 12, 8, 10] }], 'A2Z-khoj-' + (x.kind === 'party' ? 'company' : 'candidate'));
+    },
     xcands: function () {
       var rows = [['Serial', 'Naam', 'Pita/pati', 'Mobile', 'Dusra mobile', 'Trade', 'Party', 'Staff', 'Joining', 'Janm tithi', 'Pata', 'Aadhaar', 'Bank', 'IFSC', 'UPI', 'Emergency', 'Emergency mobile', 'Anubhav', 'Candidate rate', 'Company rate', 'Halat', 'Approval', 'Entry date']].concat(S.data.candidates.map(function (c) { var p = party(c.partyId), t = c.staffId ? staff(c.staffId) : null; return [c.serial, c.name, c.father, c.mobile, c.mobile2, c.trade, p ? p.name : '', t ? t.name : 'Direct', c.joinDate, c.dob, c.address, c.aadhaar, c.bank, c.ifsc, c.upi, c.emergency, c.emergencyPhone, c.experience, c.payRate == null ? '' : c.payRate, c.billRate == null ? '' : c.billRate, c.status === 'left' ? 'Chhoda' : 'Chalu', c.approval, P.dt(c.createdAt)]; }));
       xbook([{ name: 'Candidates', rows: rows, widths: [14, 22, 20, 14, 14, 14, 22, 16, 12, 12, 30, 16, 18, 13, 18, 18, 14, 18, 12, 12, 9, 10, 22] }], 'A2Z-candidates');
@@ -1253,12 +1313,13 @@
     if (t.name === 'model' || t.name === 'commKind') { var fm = t.form; if (fm) { if (t.name === 'model') fm.dataset.model = t.value; rcAuto(fm); } return; }
     if (t.classList.contains('js-days')) {
       guard(async function () { await api('POST', '/api/admin/attendance', { candId: t.dataset.id, month: S.month, days: t.value || 0 }); await load(); P.toast('Din save ho gaye'); })();
-    } else if (t.name === 'fparty') { S.f.party = t.value; render(); } else if (t.name === 'fstaff') { S.f.staff = t.value; render(); } else if (t.name === 'hzp') { S.hzParty = t.value; S.hz = null; render(); }
+    } else if (t.name === 'kjst') { S.kj.st = t.value; S.kj.trade = ''; var kr = $('#kjRes'); if (kr) kr.innerHTML = kjResult(); } else if (t.name === 'fparty') { S.f.party = t.value; render(); } else if (t.name === 'fstaff') { S.f.staff = t.value; render(); } else if (t.name === 'hzp') { S.hzParty = t.value; S.hz = null; render(); }
   });
   document.addEventListener('input', function (e) {
     if (e.target && (e.target.classList.contains('r-pay') || e.target.classList.contains('r-comm'))) { rcAuto(e.target.form); return; }
     if (e.target && e.target.id === 'mq') { S.master.st.q = e.target.value; S.master.st.page = 0; clearTimeout(S.mT); S.mT = setTimeout(masterRes, 150); return; }
     if (e.target && e.target.id === 'idq') { S.idq = e.target.value; clearTimeout(S.idT); S.idT = setTimeout(function () { var rs = $('#idres'); if (rs) rs.innerHTML = idRows(S.idq); }, 100); return; }
+    if (e.target && e.target.id === 'kjq') { S.kj.q = e.target.value; clearTimeout(S.kjT); S.kjT = setTimeout(function () { var r = $('#kjRes'); if (r && S.tab === 'khoj') r.innerHTML = kjResult(); }, 120); return; }
     var t = e.target;
     if (t.id === 'fq') {
       S.f.q = t.value; clearTimeout(S.fqT);
