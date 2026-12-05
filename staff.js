@@ -9,7 +9,7 @@
   function tset(v) { try { if (v) { localStorage.setItem(SKEY, v); } else { localStorage.removeItem(SKEY); sessionStorage.removeItem(SKEY); } } catch (e) { try { if (v) sessionStorage.setItem(SKEY, v); else sessionStorage.removeItem(SKEY); } catch (x) { /* ignore */ } } }
   var LINK = /^[0-9a-f]{32}$/.test(HASH);                 // purana seedha link bhi chalta hai
   var TOKEN = LINK ? HASH : tget();
-  var S = { month: P.thisMonth(), tab: 'home', view: null, screen: '', f: {}, form: null, hz: null, duty: {}, adv: null, af: {}, hzParty: '', q: '', photos: {}, rq: null, pw: false, msg: '' };
+  var S = { month: P.thisMonth(), tab: 'home', view: null, screen: '', f: {}, form: null, hz: null, duty: {}, adv: null, af: {}, hzParty: '', tm: null, tmDate: '', q: '', photos: {}, rq: null, pw: false, msg: '' };
   var TYPE = { agent: 'Staff', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var OFFICE_TABS = ['home', 'duty', 'hisaab', 'ids', 'help'];
   function tabs() { return S.view && S.view.staff && S.view.staff.type === 'office' ? TABS.filter(function (t) { return OFFICE_TABS.indexOf(t[0]) >= 0; }) : TABS; }
@@ -306,12 +306,23 @@
     h += '<div class="cards">' + k('Is party ke candidates ka kul wage', inr(r2(tot.pay))) + k('Aapka commission', inr(r2(tot.comm))) + k('GST kata', inr(r2(tot.gst))) + k('Aapko milega (andaza)', inr(r2(tot.net))) + '</div>';
     var nd = Object.keys(dr.dirty).length;
     h += '<div class="row">' + (nd ? '<span class="pill warn">' + nd + ' candidate ki hazri save nahi hui</span>' : '<span class="pill good">Sab save hai</span>') + '<button class="btn" data-act="hzsave"' + (nd ? '' : ' disabled') + '>Hazri save karein</button></div>';
-    return h;
+    return h + tmSection(pid);
+  }
+
+  /* ---------- IN / OUT samay (zaruri nahi): kaun kitne baje aata hai, party ke duty time se late / overtime ---------- */
+  function tmDuty(pid) { var p = S.view.parties.filter(function (x) { return x.id === pid; })[0]; return p && p.duty ? { from: p.duty.from, to: p.duty.to } : null; }
+  function tmSection(pid) {
+    var m = S.month, today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), lo = m + '-01', hi = m === today.slice(0, 7) ? today : m + '-' + String(dim(m)).padStart(2, '0');
+    if (m > today.slice(0, 7)) hi = lo;
+    var date = S.tmDate && S.tmDate >= lo && S.tmDate <= hi ? S.tmDate : (m === today.slice(0, 7) ? today : lo), key = pid + '|' + date, cs = hzList(pid), sums = {};
+    if (!S.tm || S.tm.key !== key) { var vals = {}; cs.forEach(function (c) { if (c.times && c.times[date]) vals[c.id] = c.times[date].slice(); }); S.tm = { key: key, pid: pid, date: date, vals: vals, dirty: {} }; }
+    cs.forEach(function (c) { if (c.timeSum && c.timeSum.entries) sums[c.id] = c.timeSum; });
+    return window.A2ZHours.section({ cands: cs, duty: tmDuty(pid), date: date, vals: S.tm.vals, dirty: S.tm.dirty, min: lo, max: hi, sums: sums, admin: false, monthName: P.monthName(m) });
   }
 
   /* ---------- Mera hisaab ---------- */
   function commNote(st) {
-    if (st.commMode === 'percent') return 'Commission = candidate ke kaam se bane munafe ka ' + st.pct + '%.';
+    if (st.commMode === 'percent') return 'Commission = candidate ke kaam se bane munafe ka ' + st.pct + '%. (Kisi party me admin ne alag % tay kiya ho to us party me wahi lagta hai, "Party-wise" table me dikhta hai.)';
     if (st.commMode === 'fixed') return 'Commission = har candidate ke din \u00d7 uske trade ka fixed rate (' + (st.fixedRates || []).map(function (r) { return esc(r.trade) + ' \u20b9' + esc(r.rate) + '/din'; }).join(', ') + '). Candidate kitne bhi hon, rate wahi rehta hai.';
     if (st.commMode === 'none') return 'Aapke liye koi commission tay nahi hai (admin hi tay karta hai).';
     return 'Aapka commission ka tareeka admin ne abhi tay nahi kiya, isliye abhi commission \u20b90 dikh raha hai.';
@@ -338,7 +349,7 @@
     var v = S.view, t = v.totals;
     return '<div class="row between noprint"><h2>Mera hisaab (' + P.monthName(S.month) + ')</h2><div class="row gap8">' + slipBtn(v) + '<button class="btn sec" data-act="print">Print</button></div></div>' + summary() +
       '<h3>Party-wise</h3><div class="card scroll"><table><thead><tr><th>Party</th><th class="n">Candidates</th><th class="n">Din</th><th class="n">Candidates ka wage</th><th class="n">Commission</th><th class="n">GST</th><th class="n">Net</th></tr></thead><tbody>' +
-      (v.byParty.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="n">' + p.candidates + '</td><td class="n">' + nf(p.days) + '</td><td class="n">' + inr(p.pay) + '</td><td class="n">' + inr(p.commission) + '</td><td class="n">' + inr(p.gst) + '</td><td class="n">' + inr(p.net) + '</td></tr>'; }).join('') || '<tr><td colspan="7" class="mu">Abhi koi hisaab nahi</td></tr>') +
+      (v.byParty.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="n">' + p.candidates + '</td><td class="n">' + nf(p.days) + '</td><td class="n">' + inr(p.pay) + '</td><td class="n">' + inr(p.commission) + (p.pct ? '<div class="xs mu">' + p.pct + '%' + (p.pctParty ? ' (is party ka alag %)' : '') + '</div>' : '') + '</td><td class="n">' + inr(p.gst) + '</td><td class="n">' + inr(p.net) + '</td></tr>'; }).join('') || '<tr><td colspan="7" class="mu">Abhi koi hisaab nahi</td></tr>') +
       '<tr class="tot"><td>Kul</td><td class="n">' + t.candidates + '</td><td class="n">' + nf(t.days) + '</td><td class="n">' + inr(t.pay) + '</td><td class="n">' + inr(t.commission) + '</td><td class="n">' + inr(t.gst) + '</td><td class="n">' + inr(t.net) + '</td></tr></tbody></table></div>' +
       '<h3>Candidate-wise</h3><div class="card scroll"><table><thead><tr><th>Serial</th><th>Naam</th><th>Party</th><th>Trade</th><th class="n">Din</th><th class="n">Rate' + unit() + '</th><th class="n">Wage</th><th class="n">Advance</th><th class="n">Chukaya</th><th class="n">Dena baaki</th></tr></thead><tbody>' +
       (v.candidates.filter(function (c) { return c.approval === 'approved'; }).map(function (c) { return '<tr><td class="xs">' + esc(c.serial) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.partyName) + '</td><td>' + esc(c.trade) + '</td><td class="n">' + nf(c.days) + '</td><td class="n">' + inr(c.payRate) + '</td><td class="n">' + inr(c.pay) + '</td><td class="n">' + inr(c.advance) + '</td><td class="n">' + inr(c.paid) + '</td><td class="n">' + inr(r2(c.pay - c.advance - c.paid)) + '</td></tr>'; }).join('') || '<tr><td colspan="9" class="mu">Koi nahi</td></tr>') + '</tbody></table></div>' +
@@ -459,6 +470,11 @@
       try { var r = await api('POST', '/api/staff/hazri-save', { month: S.month, items: ids.map(function (id) { return { candId: id, marks: dr.marks[id] }; }) }); S.view = r.view; S.hz = null; render(); P.toast('Hazri save ho gayi. Admin approve karega.'); }
       catch (e) { b.disabled = false; P.toast(e.message); }
     },
+    tmsave: async function (b) {
+      var T = S.tm, ids = Object.keys(T.dirty); if (!ids.length) return; b.disabled = true;
+      try { var r = await api('POST', '/api/staff/times-save', { month: S.month, date: T.date, items: ids.map(function (id) { return { candId: id, inT: (T.vals[id] || ['', ''])[0], outT: (T.vals[id] || ['', ''])[1] }; }) }); S.view = r.view; S.tmDate = T.date; S.tm = null; render(); P.toast('IN / OUT samay save ho gaya.'); }
+      catch (e) { b.disabled = false; P.toast(e.message); }
+    },
     slip: function () { var v = S.view, today = (v.duty && v.duty.today) || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); if (window.A2ZSlip && window.A2ZSlip.available(S.month, today)) window.A2ZSlip.open(v, today); },
     print: function () { window.print(); }
   };
@@ -469,6 +485,12 @@
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.dataset && t.dataset.tm && S.tm) {
+      var id = t.dataset.id, v = S.tm.vals[id] || (S.tm.vals[id] = ['', '']); v[t.dataset.tm === 'in' ? 0 : 1] = t.value; S.tm.dirty[id] = 1;
+      var st = document.querySelector('[data-tmst="' + id + '"]'); if (st) st.innerHTML = window.A2ZHours.status(tmDuty(S.tm.pid), v[0], v[1]) + '<span class="pill warn">save nahi hua</span>';
+      var n = Object.keys(S.tm.dirty).length, nn = $('#tmN'); if (nn) { nn.textContent = n + ' candidate ka samay save nahi hua'; nn.className = 'pill warn'; }
+      var sb = document.querySelector('[data-act="tmsave"]'); if (sb) sb.disabled = false; return;
+    }
     if (t.id === 'idq') { S.idq = t.value; clearTimeout(S.idT); S.idT = setTimeout(function () { var rs = $('#idres'); if (rs) rs.innerHTML = idRows(S.idq); }, 100); return; }
     if (t.dataset && t.dataset.af) { S.af[t.dataset.af] = t.value; return; }
     if (t.dataset && t.dataset.f) S.f[t.dataset.f] = t.value;
@@ -476,6 +498,7 @@
   });
   document.addEventListener('change', async function (e) {
     var t = e.target;
+    if (t.dataset && t.dataset.tmdate) { if (S.tm && Object.keys(S.tm.dirty).length && !window.confirm('Bina save ki IN/OUT entry hai. Tarikh badalne par hat jayegi. Aage badhein?')) { t.value = S.tm.date; return; } S.tmDate = t.value; S.tm = null; render(); return; }
     if (t.dataset && t.dataset.af) { S.af[t.dataset.af] = t.value; return; }
     if (t.id === 'dutyFile' && t.files && t.files[0]) { var df0 = t.files[0]; t.value = ''; try { S.duty.photo = await window.A2ZDuty.selfie(df0); render(); } catch (x) { P.toast(x.message); } return; }
     if (t.dataset && t.dataset.f === 'hzp') { S.hzParty = t.value; S.hz = null; render(); }

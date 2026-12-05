@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
-  var S = { enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } } };
+  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } } };
   var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
@@ -259,7 +259,7 @@
   }
   function commLine(p) {
     if (!Array.isArray(p.commTo)) return '<div class="note warn xs">Is party ka commission kise jaye ye tay nahi hai, isliye abhi kisi staff ko commission nahi ja raha. "Edit / Rate card" me staff chunein.</div>';
-    var names = p.commTo.map(function (id) { var s = S.data.staff.filter(function (x) { return x.id === id; })[0]; return s ? s.name : ''; }).filter(Boolean);
+    var names = p.commTo.map(function (id) { var s = S.data.staff.filter(function (x) { return x.id === id; })[0], pc = null; (p.commPcts || []).forEach(function (r) { if (r.staffId === id) pc = r.pct; }); return s ? s.name + (pc != null ? ' (' + pc + '%)' : '') : ''; }).filter(Boolean);
     return '<div class="xs">Commission jata hai: ' + (names.length ? '<b>' + esc(names.join(', ')) + '</b>' : '<b>kisi ko nahi</b> (poora hissa company ka)') + '</div>';
   }
   V.parties = function () {
@@ -278,7 +278,7 @@
         (p.due > 0 ? '<span class="pill ' + (p.overdueDays ? 'red' : 'warn') + '">Baaki ' + inr(p.due) + (p.overdueDays ? ' · ' + p.overdueDays + ' din late' : '') + '</span>' : (p.receivable > 0 ? '<span class="pill good">Poora mila</span>' : '')) + '</div></div>' +
         '<div class="trades">' + P.tradeLine(p.trades) + ' <span class="mu">(kul ' + p.headcount + ')</span></div>' +
         '<div class="cards">' + mini('Company bill', inr(p.bill)) + mini('Company commission', inr(p.bonus)) + mini('Milna chahiye', inr(p.receivable)) + mini('Mil chuka', inr(p.received)) + mini('Baaki', inr(p.due)) + '</div>' +
-        modelLine(raw) + commLine(raw) +
+        modelLine(raw) + commLine(raw) + dutyLine(raw) +
         (rem ? '<div class="xs mu">Aakhri reminder: ' + esc(P.dt(rem.at)) + ' (' + esc(rem.channel) + ')</div>' : '') +
         '<div class="row"><button class="btn sm sec" data-act="open" data-id="' + p.id + '">' + (S.open[p.id] ? 'Candidates chhupayein' : 'Candidates dekhein') + '</button><button class="btn sm sec" data-act="panel" data-k="party" data-id="' + p.id + '">Edit / Rate card</button><button class="btn sm sec" data-act="partyclone" data-id="' + p.id + '">Isi company ka doosra kaam</button><button class="btn sm sec" data-act="invoice" data-id="' + p.id + '">Invoice (GST bill)</button><button class="btn sm sec" data-act="panel" data-k="partylink" data-id="' + p.id + '">Party ka dekhne wala link</button><button class="btn sm sec" data-act="panel" data-k="receipt" data-id="' + p.id + '">Payment mila</button><button class="btn sm sec" data-act="panel" data-k="partyadv" data-id="' + p.id + '">Advance mila</button><button class="btn sm bad" data-act="panel" data-k="purgeparty" data-id="' + p.id + '">Delete</button><button class="btn sm sec" data-act="panel" data-k="remind" data-id="' + p.id + '">Reminder</button><button class="btn sm sec" data-act="xparty" data-id="' + p.id + '">Excel</button></div>';
       if (S.open[p.id]) h += partyTable(p.id);
@@ -333,17 +333,20 @@
   }
   function candTable(list) {
     var byId = {}; S.data.report.lines.forEach(function (l) { byId[l.id] = l; });
-    return '<div class="card scroll"><table><thead><tr><th>Serial</th><th>Naam</th><th>Mobile</th><th>Trade</th><th>Party</th><th>Staff</th><th>Joining</th><th>Entry (date, time)</th><th>Din</th><th>Status</th><th></th></tr></thead><tbody>' +
+    return '<div class="card scroll"><table><thead><tr><th><input type="checkbox" data-act="selall" aria-label="Sab chunein"' + (list.length && list.slice(0, 400).every(function (c) { return S.sel[c.id]; }) ? ' checked' : '') + '></th><th>Serial</th><th>Naam</th><th>Mobile</th><th>Trade</th><th>Party</th><th>Staff</th><th>Joining</th><th>Entry (date, time)</th><th>Din</th><th>Status</th><th></th></tr></thead><tbody>' +
       (list.slice(0, 400).map(function (c) {
-        var l = byId[c.id] || {}; return '<tr><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + ' ' + aprBtn(c.approval) + '</td><td>' + esc(c.mobile) + '</td><td>' + esc(c.trade) + '</td><td>' + esc(l.partyName || '') + '</td><td>' + esc(whoS(l.staffId, l.staffName)) + '</td><td>' + esc(P.dd(c.joinDate)) + '</td><td class="sm">' + esc(P.dt(c.createdAt)) + '<div class="xs mu">' + (c.source === 'staff' ? 'Staff link se' : 'Admin') + '</div></td><td><input class="w-days js-days" data-id="' + c.id + '" type="number" min="0" max="31" step="0.5" value="' + dayOf(c.id) + '" aria-label="Din"></td><td>' + (c.status === 'left' ? '<span class="pill">chhod diya</span>' : '<span class="pill good">chal raha</span>') + ' ' + (c.verified ? '' : '<button class="link js-verify" data-act="verify" data-id="' + c.id + '">Verify</button>') + '</td><td class="row"><button class="link" data-act="candid" data-id="' + c.id + '">ID card</button><button class="link" data-act="panel" data-k="cand" data-id="' + c.id + '">Edit</button><button class="link danger" data-act="del" data-col="candidates" data-id="' + c.id + '">Hatayein</button></td></tr>';
-      }).join('') || '<tr><td colspan="11" class="mu">Koi candidate nahi mila.</td></tr>') + '</tbody></table></div>';
+        var l = byId[c.id] || {}; return '<tr><td><input type="checkbox" data-act="selc" data-id="' + c.id + '"' + (S.sel[c.id] ? ' checked' : '') + ' aria-label="' + esc(c.name) + ' chunein"></td><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + ' ' + aprBtn(c.approval) + '</td><td>' + esc(c.mobile) + '</td><td>' + esc(c.trade) + '</td><td>' + esc(l.partyName || '') + '</td><td>' + esc(whoS(l.staffId, l.staffName)) + '</td><td>' + esc(P.dd(c.joinDate)) + '</td><td class="sm">' + esc(P.dt(c.createdAt)) + '<div class="xs mu">' + (c.source === 'staff' ? 'Staff link se' : 'Admin') + '</div></td><td><input class="w-days js-days" data-id="' + c.id + '" type="number" min="0" max="31" step="0.5" value="' + dayOf(c.id) + '" aria-label="Din"></td><td>' + (c.status === 'left' ? '<span class="pill">chhod diya</span>' : '<span class="pill good">chal raha</span>') + ' ' + (c.verified ? '' : '<button class="link js-verify" data-act="verify" data-id="' + c.id + '">Verify</button>') + '</td><td class="row"><button class="link" data-act="candid" data-id="' + c.id + '">ID card</button><button class="link" data-act="panel" data-k="cand" data-id="' + c.id + '">Edit</button><button class="link danger" data-act="del" data-col="candidates" data-id="' + c.id + '">Hatayein</button></td></tr>';
+      }).join('') || '<tr><td colspan="12" class="mu">Koi candidate nahi mila.</td></tr>') + '</tbody></table></div>';
   };
   V.cands = function () {
     var f = S.f, list = candList();
     var h = '<div class="row between"><h2>Candidates (<span id="candN">' + list.length + '</span>)</h2><div class="row"><button class="btn sec" data-act="xcands">Excel</button><button class="btn" data-act="panel" data-k="cand">+ Naya candidate</button></div></div>' +
       '<div class="grid">' + sel('fparty', 'Party', partyOpts('Sab party'), f.party) + sel('fstaff', 'Staff', [['', 'Sab staff'], ['_direct', 'Direct (koi staff nahi)']].concat(S.data.staff.map(function (s) { return [s.id, s.name]; })), f.staff) + fld('fq', 'Khojein (naam, mobile, trade, serial)', f.q) + '</div>';
+    h += '<div class="card row between" id="selBar"><span>Chune hue: <b id="selN">' + selCount() + '</b> candidate &nbsp;<span class="xs mu">(neeche box par tick karein, ya upar ke box se sab chunein)</span></span><span class="row"><button class="btn sm sec" data-act="selclear">Chunav hatayein</button><button class="btn sm" data-act="panel" data-k="candcopy">Chune hue ko doosri party me copy karein</button></span></div>';
     return h + '<div id="candRes">' + candTable(list) + '</div>';
   };
+  function selCount() { var n = 0; Object.keys(S.sel || {}).forEach(function () { n++; }); return n; }
+  function selUpd() { var e = $('#selN'); if (e) e.textContent = selCount(); }
 
 
   /* ---------- Hazri (Daily) ---------- */
@@ -734,9 +737,27 @@
     h += '<div class="card"><div class="scroll" id="hzs"><table class="hzT"><thead><tr>' + head + '</tr></thead><tbody>' + body + '<tr class="tot">' + foot + '<td class="n">' + nf(grand) + '</td><td class="n">' + inr(totWage) + '</td><td class="n">' + inr(totBill) + '</td></tr></tbody></table></div></div>';
     h += '<h3>Hisaab ki poori kadi (abhi ki hazri se, live)</h3>' + payOrder(live) + (dirtyN ? '<div class="note">Ye andaza hai: save se pehle ke badlav bhi isme joda gaya hai.</div>' : '');
     h += '<div class="row">' + (dirtyN ? '<span class="pill warn">' + dirtyN + ' candidate ki hazri save nahi hui</span>' : '<span class="pill good">Sab save hai</span>') + '<button class="btn" data-act="hzsave"' + (dirtyN ? '' : ' disabled') + '>Hazri save karein</button></div>';
+    h += tmSection(pid);
     h += '<p class="sm mu">Is mahine ki hazri yahin se bharein. Yahan bharne ke baad candidate ke din apne aap jud jate hain aur Payouts → Owners ka hissa tak sab hisaab badal jata hai.</p>';
     return h;
   };
+
+  /* IN / OUT samay (party ke duty time ke hisaab se late / overtime) */
+  function tmDutyOf(pid) { var p = party(pid); return p && p.dutyFrom && p.dutyTo ? { from: p.dutyFrom, to: p.dutyTo } : null; }
+  function tmDraft(pid, cs) {
+    var d = S.data, m = S.month, lo = m + '-01', hi = m === d.today.slice(0, 7) ? d.today : m + '-' + String(dim(m)).padStart(2, '0');
+    if (m > d.today.slice(0, 7)) hi = lo;
+    var date = S.tmDate && S.tmDate >= lo && S.tmDate <= hi ? S.tmDate : (m === d.today.slice(0, 7) ? d.today : lo), key = pid + '|' + date;
+    if (S.tm && S.tm.key === key) { S.tm.min = lo; S.tm.max = hi; return S.tm; }
+    var vals = {}, ok = {}; cs.forEach(function (c) { ok[c.id] = 1; });
+    (d.times || []).forEach(function (sm) { if (!ok[sm.candId]) return; sm.days.forEach(function (x) { if (x.date === date) vals[sm.candId] = [x.inT || '', x.outT || '']; }); });
+    S.tm = { key: key, pid: pid, date: date, vals: vals, dirty: {}, min: lo, max: hi }; return S.tm;
+  }
+  function tmSection(pid) {
+    var cs = hzCands(pid).filter(function (c) { return c.status !== 'left'; }), T = tmDraft(pid, cs), sums = {};
+    (S.data.times || []).forEach(function (sm) { sums[sm.candId] = sm; });
+    return window.A2ZHours.section({ cands: cs, duty: tmDutyOf(pid), date: T.date, vals: T.vals, dirty: T.dirty, min: T.min, max: T.max, sums: sums, admin: true, monthName: P.monthName(S.month) });
+  }
 
   /* Payment ka kram: 1 candidates, 2 staff / supplier, 3 teeno owner */
   function payOrder(rep) {
@@ -829,11 +850,18 @@
     var pct = fm.elements.commKind && fm.elements.commKind.value === 'pct';
     $$('#rateRows tr', fm).forEach(function (tr) { var pay = parseFloat($('.r-pay', tr).value) || 0, c = parseFloat($('.r-comm', tr).value) || 0, b = $('.r-bill', tr); b.readOnly = true; b.value = Math.round((pay + (pct ? pay * c / 100 : c)) * 100) / 100; });
   }
+  function partyDutyBox(p) {
+    return '<div class="card span-all"><h4>Duty ka samay (party tay karti hai)</h4><div class="note">Party kitne baje se kitne baje tak kaam leti hai wo likhein (jaise 08:00 se 20:00 = 12 ghante, ya 09:00 se 17:00 = 8 ghante). Isse zyada ruke to candidate ka <b>overtime</b> ginta hai. Khali chhodne par overtime nahi ginega. Raat ki shift ho to jaise 20:00 se 06:00 likh sakte hain.</div><div class="grid"><label>Duty shuru<input type="time" name="dutyFrom" value="' + esc(p.dutyFrom || '') + '"></label><label>Duty khatam<input type="time" name="dutyTo" value="' + esc(p.dutyTo || '') + '"></label></div></div>';
+  }
+  function dutyLine(p) {
+    var d = window.A2ZHours.dutyText(p.dutyFrom && p.dutyTo ? { from: p.dutyFrom, to: p.dutyTo } : null);
+    return d ? '<div class="xs">Duty samay: <b>' + esc(d) + '</b></div>' : '<div class="xs mu">Duty samay tay nahi (overtime nahi ginega) - "Edit / Rate card" me bharein.</div>';
+  }
   function partyCommBox(p) {
     var set = Array.isArray(p.commTo), st = S.data.staff.filter(function (x) { return x.active !== false; });
-    return '<div class="card span-all" id="commToBox"><h4>Is party ka commission kise jaye?</h4><div class="note">Jin staff ko chunenge sirf unhi ko is party ke candidates ka commission jayega. Baaki staff ko is party se commission nahi milega (poora hissa company ka rahega). Ye staff ki apni commission setting ke upar lagta hai.</div>' +
+    return '<div class="card span-all" id="commToBox"><h4>Is party ka commission kise jaye?</h4><div class="note">Jin staff ko chunenge sirf unhi ko is party ke candidates ka commission jayega. Baaki staff ko is party se commission nahi milega (poora hissa company ka rahega). Ye staff ki apni commission setting ke upar lagta hai. Staff ke saamne <b>% likhne par is party me us staff ko wahi % milega</b> (is party ke munafe par); khali chhodne par staff ka apna option lagega. Staff ka option "fixed rate" ho tab bhi yahan % likhne par is party me % hi lagega.</div>' +
       '<label>Faisla<select name="ct_set"><option value=""' + (set ? '' : ' selected') + '>Abhi tay nahi (kisi ko commission nahi jayega)</option><option value="set"' + (set ? ' selected' : '') + '>Sirf neeche chune hue staff ko (kisi ko na chunein = kisi ko nahi)</option></select></label>' +
-      '<div class="row">' + (st.length ? st.map(function (x) { return '<label class="row"><input type="checkbox" class="ct-box" value="' + esc(x.id) + '"' + (set && p.commTo.indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.name) + '</label>'; }).join('') : '<span class="mu">Abhi koi staff nahi.</span>') + '</div></div>';
+      '<div class="row">' + (st.length ? st.map(function (x) { var pc = ''; (p.commPcts || []).forEach(function (r) { if (r.staffId === x.id) pc = r.pct; }); return '<label class="row"><input type="checkbox" class="ct-box" value="' + esc(x.id) + '"' + (set && p.commTo.indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.name) + ' <span class="xs mu">(apna ' + (x.commMode === 'percent' ? esc(x.commissionPct != null ? x.commissionPct : S.data.settings.commissionPct) + '%' : x.commMode === 'fixed' ? 'fixed rate' : 'tay nahi') + ')</span> &nbsp;is party me %: <input class="ct-pct" data-id="' + esc(x.id) + '" type="number" min="0" max="100" step="any" value="' + esc(pc) + '" placeholder="khali" class="w-pct"></label>'; }).join('') : '<span class="mu">Abhi koi staff nahi.</span>') + '</div></div>';
   }
   function partyWorkBox(p) {
     var works = (S.data.catalog || []).filter(function (x) { return x.kind === 'work' && x.active !== false && (!(p.category) || x.category === p.category); });
@@ -851,8 +879,25 @@
         modelBox(p) +
         '<div class="note span-all"><span class="m-none">Rate card: har trade ka rate (' + unit() + '). "Company deti hai" = company se kitna milta hai. "Candidate ko" = candidate ko kitna dena hai.</span><span class="m-labour">Rate card: "Candidate ko" = party ki tay ki hui labour payment, "Hamara commission" = hume milne wala. "Company deti hai" apne-aap banta hai.</span><span class="m-measure">Rate card: "Candidate ko" = labour ko jo payment hum tay karte hain (' + unit() + '). Party ka bill rate yahan nahi, kaam ke rate se banta hai (neeche).</span></div>' +
         '<div class="scroll span-all"><table><thead><tr><th>Trade</th><th class="c-bill">Company deti hai (' + unit() + ')</th><th>Candidate ko (' + unit() + ')</th><th class="c-comm">Hamara commission</th><th></th></tr></thead><tbody id="rateRows">' + (p.rates.length ? p.rates : [null]).map(rateRow).join('') + '</tbody></table></div>' +
-        partyCommBox(p) + '<div class="m-work span-all">' + partyWorkBox(p) + '</div>' +
+        partyDutyBox(p) + partyCommBox(p) + '<div class="m-work span-all">' + partyWorkBox(p) + '</div>' +
         '<div class="row"><button type="button" class="btn sm sec" data-act="addrate">+ Trade</button></div><div class="msg" id="msg" role="alert"></div><div class="row"><button class="btn" type="submit">Save</button><button class="btn sec" type="button" data-act="closepanel">Band karein</button></div></form>';
+    },
+    candcopy: function () {
+      var ids = Object.keys(S.sel || {}), cs = ids.map(cand).filter(Boolean);
+      if (!cs.length) return '<h3>Doosri party me copy</h3><div class="note warn">Pehle "Candidates" list me candidates par tick karke chunein.</div><div class="row"><button class="btn sec" data-act="closepanel">Band karein</button></div>';
+      var today = S.data.today;
+      return '<h3>' + cs.length + ' candidate ko doosri party me copy karein</h3><form data-form="candcopy" class="grid"><div class="note span-all">Chune hue: <b>' + esc(cs.slice(0, 8).map(function (c) { return c.name; }).join(', ')) + (cs.length > 8 ? ' aur ' + (cs.length - 8) + ' aur' : '') + '</b><br>Nayi party me inki <b>nayi entry</b> ban jayegi (poori jankari, photo aur documents ke saath, hazri 0 se). Purani party ka purana hisaab, bill aur hazri jyon ka tyon rahega.</div>' +
+        sel('toPartyId', 'Kis party me copy karna hai', [['', '— party chuniye —']].concat(partyOpts()), '') +
+        sel('rateMode', 'Payment (rate) kaisa rahe', [['card', 'Nayi party ke rate card ke hisaab se (payment alag ho to ye chunein)'], ['same', 'Wahi rate jo abhi mil raha hai']], 'card') +
+        sel('leaveOld', 'Purani party me', [['true', 'Purani entry "chhod diya" kar dein (kaam badla hai)'], ['false', 'Purani entry chalu bhi rahne dein']], 'true') +
+        fld('joinDate', 'Nayi party me joining', today, { type: 'date' }) +
+        '<div class="msg" id="msg" role="alert"></div><div class="row span-all"><button class="btn" type="submit">Copy karein</button><button class="btn sec" type="button" data-act="closepanel">Band karein</button></div></form>';
+    },
+    candcopyres: function () {
+      var r = S.copyRes || {}; var h = '<h3>Copy ho gaya: ' + (r.copied || 0) + ' candidate → ' + esc(r.toPartyName || '') + '</h3>';
+      if (r.warnings && r.warnings.length) h += '<div class="note warn"><b>Dhyan dein:</b><ul>' + r.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>';
+      if (r.skipped && r.skipped.length) h += '<div class="note"><b>Ye copy nahi hue:</b><ul>' + r.skipped.map(function (x) { return '<li>' + esc(x.name) + ' — ' + esc(x.why) + '</li>'; }).join('') + '</ul></div>';
+      return h + '<div class="note">Ab "Hazri (Daily)" me nayi party chunkar hazri bharein. Rate badalna ho to candidate ke "Edit" me badlein.</div><div class="row"><button class="btn" data-act="closepanel">Theek hai</button></div>';
     },
     staff: function (id) {
       var s = id ? staff(id) : { name: '', phone: '', type: 'agent', commMode: '', fixedRates: [], commissionPct: '', fixedPay: '', fixedFrom: '', active: true, email: '' };
@@ -938,6 +983,8 @@
     party: async function (f) {
       var o = collect(f), rates = $$('#rateRows tr', f).map(function (tr) { return { trade: $('.r-trade', tr).value, bill: $('.r-bill', tr).value, pay: $('.r-pay', tr).value, comm: $('.r-comm', tr).value }; }).filter(function (r) { return r.trade.trim(); });
       var item = { name: o.name, contact: o.contact, phone: o.phone, email: o.email, gstin: o.gstin, address: o.address, billPct: o.billPct, basisDays: o.basisDays, payDays: o.payDays, active: o.active === 'true', rates: rates, category: o.category || '', company: o.company || '', model: o.model || '', commKind: o.commKind || 'amt', labourPaidBy: o.model === 'labour' && o.labourPaidBy === 'party' ? 'party' : 'company' };
+      item.dutyFrom = o.dutyFrom || ''; item.dutyTo = o.dutyTo || '';
+      item.commPcts = o.ct_set === 'set' ? $$('.ct-box', f).filter(function (x) { return x.checked; }).map(function (x) { var pi = $('.ct-pct[data-id="' + x.value + '"]', f); return pi && pi.value !== '' ? { staffId: x.value, pct: pi.value } : null; }).filter(Boolean) : null;
       item.commTo = o.ct_set === 'set' ? $$('.ct-box', f).filter(function (x) { return x.checked; }).map(function (x) { return x.value; }) : null;
       item.workRates = $$('.wr', f).filter(function (x) { return x.value !== ''; }).map(function (x) { return { workId: x.dataset.id, rate: x.value }; });
       if (o.id) item.id = o.id; await save('parties', item);
@@ -945,6 +992,11 @@
     staff: async function (f) {
       var o = collect(f), item = { name: o.name, phone: o.phone, email: o.email, type: o.type, commissionPct: o.commissionPct, commMode: o.type === 'office' ? 'none' : commRead(f).commMode, fixedRates: o.type === 'office' ? [] : commRead(f).fixedRates, payBasis: o.payBasis, fixedPay: o.fixedPay, fixedFrom: o.fixedFrom, active: o.active === 'true', father: o.father, dob: o.dob, address: o.address, aadhaar: o.aadhaar, bank: o.bank, ifsc: o.ifsc, upi: o.upi };
       if (o.id) item.id = o.id; await save('staff', item, S.pph, S.pdocs);
+    },
+    candcopy: async function (f) {
+      var o = collect(f); if (!o.toPartyId) { setMsg('Kis party me copy karna hai wo chuniye'); return; }
+      var r = await api('POST', '/api/admin/cand-copy', { ids: Object.keys(S.sel), toPartyId: o.toPartyId, rateMode: o.rateMode, leaveOld: o.leaveOld === 'true', joinDate: o.joinDate });
+      S.sel = {}; S.copyRes = r; S.panel = { k: 'candcopyres' }; await load(); if (S.panel === null) S.panel = { k: 'candcopyres' }; render();
     },
     cand: async function (f) {
       var o = collect(f), item = { name: o.name, mobile: o.mobile, trade: o.trade, partyId: o.partyId, staffId: o.staffId || null, joinDate: o.joinDate, payRate: o.payRate, billRate: o.billRate, status: o.status, mobile2: o.mobile2, emergency: o.emergency, emergencyPhone: o.emergencyPhone, experience: o.experience, uan: o.uan, esic: o.esic, policeTill: o.policeTill, medicalTill: o.medicalTill, father: o.father, dob: o.dob, address: o.address, aadhaar: o.aadhaar, bank: o.bank, ifsc: o.ifsc, upi: o.upi };
@@ -1241,8 +1293,8 @@
     xall: function () { xbook(allSheets(), 'A2Z-sab-hisaab'); },
     xowners: function () { xbook([{ name: 'Owners ka hissa', rows: ownersRows(), widths: [46, 16] }], 'A2Z-owners'); },
     xparties: function () {
-      var rows = [['Party', 'Mobile', 'Email', 'Contact', 'Pata', 'GSTIN', 'Company %', 'Mahine ke din', 'Payment ke din', 'Halat', 'Rate card']].concat(S.data.parties.map(function (p) { return [p.name, p.phone, p.email || '', p.contact, p.address, p.gstin, p.billPct == null ? '' : p.billPct, p.basisDays == null ? '' : p.basisDays, p.payDays == null ? '' : p.payDays, p.active === false ? 'Band' : 'Chalu', (p.rates || []).map(function (r) { return r.trade + ': company ' + r.bill + ' / candidate ' + r.pay; }).join(' | ')]; }));
-      xbook([{ name: 'Party', rows: rows, widths: [24, 14, 24, 18, 30, 18, 10, 10, 10, 8, 60] }], 'A2Z-parties');
+      var rows = [['Party', 'Mobile', 'Email', 'Contact', 'Pata', 'GSTIN', 'Company %', 'Mahine ke din', 'Payment ke din', 'Halat', 'Duty shuru', 'Duty khatam', 'Staff-wise commission %', 'Rate card']].concat(S.data.parties.map(function (p) { return [p.name, p.phone, p.email || '', p.contact, p.address, p.gstin, p.billPct == null ? '' : p.billPct, p.basisDays == null ? '' : p.basisDays, p.payDays == null ? '' : p.payDays, p.active === false ? 'Band' : 'Chalu', p.dutyFrom || '', p.dutyTo || '', (p.commPcts || []).map(function (r) { var s = staff(r.staffId); return (s ? s.name : '?') + ' ' + r.pct + '%'; }).join(' | '), (p.rates || []).map(function (r) { return r.trade + ': company ' + r.bill + ' / candidate ' + r.pay; }).join(' | ')]; }));
+      xbook([{ name: 'Party', rows: rows, widths: [24, 14, 24, 18, 30, 18, 10, 10, 10, 8, 10, 10, 30, 60] }], 'A2Z-parties');
     },
     kjk: function (b) { S.kj.k = b.dataset.k; S.kj.trade = ''; S.kj.st = ''; render(); },
     kjtrade: function (b) { S.kj.trade = b.dataset.t || ''; var r = $('#kjRes'); if (r) r.innerHTML = kjResult(); },
@@ -1270,6 +1322,18 @@
       cs.forEach(function (c) { var mk = dr.marks[c.id]; if (mk[i] !== nx) { dr.marks[c.id] = mk.slice(0, i) + nx + mk.slice(i + 1); dr.dirty[c.id] = true; } });
       keepScroll(); render();
     },
+    selc: function (b) { if (b.checked) S.sel[b.dataset.id] = 1; else delete S.sel[b.dataset.id]; selUpd(); },
+    selall: function (b) { candList().slice(0, 400).forEach(function (c) { if (b.checked) S.sel[c.id] = 1; else delete S.sel[c.id]; }); var rs = $('#candRes'); if (rs) rs.innerHTML = candTable(candList()); selUpd(); },
+    selclear: function () { S.sel = {}; var rs = $('#candRes'); if (rs) rs.innerHTML = candTable(candList()); selUpd(); },
+    tmsave: async function () {
+      var T = S.tm, ids = Object.keys(T.dirty); if (!ids.length) return;
+      await api('POST', '/api/admin/times-save', { date: T.date, items: ids.map(function (id) { return { candId: id, inT: T.vals[id][0], outT: T.vals[id][1] }; }) });
+      var keep = S.hzParty, kd = T.date; await load(); S.hzParty = keep; S.tmDate = kd; S.tm = null; render(); P.toast('IN / OUT samay save ho gaya.');
+    },
+    otx: async function (b) {
+      var r = await api('POST', '/api/admin/ot-to-extra', { month: S.month, candId: b.dataset.id }), keep = S.hzParty; await load(); S.hzParty = keep; render();
+      P.toast('Overtime ' + r.extra.hours + ' ghante (' + inr(r.extra.amount) + ') Extras me jud gaya');
+    },
     hzsave: async function () {
       var dr = S.hz, ids = Object.keys(dr.dirty); if (!ids.length) return;
       await api('POST', '/api/admin/hazri-save', { month: S.month, items: ids.map(function (id) { return { candId: id, marks: dr.marks[id] }; }) });
@@ -1296,6 +1360,7 @@
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.dataset && t.dataset.tmdate) { if (S.tm && Object.keys(S.tm.dirty).length && !window.confirm('Bina save ki IN/OUT entry hai. Tarikh badalne par hat jayegi. Aage badhein?')) { t.value = S.tm.date; return; } S.tmDate = t.value; S.tm = null; render(); return; }
     if (t.classList.contains('doc-file') && t.files && t.files[0]) { var dk = t.dataset.doc, df = t.files[0]; t.value = ''; P.photoFromFile(df, { kind: 'doc' }).then(function (u) { S.pdocs[dk] = u; docRefresh(); }, function (x) { if (x.message !== 'cancel') P.toast(x.message); }); return; }
     if (t.id === 'pfile' && t.files && t.files[0]) { P.photoFromFile(t.files[0], { kind: 'photo' }).then(function (u) { S.pph = u; var pb = $('#pbox'); if (pb) pb.innerHTML = '<img alt="photo" src="' + esc(u) + '">'; }, function (x) { P.toast(x.message); }); t.value = ''; return; }
     if (t.dataset && t.dataset.reg === 'party') { S.regParty = t.value; render(); return; }
@@ -1316,6 +1381,13 @@
     } else if (t.name === 'kjst') { S.kj.st = t.value; S.kj.trade = ''; var kr = $('#kjRes'); if (kr) kr.innerHTML = kjResult(); } else if (t.name === 'fparty') { S.f.party = t.value; render(); } else if (t.name === 'fstaff') { S.f.staff = t.value; render(); } else if (t.name === 'hzp') { S.hzParty = t.value; S.hz = null; render(); }
   });
   document.addEventListener('input', function (e) {
+    var tt = e.target;
+    if (tt && tt.dataset && tt.dataset.tm && S.tm) {
+      var id = tt.dataset.id, v = S.tm.vals[id] || (S.tm.vals[id] = ['', '']); v[tt.dataset.tm === 'in' ? 0 : 1] = tt.value; S.tm.dirty[id] = 1;
+      var st = document.querySelector('[data-tmst="' + id + '"]'); if (st) st.innerHTML = window.A2ZHours.status(tmDutyOf(S.tm.pid), v[0], v[1]) + '<span class="pill warn">save nahi hua</span>';
+      var n = Object.keys(S.tm.dirty).length, nn = $('#tmN'); if (nn) { nn.textContent = n + ' candidate ka samay save nahi hua'; nn.className = 'pill warn'; }
+      var sb = document.querySelector('[data-act="tmsave"]'); if (sb) sb.disabled = false; return;
+    }
     if (e.target && (e.target.classList.contains('r-pay') || e.target.classList.contains('r-comm'))) { rcAuto(e.target.form); return; }
     if (e.target && e.target.id === 'mq') { S.master.st.q = e.target.value; S.master.st.page = 0; clearTimeout(S.mT); S.mT = setTimeout(masterRes, 150); return; }
     if (e.target && e.target.id === 'idq') { S.idq = e.target.value; clearTimeout(S.idT); S.idT = setTimeout(function () { var rs = $('#idres'); if (rs) rs.innerHTML = idRows(S.idq); }, 100); return; }

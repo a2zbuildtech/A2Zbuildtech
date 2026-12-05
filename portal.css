@@ -248,3 +248,4 @@ form:not([data-type="office"]) .m-office{display:none}
 .syncchip.offline{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
 .syncchip.ok{color:var(--ok)}
 @media print{.syncchip{display:none!important}}
+input.w-pct{width:84px;min-width:0}
