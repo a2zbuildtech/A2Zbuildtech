@@ -279,8 +279,9 @@
         '<div class="trades">' + P.tradeLine(p.trades) + ' <span class="mu">(kul ' + p.headcount + ')</span></div>' +
         '<div class="cards">' + mini('Company bill', inr(p.bill)) + mini('Company commission', inr(p.bonus)) + mini('Milna chahiye', inr(p.receivable)) + mini('Mil chuka', inr(p.received)) + mini('Baaki', inr(p.due)) + '</div>' +
         modelLine(raw) + commLine(raw) + dutyLine(raw) +
+        otLine(raw) +
         (rem ? '<div class="xs mu">Aakhri reminder: ' + esc(P.dt(rem.at)) + ' (' + esc(rem.channel) + ')</div>' : '') +
-        '<div class="row"><button class="btn sm sec" data-act="open" data-id="' + p.id + '">' + (S.open[p.id] ? 'Candidates chhupayein' : 'Candidates dekhein') + '</button><button class="btn sm sec" data-act="panel" data-k="party" data-id="' + p.id + '">Edit / Rate card</button><button class="btn sm sec" data-act="partyclone" data-id="' + p.id + '">Isi company ka doosra kaam</button><button class="btn sm sec" data-act="invoice" data-id="' + p.id + '">Invoice (GST bill)</button><button class="btn sm sec" data-act="panel" data-k="partylink" data-id="' + p.id + '">Party ka dekhne wala link</button><button class="btn sm sec" data-act="panel" data-k="receipt" data-id="' + p.id + '">Payment mila</button><button class="btn sm sec" data-act="panel" data-k="partyadv" data-id="' + p.id + '">Advance mila</button><button class="btn sm bad" data-act="panel" data-k="purgeparty" data-id="' + p.id + '">Delete</button><button class="btn sm sec" data-act="panel" data-k="remind" data-id="' + p.id + '">Reminder</button><button class="btn sm sec" data-act="xparty" data-id="' + p.id + '">Excel</button></div>';
+        '<div class="row"><button class="btn sm sec" data-act="open" data-id="' + p.id + '">' + (S.open[p.id] ? 'Candidates chhupayein' : 'Candidates dekhein') + '</button><button class="btn sm sec" data-act="panel" data-k="party" data-id="' + p.id + '">Edit / Rate card</button><button class="btn sm sec" data-act="partyclone" data-id="' + p.id + '">Isi company ka doosra kaam</button><button class="btn sm sec" data-act="invoice" data-id="' + p.id + '">Invoice (GST bill)</button>' + (otMode(raw) === 'separate' ? '<button class="btn sm sec" data-act="invoiceot" data-id="' + p.id + '">Overtime invoice</button>' : '') + '<button class="btn sm sec" data-act="panel" data-k="partylink" data-id="' + p.id + '">Party ka dekhne wala link</button><button class="btn sm sec" data-act="panel" data-k="receipt" data-id="' + p.id + '">Payment mila</button><button class="btn sm sec" data-act="panel" data-k="partyadv" data-id="' + p.id + '">Advance mila</button><button class="btn sm bad" data-act="panel" data-k="purgeparty" data-id="' + p.id + '">Delete</button><button class="btn sm sec" data-act="panel" data-k="remind" data-id="' + p.id + '">Reminder</button><button class="btn sm sec" data-act="xparty" data-id="' + p.id + '">Excel</button></div>';
       if (S.open[p.id]) h += partyTable(p.id);
       h += '</div>';
     });
@@ -631,7 +632,7 @@
     h += '<div class="card"><b>Party se milna baaki (jari invoice):</b> ' + inr(open) + '</div>';
     if (!sh.length) return h + '<div class="card mu">Abhi koi invoice nahi.</div>';
     return h + '<div class="card scroll"><table><thead><tr><th>Invoice no.</th><th>Tarikh</th><th>Party</th><th>Mahina</th><th class="n">Taxable</th><th class="n">GST</th><th class="n">Kul</th><th class="n">Mila</th><th>Halat</th><th></th></tr></thead><tbody>' + sh.map(function (i) {
-      return '<tr><td><b>' + esc(i.no) + '</b></td><td>' + esc(P.dd(i.date)) + '</td><td>' + esc(i.partyName) + '</td><td>' + esc(invMonthNote(i)) + '</td><td class="n">' + inr(i.taxable) + '</td><td class="n">' + inr(i.tax) + '</td><td class="n">' + inr(i.total) + '</td><td class="n">' + inr(i.paid) + '</td><td><span class="pill ' + (i.status === 'paid' ? 'ok' : i.status === 'cancelled' ? 'bad' : '') + '">' + ({ issued: 'Baaki', paid: 'Chuka', cancelled: 'Cancel' })[i.status] + '</span></td><td class="row"><button class="btn sm sec" data-act="invview" data-id="' + i.id + '">Dekhein / PDF</button>' + (i.status === 'issued' ? '<button class="btn sm" data-act="panel" data-k="invpay" data-id="' + i.id + '">Payment mili</button>' : '') + (i.status === 'issued' && !i.paid ? '<button class="btn sm sec" data-act="panel" data-k="invcancel" data-id="' + i.id + '">Cancel</button>' : '') + '</td></tr>';
+      return '<tr><td><b>' + esc(i.no) + '</b></td><td>' + esc(P.dd(i.date)) + '</td><td>' + esc(i.partyName) + (i.kind === 'ot' ? ' <span class="pill warn">OT bill</span>' : '') + '</td><td>' + esc(invMonthNote(i)) + '</td><td class="n">' + inr(i.taxable) + '</td><td class="n">' + inr(i.tax) + '</td><td class="n">' + inr(i.total) + '</td><td class="n">' + inr(i.paid) + '</td><td><span class="pill ' + (i.status === 'paid' ? 'ok' : i.status === 'cancelled' ? 'bad' : '') + '">' + ({ issued: 'Baaki', paid: 'Chuka', cancelled: 'Cancel' })[i.status] + '</span></td><td class="row"><button class="btn sm sec" data-act="invview" data-id="' + i.id + '">Dekhein / PDF</button>' + (i.status === 'issued' ? '<button class="btn sm" data-act="panel" data-k="invpay" data-id="' + i.id + '">Payment mili</button>' : '') + (i.status === 'issued' && !i.paid ? '<button class="btn sm sec" data-act="panel" data-k="invcancel" data-id="' + i.id + '">Cancel</button>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   };
   function linkUrl(page, tok) { var u = location.href.split('#')[0].split('?')[0]; return u.slice(0, u.lastIndexOf('/') + 1) + page + '#' + tok; }
@@ -643,7 +644,7 @@
     var d = S.data, cs = (d.candidates || []).filter(function (c) { return c.approval === 'approved' && c.status !== 'left'; }), by = {};
     cs.forEach(function (c) { by[c.id] = c; }); (d.candidates || []).forEach(function (c) { by[c.id] = c; });
     var h = '<h2>Overtime / Bonus / Extra payment</h2><div class="note">Yahan candidate ko is mahine ka overtime, bonus, chhutti ka paisa ya koi extra likhein. Overtime ki rakam apne-aap banti hai: ghante x (pay rate / mahine ke din / 8) x ' + esc((d.settings && d.settings.otMult) || 2) + ' (Settings me guna badal sakte hain). Ye rakam Wage Register aur Wage Slip me judti hai. "Party se bhi lein" me wo rakam likhein jo party se alag se maangni hai, wo us party ke GST invoice me judegi.</div>';
-    h += '<div class="card"><form data-form="extra" class="grid">' + sel('candId', 'Candidate', cs.map(function (c) { return [c.id, c.serial + ' - ' + c.name + ' (' + c.trade + ')']; }), '') + sel('kind', 'Kis cheez ka', Object.keys(XKIND).map(function (k) { return [k, XKIND[k]]; }), 'ot') + fld('hours', 'Overtime ghante (sirf overtime me)', '', { type: 'number', step: 'any', min: 0 }) + fld('amount', 'Rakam ₹ (overtime me khali chhodein)', '', { type: 'number', step: 'any', min: 0 }) + fld('billAmt', 'Party se bhi lein ₹ (zaroori ho to)', '', { type: 'number', step: 'any', min: 0 }) + fld('note', 'Note', '', {}) + '<div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Jodein (' + esc(P.monthName(S.month)) + ')</button></form></div>';
+    h += '<div class="card"><form data-form="extra" class="grid">' + sel('candId', 'Candidate', cs.map(function (c) { return [c.id, c.serial + ' - ' + c.name + ' (' + c.trade + ')']; }), '') + sel('kind', 'Kis cheez ka', Object.keys(XKIND).map(function (k) { return [k, XKIND[k]]; }), 'ot') + fld('hours', 'Overtime ghante (sirf overtime me)', '', { type: 'number', step: 'any', min: 0 }) + fld('amount', 'Rakam ₹ (overtime me khali chhodein)', '', { type: 'number', step: 'any', min: 0 }) + fld('billAmt', 'Party se bhi lein ₹ (overtime me khali chhodein to party ke tarike se apne-aap)', '', { type: 'number', step: 'any', min: 0 }) + fld('note', 'Note', '', {}) + '<div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Jodein (' + esc(P.monthName(S.month)) + ')</button></form></div>';
     var rows = (d.extras || []).map(function (x) { var c = by[x.candId] || {}; return '<tr><td>' + esc(c.name || '-') + '</td><td>' + esc(XKIND[x.kind] || x.kind) + (x.kind === 'ot' ? ' (' + esc(x.hours) + ' ghante)' : '') + '</td><td class="n">' + inr(x.amount) + '</td><td class="n">' + (x.billAmt ? inr(x.billAmt) : '-') + '</td><td>' + esc(x.note) + '</td><td><button class="btn sec sm" data-act="exdel" data-id="' + esc(x.id) + '">Hatayein</button></td></tr>'; }).join('');
     return h + '<div class="card"><b>' + esc(P.monthName(S.month)) + ' ki entries</b><div class="tw"><table><thead><tr><th>Naam</th><th>Kya</th><th class="n">Candidate ko</th><th class="n">Party se</th><th>Note</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="6" class="mu">Abhi koi entry nahi</td></tr>') + '</tbody></table></div></div>';
   };
@@ -850,9 +851,27 @@
     var pct = fm.elements.commKind && fm.elements.commKind.value === 'pct';
     $$('#rateRows tr', fm).forEach(function (tr) { var pay = parseFloat($('.r-pay', tr).value) || 0, c = parseFloat($('.r-comm', tr).value) || 0, b = $('.r-bill', tr); b.readOnly = true; b.value = Math.round((pay + (pct ? pay * c / 100 : c)) * 100) / 100; });
   }
+  /* Party ko OT ka bill kaise jaye: saath (mahine ke bill me) / alag bill / nahi */
+  var OTB_TXT = { 'with': 'Saath me - mahine ke total bill me jud kar', separate: 'Alag bill - Overtime ka alag invoice', none: 'Party ko OT ka bill nahi' };
+  function otMode(p) { return p && (p.otBill === 'separate' || p.otBill === 'none') ? p.otBill : 'with'; }
+  function partyOtBox(p) {
+    return '<div class="card span-all"><h4>Overtime ka bill party ko kaise</h4><div class="note">Candidate ne party ke duty samay se zyada kaam kiya (overtime) to party ko uska bill kaise dena hai - jaisa party / company maange. <b>Saath me</b>: mahine ke invoice me hi OT ki line jud kar total aata hai. <b>Alag bill</b>: OT ka alag invoice (alag number). <b>Nahi</b>: party ko OT ka paisa nahi lena. OT ki rakam apne-aap banti hai: ghante x (party ka bill rate / din / duty ghante) x guna. Extras me rakam haath se badal bhi sakte hain.</div><div class="grid"><label>Tarika<select name="otBill">' +
+      ['with', 'separate', 'none'].map(function (k) { return '<option value="' + k + '"' + (otMode(p) === k ? ' selected' : '') + '>' + esc(OTB_TXT[k]) + '</option>'; }).join('') + '</select></label><label>OT bill ka guna (khali = Settings wala)<input type="number" step="any" min="0" max="10" name="otBillMult" value="' + esc(p.otBillMult == null ? '' : p.otBillMult) + '" placeholder="jaise 1 ya 1.5 ya 2"></label></div></div>';
+  }
+  /* is party / mahine ke OT aur extra (party se rakam) - server jaisa hi hisaab, sirf dikhane ke liye */
+  function otBillInfo(pid, month) {
+    var by = {}; (S.data.candidates || []).forEach(function (c) { by[c.id] = c; });
+    var ot = [], other = 0;
+    (S.data.extras || []).forEach(function (x) {
+      var c = by[x.candId]; if (x.month !== month || !(+x.billAmt > 0) || !c || c.partyId !== pid) return;
+      if (x.kind === 'ot') ot.push({ desc: 'Overtime - ' + c.name + (c.trade ? ' (' + c.trade + ')' : '') + ', ' + (+x.hours || 0) + ' hrs', days: 0, rate: 0, amount: Math.round(x.billAmt * 100) / 100, noqty: true }); else other += +x.billAmt;
+    });
+    return { ot: ot, other: other };
+  }
   function partyDutyBox(p) {
     return '<div class="card span-all"><h4>Duty ka samay (party tay karti hai)</h4><div class="note">Party kitne baje se kitne baje tak kaam leti hai wo likhein (jaise 08:00 se 20:00 = 12 ghante, ya 09:00 se 17:00 = 8 ghante). Isse zyada ruke to candidate ka <b>overtime</b> ginta hai. Khali chhodne par overtime nahi ginega. Raat ki shift ho to jaise 20:00 se 06:00 likh sakte hain.</div><div class="grid"><label>Duty shuru<input type="time" name="dutyFrom" value="' + esc(p.dutyFrom || '') + '"></label><label>Duty khatam<input type="time" name="dutyTo" value="' + esc(p.dutyTo || '') + '"></label></div></div>';
   }
+  function otLine(p) { return '<div class="xs">Overtime ka bill: <b>' + esc(OTB_TXT[otMode(p)]) + '</b>' + (p.otBillMult ? ' (guna ' + esc(p.otBillMult) + ')' : '') + '</div>'; }
   function dutyLine(p) {
     var d = window.A2ZHours.dutyText(p.dutyFrom && p.dutyTo ? { from: p.dutyFrom, to: p.dutyTo } : null);
     return d ? '<div class="xs">Duty samay: <b>' + esc(d) + '</b></div>' : '<div class="xs mu">Duty samay tay nahi (overtime nahi ginega) - "Edit / Rate card" me bharein.</div>';
@@ -879,7 +898,7 @@
         modelBox(p) +
         '<div class="note span-all"><span class="m-none">Rate card: har trade ka rate (' + unit() + '). "Company deti hai" = company se kitna milta hai. "Candidate ko" = candidate ko kitna dena hai.</span><span class="m-labour">Rate card: "Candidate ko" = party ki tay ki hui labour payment, "Hamara commission" = hume milne wala. "Company deti hai" apne-aap banta hai.</span><span class="m-measure">Rate card: "Candidate ko" = labour ko jo payment hum tay karte hain (' + unit() + '). Party ka bill rate yahan nahi, kaam ke rate se banta hai (neeche).</span></div>' +
         '<div class="scroll span-all"><table><thead><tr><th>Trade</th><th class="c-bill">Company deti hai (' + unit() + ')</th><th>Candidate ko (' + unit() + ')</th><th class="c-comm">Hamara commission</th><th></th></tr></thead><tbody id="rateRows">' + (p.rates.length ? p.rates : [null]).map(rateRow).join('') + '</tbody></table></div>' +
-        partyDutyBox(p) + partyCommBox(p) + '<div class="m-work span-all">' + partyWorkBox(p) + '</div>' +
+        partyDutyBox(p) + partyOtBox(p) + partyCommBox(p) + '<div class="m-work span-all">' + partyWorkBox(p) + '</div>' +
         '<div class="row"><button type="button" class="btn sm sec" data-act="addrate">+ Trade</button></div><div class="msg" id="msg" role="alert"></div><div class="row"><button class="btn" type="submit">Save</button><button class="btn sec" type="button" data-act="closepanel">Band karein</button></div></form>';
     },
     candcopy: function () {
@@ -983,7 +1002,7 @@
     party: async function (f) {
       var o = collect(f), rates = $$('#rateRows tr', f).map(function (tr) { return { trade: $('.r-trade', tr).value, bill: $('.r-bill', tr).value, pay: $('.r-pay', tr).value, comm: $('.r-comm', tr).value }; }).filter(function (r) { return r.trade.trim(); });
       var item = { name: o.name, contact: o.contact, phone: o.phone, email: o.email, gstin: o.gstin, address: o.address, billPct: o.billPct, basisDays: o.basisDays, payDays: o.payDays, active: o.active === 'true', rates: rates, category: o.category || '', company: o.company || '', model: o.model || '', commKind: o.commKind || 'amt', labourPaidBy: o.model === 'labour' && o.labourPaidBy === 'party' ? 'party' : 'company' };
-      item.dutyFrom = o.dutyFrom || ''; item.dutyTo = o.dutyTo || '';
+      item.dutyFrom = o.dutyFrom || ''; item.dutyTo = o.dutyTo || ''; item.otBill = o.otBill || 'with'; item.otBillMult = o.otBillMult === '' || o.otBillMult == null ? null : o.otBillMult;
       item.commPcts = o.ct_set === 'set' ? $$('.ct-box', f).filter(function (x) { return x.checked; }).map(function (x) { var pi = $('.ct-pct[data-id="' + x.value + '"]', f); return pi && pi.value !== '' ? { staffId: x.value, pct: pi.value } : null; }).filter(Boolean) : null;
       item.commTo = o.ct_set === 'set' ? $$('.ct-box', f).filter(function (x) { return x.checked; }).map(function (x) { return x.value; }) : null;
       item.workRates = $$('.wr', f).filter(function (x) { return x.value !== ''; }).map(function (x) { return { workId: x.dataset.id, rate: x.value }; });
@@ -1206,13 +1225,25 @@
       xbook([{ name: 'Suraksha alerts', rows: rows, widths: [20, 14, 46, 60, 10, 14] }], 'A2Z-suraksha');
     },
     invoice: function (b) {
-      var id = b.getAttribute('data-id'), rp = S.data.report.byParty.filter(function (x) { return x.id === id; })[0], ex = ((S.data.invoices || []).filter(function (i) { return i.partyId === id && i.month === S.month && i.status !== 'cancelled'; }))[0];
+      var id = b.getAttribute('data-id'), rp = S.data.report.byParty.filter(function (x) { return x.id === id; })[0], ex = ((S.data.invoices || []).filter(function (i) { return i.partyId === id && i.month === S.month && i.status !== 'cancelled' && (i.kind || 'main') === 'main'; }))[0];
       if (!window.A2ZInvoice) return;
       if (ex) return window.A2ZInvoice.view(ex, S.data.company || {});
       if (!rp) { P.toast('Is party ka is mahine koi bill nahi bana'); return; }
-      window.A2ZInvoice.open(rp, party(id) || {}, S.month, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), {
+      var pa = party(id) || {}, oi = otBillInfo(id, S.month), p2 = Object.assign({}, rp, { otLines: otMode(pa) === 'with' ? oi.ot : [], extraAmt: oi.other });
+      window.A2ZInvoice.open(p2, pa, S.month, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), {
         company: S.data.company || {},
         save: async function (v) { var r = await api('POST', '/api/admin/invoice-new', { partyId: id, month: S.month, date: v.date, gstPct: v.gstPct, sac: v.sac }); await load(); return r.invoice; }
+      });
+    },
+    invoiceot: function (b) {
+      var id = b.getAttribute('data-id'), pa = party(id) || {}, ex = ((S.data.invoices || []).filter(function (i) { return i.partyId === id && i.month === S.month && i.status !== 'cancelled' && i.kind === 'ot'; }))[0];
+      if (!window.A2ZInvoice) return;
+      if (ex) return window.A2ZInvoice.view(ex, S.data.company || {});
+      if (otMode(pa) !== 'separate') { P.toast('Is party ka OT bill "alag" tarike par nahi hai - Edit me badlein'); return; }
+      var oi = otBillInfo(id, S.month); if (!oi.ot.length) { P.toast('Is mahine is party ka koi Overtime bill nahi bana (Extras me OT likhein)'); return; }
+      window.A2ZInvoice.open({ name: pa.name, trades: [], bonus: 0, otLines: oi.ot }, pa, S.month, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), {
+        company: S.data.company || {}, kind: 'ot',
+        save: async function (v) { var r = await api('POST', '/api/admin/invoice-new', { partyId: id, month: S.month, date: v.date, gstPct: v.gstPct, sac: v.sac, kind: 'ot' }); await load(); return r.invoice; }
       });
     },
     linkmake: async function (b) { var k = b.getAttribute('data-k'), r = await api('POST', '/api/admin/' + (k === 'acct' ? 'acct-link' : 'party-link'), { id: b.getAttribute('data-id') }); if (k === 'acct') S.acctTok = r.token; await load(); S.panel = k === 'acct' ? { k: 'acctlink' } : { k: 'partylink', id: b.getAttribute('data-id') }; render(); P.toast('Naya link ban gaya'); },

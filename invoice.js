@@ -20,6 +20,8 @@
   }
   function lineRows(p) {
     var out = (p.trades || []).map(function (t) { var d = +t.days || 0; return { desc: 'Manpower supply – ' + t.trade + ' (' + t.count + ' persons)', days: d, rate: d ? r2(t.bill / d) : 0, amount: r2(t.bill) }; }).filter(function (l) { return l.amount; });
+    (p.otLines || []).forEach(function (l) { out.push(l); });
+    if (+p.extraAmt) out.push({ desc: 'Extra work charges', days: 0, rate: 0, amount: r2(p.extraAmt), noqty: true });
     if (+p.bonus) out.push({ desc: 'Service / commission charges', days: 0, rate: 0, amount: r2(p.bonus), noqty: true });
     return out;
   }
@@ -29,7 +31,7 @@
     var rows = lines.map(function (l, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(l.desc) + '</td><td>' + esc(o.sac) + '</td><td class="n">' + (l.noqty ? '–' : l.days) + '</td><td class="n">' + (l.noqty ? '–' : inr(l.rate)) + '</td><td class="n">' + inr(l.amount) + '</td></tr>'; }).join('') || '<tr><td colspan="6" class="mu">Is mahine ka bill nahi bana</td></tr>';
     var taxRows = c.pct ? (c.inter ? '<tr><td>IGST @ ' + c.pct + '%</td><td class="n">' + inr(c.igst) + '</td></tr>' : '<tr><td>CGST @ ' + (c.pct / 2) + '%</td><td class="n">' + inr(c.cgst) + '</td></tr><tr><td>SGST @ ' + (c.pct / 2) + '%</td><td class="n">' + inr(c.sgst) + '</td></tr>') : '<tr><td>GST</td><td class="n">Nil</td></tr>';
     return '<div class="slip inv' + (o.cancelled ? ' cancelled' : '') + '" id="invDoc"><div class="slip-h"><div class="slip-firm"><b>' + FIRM.name + '</b><div>' + FIRM.line + '</div><div>' + FIRM.addr + '</div><div>' + FIRM.mail + '</div>' + (o.gstin ? '<div>GSTIN: <b>' + esc(o.gstin) + '</b></div>' : '') + (o.pan ? '<div>PAN: ' + esc(o.pan) + '</div>' : '') + '</div>' +
-      '<div class="slip-t"><h1>' + (c.pct ? 'TAX INVOICE' : 'INVOICE') + '</h1><div>Invoice No.: <b>' + esc(o.no) + '</b></div><div>Date: <b>' + esc(dmy(o.date)) + '</b></div></div></div>' +
+      '<div class="slip-t"><h1>' + (c.pct ? 'TAX INVOICE' : 'INVOICE') + (o.kind === 'ot' ? ' - OVERTIME' : '') + '</h1><div>Invoice No.: <b>' + esc(o.no) + '</b></div><div>Date: <b>' + esc(dmy(o.date)) + '</b></div></div></div>' +
       '<table class="slip-meta"><tr><td>Bill to</td><td><b>' + esc(o.party) + '</b><br>' + esc(o.partyAddr || '') + '</td><td>Service period</td><td>' + esc(MN[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4)) + '<br><small>' + per + '</small></td></tr>' +
       '<tr><td>Party GSTIN</td><td>' + esc(o.partyGstin || 'Unregistered / –') + '</td><td>Place of supply</td><td>' + (stateOf(o.partyGstin) ? 'State code ' + stateOf(o.partyGstin) : 'Madhya Pradesh (23)') + '</td></tr></table>' +
       '<table class="slip-tb"><thead><tr><th>#</th><th>Description of service</th><th>SAC</th><th class="n">Days</th><th class="n">Rate (Rs.)</th><th class="n">Amount (Rs.)</th></tr></thead><tbody>' + rows + '</tbody></table>' +
@@ -55,13 +57,13 @@
   /* Save hua invoice dekhna / PDF */
   function view(inv, co) {
     var box = shell('<div class="row noprint gap8 mb10"><button class="btn" data-sl="print">PDF / Print</button><button class="btn sec" data-sl="close">Band karein</button></div><div id="invHost">' +
-      html({ lines: inv.lines, gstPct: inv.gstPct, partyGstin: inv.partyGstin, party: inv.partyName, partyAddr: inv.partyAddr, month: inv.month, no: inv.no, date: inv.date, gstin: co.gstin, pan: co.pan, bank: co.bank, sac: inv.sac, cancelled: inv.status === 'cancelled' }) + '</div>');
+      html({ lines: inv.lines, gstPct: inv.gstPct, partyGstin: inv.partyGstin, party: inv.partyName, partyAddr: inv.partyAddr, month: inv.month, no: inv.no, date: inv.date, gstin: co.gstin, pan: co.pan, bank: co.bank, sac: inv.sac, kind: inv.kind, cancelled: inv.status === 'cancelled' }) + '</div>');
     bind(box);
   }
   /* Naya invoice: pehle dekhein, theek lage to "Save karke number lein" (server rakam khud nikalta hai) */
   function open(p, raw, month, today, opt) {
     opt = opt || {}; var co = opt.company || {}, st = { sac: co.sac || '9985', gstPct: co.gstPct == null ? 18 : co.gstPct, date: today || (month + '-' + lastDay(month)) }, lines = lineRows(p), saved = null;
-    function build() { return html({ lines: saved ? saved.lines : lines, gstPct: saved ? saved.gstPct : st.gstPct, partyGstin: raw.gstin || '', party: p.name, partyAddr: raw.address || '', month: month, no: saved ? saved.no : '(Save karne par number milega)', date: saved ? saved.date : st.date, gstin: co.gstin, pan: co.pan, bank: co.bank, sac: saved ? saved.sac : st.sac }); }
+    function build() { return html({ lines: saved ? saved.lines : lines, gstPct: saved ? saved.gstPct : st.gstPct, partyGstin: raw.gstin || '', party: p.name, partyAddr: raw.address || '', month: month, no: saved ? saved.no : '(Save karne par number milega)', date: saved ? saved.date : st.date, gstin: co.gstin, pan: co.pan, bank: co.bank, sac: saved ? saved.sac : st.sac, kind: opt.kind }); }
     function f(l, k, v, w) { return '<label class="invf">' + l + '<input data-inv="' + k + '" value="' + esc(v) + '"' + (w ? ' maxlength="' + w + '"' : '') + '></label>'; }
     var warn = !co.gstin ? '<div class="note warn noprint">Aapka GSTIN abhi bhara nahi hai. "Invoices" tab me "Company ki jankari" bharein, tab ye invoice par chhapega.</div>' : '';
     var box = shell('<div class="row noprint gap8 mb10"><button class="btn" data-sl="save">Save karke number lein</button><button class="btn sec" data-sl="print">PDF / Print</button><button class="btn sec" data-sl="close">Band karein</button></div>' + warn +
