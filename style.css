@@ -2,7 +2,7 @@
 /* Layout concept: a drawing-sheet title block up top, then ruled work sheets. One orange accent, used only on the primary action. */
 :root{
   --bg:#f2f3f0; --sf:#ffffff; --fg:#14202b; --mu:#566370; --ln:#d3d8d4; --soft:#e7eae6;
-  --ac:#c4501b; --acf:#ffffff; --st:#1f4e79; --ok:#1d7a4a; --bad:#b3261e;
+  --ac:#f4a26b; --acf:#2b1305; --st:#1f4e79; --ok:#1d7a4a; --bad:#b3261e;
   --fd:'Barlow Condensed','Arial Narrow',sans-serif; --fb:'Inter',system-ui,sans-serif; --fm:'IBM Plex Mono',ui-monospace,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){

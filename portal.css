@@ -2,7 +2,7 @@
 /* A2Z Build Tech portal: admin console and staff link. No inline styles are used (see the server's CSP). */
 :root{
   --bg:#f2f3f0; --sf:#ffffff; --fg:#14202b; --mu:#566370; --ln:#d3d8d4; --soft:#e7eae6;
-  --ac:#c4501b; --acf:#ffffff; --st:#1f4e79; --ok:#1d7a4a; --bad:#b3261e; --warn:#8a5a00; --warnbg:#fff3d6;
+  --ac:#f4a26b; --acf:#2b1305; --st:#1f4e79; --ok:#1d7a4a; --bad:#b3261e; --warn:#8a5a00; --warnbg:#fff3d6;
   --fb:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Noto Sans Devanagari','Nirmala UI',sans-serif;
   --fm:ui-monospace,SFMono-Regular,Consolas,monospace;
 }
@@ -118,7 +118,7 @@ tr.err td{background:var(--warnbg)}
 .alert .steps li{margin:3px 0}
 .pill.sev-info{background:var(--soft);color:var(--mu)}
 .pill.sev-warn{background:var(--warnbg);color:var(--warn)}
-.pill.sev-high,.pill.sev-critical{background:var(--bad);color:var(--acf)}
+.pill.sev-high,.pill.sev-critical{background:var(--bad);color:#fff}
 .alert-bar{border-left-color:var(--bad);background:var(--warnbg)}
 .grow{flex:1 1 240px}
 
