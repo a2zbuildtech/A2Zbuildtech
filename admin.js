@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
-  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, khata: { d: null, month: P.thisMonth(), err: '' } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
+  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -203,6 +203,52 @@
     return h;
   };
   function kpi(l, v) { return '<div class="card"><span class="lbl">' + esc(l) + '</span><span class="kpi">' + v + '</span></div>'; }
+
+  /* ---------- Online Payment: UPI se ek-ek, ya NEFT ki bulk file ---------- */
+  function olRows() {
+    var d = S.data, Z = window.A2ZPay;
+    return payRows().filter(function (x) { return x.kind === 'cand' && x.left > 0.004; }).map(function (x) {
+      var c = d.candidates.filter(function (q) { return q.id === x.id; })[0] || {};
+      return { key: x.key, id: x.id, name: x.name, sub: x.sub, left: x.left, upi: c.upi || '', bank: c.bank || '', ifsc: c.ifsc || '', upiOk: Z.upiOk(c), bankOk: Z.bankOk(c) };
+    });
+  }
+  V.online = function () {
+    var Z = window.A2ZPay, rows = olRows(), sel = S.online.sel, chosen = rows.filter(function (r) { return sel[r.key]; });
+    var tot = function (a) { return a.reduce(function (t, r) { return t + r.left; }, 0); };
+    var h = '<div class="row between"><h2>Online Payment: labour ko UPI / NEFT (' + P.monthName(S.month) + ')</h2></div>';
+    h += '<div class="note">Website khud paisa nahi bhejti. UPI me har labour ke liye apne phone ka UPI app khulta hai (PIN aap khud daalte ho). NEFT me website ek file banati hai jo aap SBI net banking me upload karte ho. Paisa jaane ke baad yahan "Chukaya" likhna hai, tabhi hisaab me jayega.</div>';
+    h += '<div class="cards">' + kpi('Abhi dena baaki (candidates)', inr(tot(rows))) + kpi('Dena wale', String(rows.length)) + kpi('UPI se de sakte', String(rows.filter(function (r) { return r.upiOk; }).length)) + kpi('NEFT se de sakte', String(rows.filter(function (r) { return r.bankOk; }).length)) + kpi('Detail adhoori', String(rows.filter(function (r) { return !r.upiOk && !r.bankOk; }).length), rows.some(function (r) { return !r.upiOk && !r.bankOk; }) ? 'bad' : '') + '</div>';
+    if (!rows.length) return h + '<div class="note">Is mahine kisi candidate ka paisa baaki nahi hai (ya hisaab abhi bana nahi).</div>';
+    h += '<div class="row"><button class="btn sec" data-act="olall">Sab chunein</button><button class="btn sec" data-act="olnone">Chunav hatayein</button><button class="btn sec" data-act="olneftsel">Jinke bank detail theek hain unhe chunein</button></div>';
+    h += '<div class="card scroll"><table><thead><tr><th></th><th>Candidate</th><th class="n">Dena baaki</th><th>UPI ID</th><th>Bank khata / IFSC</th><th>UPI se</th></tr></thead><tbody>' + rows.map(function (r) {
+      var bk = r.bank ? 'XXXX' + esc(String(r.bank).replace(/\s/g, '').slice(-4)) + ' / ' + esc(r.ifsc) + (r.bankOk ? '' : ' <span class="pill warn">galat?</span>') : '<span class="mu">nahi daala</span>';
+      var up = r.upi ? esc(r.upi) + (r.upiOk ? '' : ' <span class="pill warn">galat?</span>') : '<span class="mu">nahi daala</span>';
+      var btn = r.upiOk ? '<a class="btn sec" href="' + esc(Z.upiLink(r.upi, r.name, r.left, 'Wages ' + S.month)) + '">UPI se do</a> <button class="btn" data-act="olpaid" data-key="' + esc(r.key) + '" data-mode="upi">Chukaya</button>' : '<span class="mu xs">UPI ID bharein</span>';
+      return '<tr><td><input type="checkbox" data-ol="chk" data-key="' + esc(r.key) + '"' + (sel[r.key] ? ' checked' : '') + ' aria-label="Chunein"></td><td><b>' + esc(r.name) + '</b><div class="xs mu">' + esc(r.sub) + '</div></td><td class="n"><b>' + inr(r.left) + '</b></td><td>' + up + '</td><td>' + bk + '</td><td>' + btn + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+    var neft = chosen.filter(function (r) { return r.bankOk; }), skip = chosen.length - neft.length;
+    h += '<h3>NEFT bulk file (SBI current account)</h3><div class="note">Upar se candidate chunein. Sirf wahi file me aate hain jinka account number (9-18 ank) aur IFSC sahi hai. <b>Chune hue:</b> ' + chosen.length + ' &middot; <b>File me jayenge:</b> ' + neft.length + ' (' + inr(tot(neft)) + ')' + (skip ? ' &middot; <span class="bad">bank detail adhoori ke karan chhute: ' + skip + '</span>' : '') + '</div>';
+    h += '<div class="row"><button class="btn" data-act="olneftcsv"' + (neft.length ? '' : ' disabled') + '>NEFT file (CSV)</button><button class="btn sec" data-act="olneftxls"' + (neft.length ? '' : ' disabled') + '>NEFT file (Excel)</button><button class="btn sec" data-act="olneftpaid"' + (neft.length ? '' : ' disabled') + '>Bank me chala gaya: sabko "Chukaya" likhein</button></div>';
+    h += '<div class="note warn">SBI ki upload file ka apna fixed format hota hai. Ye file standard columns me hai (naam, account, IFSC, rakam). SBI net banking me "template download" karke dekh lein; kolum alag hon to mujhe wo template bhejein, main file wahi banaunga.</div>';
+    return h;
+  }
+  async function olMark(rows, mode, note) {
+    for (var i = 0; i < rows.length; i++) { var r = rows[i]; await api('POST', '/api/admin/save', { col: 'payments', item: { kind: 'cand', refId: r.id, month: S.month, amount: r.left, date: S.data.today, mode: mode, note: note } }); }
+    S.online.sel = {}; await load(); P.toast('✓ ' + rows.length + ' payment likh di gayi');
+  }
+  function olChosen(needBank) { var sel = S.online.sel; return olRows().filter(function (r) { return sel[r.key] && (!needBank || r.bankOk); }); }
+  function olFile() { var Z = window.A2ZPay, list = olChosen(true).map(function (r) { return { name: r.name, bank: r.bank, ifsc: r.ifsc, amount: r.left }; }); return { list: list, rows: Z.neftRows(list, 'Wages ' + S.month) }; }
+
+  /* ---------- SBI Current Khata: kaise kholein aur bulk NEFT kaise chalu karein (sirf jaankari) ---------- */
+  V.sbi = function () {
+    var L = function (a) { return '<ul>' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; };
+    return '<h2>SBI Current Khata: kholna aur NEFT bulk payment chalu karna</h2><div class="note warn">Ye aam jaankari hai. Kaun se kagaz lagenge aur kya rules hain, ye aapki firm ki kism (proprietorship / partnership / company) aur SBI branch par nirbhar hai. Branch par jaakar pakka puchh lein.</div>' +
+      '<div class="card"><h3>Step 1: Kagaz taiyar rakhein (aam taur par maange jaate hain)</h3>' + L(['Malik ka <b>PAN</b> aur <b>Aadhaar</b>, saath me 2 photo.', 'Business ka <b>pata ka saboot</b> (office ka bijli bill / kiraya agreement).', 'Business ka saboot: <b>GST registration</b>, ya Udyam (MSME) registration, ya Shop Act licence (jo aapke paas ho).', 'Firm ka <b>PAN</b> (partnership / company ho to deed ya registration papers).', 'Purana savings khata SBI me ho to uski passbook (aasani hoti hai).']) + '</div>' +
+      '<div class="card"><h3>Step 2: Branch par kya kahein</h3>' + L(['"Mujhe <b>Current Account</b> kholna hai" (business ke naam par).', 'Saath me bolein: <b>Corporate Internet Banking</b> chahiye, jisme <b>bulk payment / file upload</b> (NEFT, IMPS) ki suvidha ho.', 'Poochhein: <b>Maker-Checker</b> (ek banaye, doosra approve kare) lag sakta hai kya? Isse galti aur chori ka khatra kam hota hai.', 'Poochhein: <b>NEFT / IMPS ke charge</b> aur <b>roz ki limit</b> kitni hai, aur kam se kam balance (MAB) kitna rakhna padega.']) + '</div>' +
+      '<div class="card"><h3>Step 3: Khata khulne ke baad</h3>' + L(['Net banking ka <b>user id aur password</b> milne ke baad pehle ek-do chhote labour ko <b>test payment</b> karein.', 'Net banking me <b>Beneficiary (labour) jodne</b> ka option dekhein. Bulk file me jo labour naye hon unhe pehle jodna pad sakta hai.', 'SBI ke upload page me <b>file ka template (sample)</b> download karke dekhein. Mujhe bhej denge to website ki NEFT file usi format me bana dunga.']) + '</div>' +
+      '<div class="card"><h3>Step 4: Hamare website se roz ka kaam</h3>' + L(['Admin me <b>Online Payment (UPI / NEFT)</b> tab kholein, mahina chunein.', 'Jin labour ka UPI ID hai unhe <b>"UPI se do"</b> se phone se bhejein, phir <b>"Chukaya"</b> dabayein.', 'Jin labour ka bank khata aur IFSC hai unhe chunkar <b>NEFT file</b> banayein, SBI me upload karein, OTP daalein.', 'Bank se paisa chala jaane ke baad hi website me <b>"Bank me chala gaya: sabko Chukaya likhein"</b> dabayein.', 'Mahine ke ant me <b>Khata</b> tab me aaya-gaya aur bacha dekh lein.']) + '</div>' +
+      '<div class="card"><h3>Dhyan rakhne ki baatein</h3>' + L(['Account number ya IFSC me ek ank bhi galat ho to paisa fail ho sakta hai ya galat jagah ja sakta hai. Labour se passbook ya cancelled cheque ki photo lekar milayein.', 'Bank ka password, OTP aur net banking ki jaankari kisi ko na batayein, mujhe bhi nahi.', 'Paisa bhejne se pehle list ki rakam dobara dekh lein.']) + '</div>';
+  };
 
   /* ---------- Khata: aaya - gaya = bacha ---------- */
   V.khata = function () {
@@ -1167,6 +1213,13 @@
   /* ---------- events ---------- */
   function docRefresh() { var el = document.querySelector('.docslots'); if (el && S.panel) { var rec = S.panel.k === 'staff' ? staff(S.panel.id) : cand(S.panel.id); el.outerHTML = P.docSlots(S.panel.id && rec ? rec.docKeys : [], S.pdocs, !!S.panel.id); } }
   var A = {
+    olall: function () { olRows().forEach(function (r) { S.online.sel[r.key] = true; }); render(); },
+    olnone: function () { S.online.sel = {}; render(); },
+    olneftsel: function () { S.online.sel = {}; olRows().forEach(function (r) { if (r.bankOk) S.online.sel[r.key] = true; }); render(); },
+    olpaid: async function (b) { var r = olRows().filter(function (x) { return x.key === b.dataset.key; })[0]; if (!r) { P.toast('Ye entry nahi mili'); return; } if (!confirm(r.name + ' ko ' + inr(r.left) + ' UPI se chala gaya? Haan to OK dabayein.')) return; await olMark([r], 'upi', 'UPI'); },
+    olneftcsv: function () { var f = olFile(); if (!f.list.length) { P.toast('Koi sahi bank detail wala candidate nahi chuna'); return; } P.download(window.A2ZPay.csv(f.rows), 'neft-bulk-' + S.month + '.csv', 'text/csv;charset=utf-8'); },
+    olneftxls: function () { var f = olFile(); if (!f.list.length) { P.toast('Koi sahi bank detail wala candidate nahi chuna'); return; } xbook([{ name: 'NEFT file', rows: f.rows, widths: [8, 30, 24, 14, 14, 14, 22], title: 'NEFT Bulk Payment (' + S.month + ')', total: false }], 'neft-bulk'); },
+    olneftpaid: async function () { var rows = olChosen(true); if (!rows.length) return; if (!confirm(rows.length + ' candidate ka paisa bank se chala gaya hai? Tabhi OK dabayein. Ye sabke saamne "Chukaya" likh dega.')) return; await olMark(rows, 'bank', 'NEFT ' + S.data.today); },
     khrefresh: async function () { await khataLoad(); P.toast('Taza ho gaya'); },
     xkhata: function () { if (!S.khata.d) { P.toast('Pehle khata khulne dein'); return; } xbook(window.A2ZKhata.sheets(S.khata.d), 'khata'); },
     mrefresh: async function () { await masterLoad(); P.toast('Taza ho gaya'); },
@@ -1409,6 +1462,7 @@
     if (t.dataset && t.dataset.enqnote !== undefined && t.dataset.enqnote !== '') { guard(async function () { var q = (S.data.enquiries || []).filter(function (x) { return x.id === t.dataset.enqnote; })[0]; await api('POST', '/api/admin/enq-set', { id: t.dataset.enqnote, status: q ? q.status : 'new', note: t.value }); P.toast('Note save ho gaya'); })(); return; }
     if (t.dataset && t.dataset.pr !== undefined && S.pr) { var pi = +t.dataset.pr, pk = t.dataset.k; if (S.pr[pi]) S.pr[pi][pk] = pk === 'active' ? t.checked : t.value; return; }
     if (t.dataset && t.dataset.dset) { guard(async function () { var r = await api('POST', '/api/admin/duty-set', { id: t.dataset.dset, credit: Number(t.value), month: S.month }); await load(); P.toast('Ginti badal di'); })(); return; }
+    if (t.dataset && t.dataset.ol === 'chk') { if (t.checked) S.online.sel[t.dataset.key] = true; else delete S.online.sel[t.dataset.key]; render(); return; }
     if (t.dataset && t.dataset.kh === 'month') { if (/^\d{4}-\d{2}$/.test(t.value)) { S.khata.month = t.value; guard(khataLoad)(); } return; }
     if (t.dataset && t.dataset.p) {
       var ms = S.master.st; if (t.dataset.p === 'month') { ms.pm = t.value; var bb = window.A2ZMaster.bounds(t.value); ms.pf = bb[0]; ms.pt = bb[1]; } else { ms.pm = 'custom'; ms[t.dataset.p === 'from' ? 'pf' : 'pt'] = t.value; }
