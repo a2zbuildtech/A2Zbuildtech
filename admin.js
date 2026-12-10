@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
-  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
+  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, khata: { d: null, month: P.thisMonth(), err: '' } };
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -203,6 +203,13 @@
     return h;
   };
   function kpi(l, v) { return '<div class="card"><span class="lbl">' + esc(l) + '</span><span class="kpi">' + v + '</span></div>'; }
+
+  /* ---------- Khata: aaya - gaya = bacha ---------- */
+  V.khata = function () {
+    var k = S.khata; if (!k.d) return '<h2>Khata</h2><div class="note">' + (k.err ? esc(k.err) : 'Khata la raha hoon...') + '</div>';
+    return window.A2ZKhata.html(k.d);
+  };
+  async function khataLoad() { S.khata.err = ''; try { S.khata.d = await api('POST', '/api/admin/khata', { month: S.khata.month }); } catch (e) { S.khata.d = null; S.khata.err = e.message; } render(); }
 
   /* ---------- Poora Dashboard (shuru se aaj tak) ---------- */
   V.master = function () {
@@ -1041,6 +1048,7 @@
     invpay: async function (f) { var o = collect(f); await api('POST', '/api/admin/invoice-pay', { id: o.id, amount: o.amount, date: o.date }); S.panel = null; await load(); P.toast('Payment likh di gayi (receipt bhi ban gayi)'); },
     invcancel: async function (f) { var o = collect(f); await api('POST', '/api/admin/invoice-cancel', { id: o.id, note: o.note }); S.panel = null; await load(); P.toast('Invoice cancel ho gaya'); },
     extra: async function (f) { var o = collect(f); await api('POST', '/api/admin/extra-add', { candId: o.candId, kind: o.kind, hours: o.hours, amount: o.amount, billAmt: o.billAmt, note: o.note, month: S.month }); await load(); P.toast('Jod diya gaya'); },
+    khopen: async function (f) { var o = collect(f); S.khata.d = await api('POST', '/api/admin/khata-open', { month: S.khata.month, openMonth: o.openMonth, openBal: o.openBal }); render(); P.toast('Shuruat ka balance save ho gaya'); },
     company: async function (f) { var o = collect(f); await api('POST', '/api/admin/company-save', { company: { gstin: o.gstin, pan: o.pan, sac: o.sac, gstPct: o.gstPct, prefix: o.prefix, bank: o.bank } }); await load(); P.toast('Company ki jankari save ho gayi'); },
     partyadv: async function (f) { var o = collect(f); await save('receipts', { partyId: o.partyId, month: String(o.date).slice(0, 7), amount: o.amount, date: o.date, note: o.note, kind: 'advance' }); },
     receipt: async function (f) { var o = collect(f); await save('receipts', { partyId: o.partyId, month: S.month, amount: o.amount, date: o.date, note: o.note }); },
@@ -1159,6 +1167,8 @@
   /* ---------- events ---------- */
   function docRefresh() { var el = document.querySelector('.docslots'); if (el && S.panel) { var rec = S.panel.k === 'staff' ? staff(S.panel.id) : cand(S.panel.id); el.outerHTML = P.docSlots(S.panel.id && rec ? rec.docKeys : [], S.pdocs, !!S.panel.id); } }
   var A = {
+    khrefresh: async function () { await khataLoad(); P.toast('Taza ho gaya'); },
+    xkhata: function () { if (!S.khata.d) { P.toast('Pehle khata khulne dein'); return; } xbook(window.A2ZKhata.sheets(S.khata.d), 'khata'); },
     mrefresh: async function () { await masterLoad(); P.toast('Taza ho gaya'); },
     mtype: function (b) { S.master.st.type = b.dataset.id; S.master.st.page = 0; render(); },
     mpage: function (b) { S.master.st.page = Number(b.dataset.n) || 0; masterRes(); var r = $('#mres'); if (r) r.scrollIntoView({ block: 'start' }); },
@@ -1209,7 +1219,7 @@
     docpend: function (b) { P.viewImage(S.pdocs[b.dataset.doc], 'Document'); },
     docdrop: function (b) { delete S.pdocs[b.dataset.doc]; docRefresh(); },
     docview: async function (b) { var r = await api('POST', '/api/admin/photo', { kind: S.panel.k === 'staff' ? 'staff' : 'cand', id: S.panel.id, doc: b.dataset.doc }); if (r.photo) P.viewImage(r.photo, 'Document'); else P.toast('Document nahi mila'); },
-    tab: async function (b) { S.tab = b.dataset.id; S.panel = null; render(); if (S.tab === 'sec') await secLoad(); if (S.tab === 'work' || S.tab === 'duty') await load(); if (S.tab === 'master' && !S.master.d) await masterLoad(); },
+    tab: async function (b) { S.tab = b.dataset.id; S.panel = null; render(); if (S.tab === 'sec') await secLoad(); if (S.tab === 'work' || S.tab === 'duty') await load(); if (S.tab === 'master' && !S.master.d) await masterLoad(); if (S.tab === 'khata') await khataLoad(); },
     secgo: function (b) { S.tab = b.dataset.id; S.panel = null; render(); },
     secack: async function (b) { await api('POST', '/api/admin/sec-ack', { id: b.dataset.id }); await secLoad(); },
     secackall: async function () { await api('POST', '/api/admin/sec-ack', { all: true }); await secLoad(); },
@@ -1399,6 +1409,7 @@
     if (t.dataset && t.dataset.enqnote !== undefined && t.dataset.enqnote !== '') { guard(async function () { var q = (S.data.enquiries || []).filter(function (x) { return x.id === t.dataset.enqnote; })[0]; await api('POST', '/api/admin/enq-set', { id: t.dataset.enqnote, status: q ? q.status : 'new', note: t.value }); P.toast('Note save ho gaya'); })(); return; }
     if (t.dataset && t.dataset.pr !== undefined && S.pr) { var pi = +t.dataset.pr, pk = t.dataset.k; if (S.pr[pi]) S.pr[pi][pk] = pk === 'active' ? t.checked : t.value; return; }
     if (t.dataset && t.dataset.dset) { guard(async function () { var r = await api('POST', '/api/admin/duty-set', { id: t.dataset.dset, credit: Number(t.value), month: S.month }); await load(); P.toast('Ginti badal di'); })(); return; }
+    if (t.dataset && t.dataset.kh === 'month') { if (/^\d{4}-\d{2}$/.test(t.value)) { S.khata.month = t.value; guard(khataLoad)(); } return; }
     if (t.dataset && t.dataset.p) {
       var ms = S.master.st; if (t.dataset.p === 'month') { ms.pm = t.value; var bb = window.A2ZMaster.bounds(t.value); ms.pf = bb[0]; ms.pt = bb[1]; } else { ms.pm = 'custom'; ms[t.dataset.p === 'from' ? 'pf' : 'pt'] = t.value; }
       ms.page = 0; ms.type = ''; guard(masterLoad)(); return;

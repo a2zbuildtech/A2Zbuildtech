@@ -55,23 +55,24 @@
   (function () {
     if (!('serviceWorker' in navigator)) return;
     var reloading = false, clicked = false, bar = null, ver = '';
-    function showBar(reg) {
-      if (bar || !reg || !reg.waiting) return;
+    function showBar(reg, force) {
+      if (bar || !reg || (!reg.waiting && !force)) return;
       bar = document.createElement('div'); bar.className = 'update-bar'; bar.setAttribute('role', 'alert'); bar.id = 'updateBar';
       var t = document.createElement('span'); t.textContent = 'Naya update aaya hai. Click karke update karein.';
       var go = document.createElement('button'); go.type = 'button'; go.id = 'updateNow'; go.textContent = 'Abhi update karein';
       var x = document.createElement('button'); x.type = 'button'; x.className = 'ub-x'; x.textContent = 'Baad me';
-      go.addEventListener('click', function () { clicked = true; go.disabled = true; go.textContent = 'Update ho raha hai...'; try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} setTimeout(function () { location.reload(); }, 4000); });
+      go.addEventListener('click', function () { clicked = true; go.disabled = true; go.textContent = 'Update ho raha hai...'; try { if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); else reg.update().then(function () { if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); }).catch(function () {}); } catch (e) {} setTimeout(function () { location.reload(); }, 4000); });
       x.addEventListener('click', function () { if (bar) { bar.remove(); bar = null; } });
       bar.appendChild(t); bar.appendChild(go); bar.appendChild(x); document.body.appendChild(bar);
     }
     function watch(reg) {
-      if (reg.waiting && navigator.serviceWorker.controller) showBar(reg);
+      if (reg.waiting) showBar(reg);
       reg.addEventListener('updatefound', function () {
         var nw = reg.installing; if (!nw) return;
-        nw.addEventListener('statechange', function () { if (nw.state === 'installed' && navigator.serviceWorker.controller) showBar(reg); });
+        nw.addEventListener('statechange', function () { if (nw.state === 'installed' && (navigator.serviceWorker.controller || reg.waiting)) showBar(reg); });
       });
-      function chk() { try { reg.update().catch(function () {}); } catch (e) {} }
+      /* update dekhne ke baad agar naya version intezaar me hai to bar dikhao (pehle ye jaanch chhut jati thi) */
+      function chk() { try { reg.update().then(function () { if (reg.waiting) showBar(reg); }).catch(function () {}); } catch (e) {} }
       setInterval(chk, 30 * 60 * 1000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) chk(); });
       window.addEventListener('focus', chk);
