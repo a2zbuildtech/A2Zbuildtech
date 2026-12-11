@@ -6,7 +6,7 @@
   var K = {};
   var FIRM = { name: 'A2Z BUILD TECH', line: 'All Type Manpower Supplier', addr: 'Vivek Nagar, Ward No. 19, Maihar, Madhya Pradesh - 485771', mail: 'a2zbuildtech@gmail.com' };
   /* document ke naam (server ke A2Z_DOC_KEYS se milte hain) */
-  K.DOCS = [['aadhaar', 'Aadhaar (aage)'], ['aadhaarBack', 'Aadhaar (peeche)'], ['pan', 'PAN card'], ['marksheet', 'Marksheet / Padhai ka praman'], ['bank', 'Bank passbook / cheque'], ['police', 'Police verification'], ['medical', 'Medical certificate'], ['other', 'Anya document']];
+  K.DOCS = [['aadhaar', 'Aadhaar (aage)'], ['aadhaarBack', 'Aadhaar (peeche)'], ['pan', 'PAN card'], ['marksheet', 'Marksheet / Padhai ka praman'], ['bank', 'Bank passbook / cheque'], ['police', 'Police verification'], ['medical', 'Medical certificate'], ['resume', 'Resume / CV (PDF ya Word)'], ['other', 'Anya document']];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function dmy(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : String(iso || ''); }
   K.docLabel = function (k) { for (var i = 0; i < K.DOCS.length; i++) if (K.DOCS[i][0] === k) return K.DOCS[i][1]; return k; };
@@ -49,10 +49,10 @@
       h += '<div class="dc"><b>Ghoshna:</b> Maine upar likhi sab jankari sahi di hai. Ye jankari aur mere document kaam ke liye company ko dene ki mai apni marzi se anumati deta / deti hoon.</div>';
       h += '<div class="sig"><div>Candidate ke hastakshar</div><div>A2Z Build Tech ke hastakshar</div></div>';
       var miss = [];
-      if (opts.withDocs) { (opts.docKeys || []).forEach(function (k) { if (!(c.docKeys || []).length || (c.docKeys || []).indexOf(k) < 0) miss.push(K.docLabel(k)); }); }
+      if (opts.withDocs) { (opts.docKeys || []).forEach(function (k) { if (k === 'resume') return; if (!(c.docKeys || []).length || (c.docKeys || []).indexOf(k) < 0) miss.push(K.docLabel(k)); }); }
       if (miss.length) h += '<div class="nodoc">Ye document abhi upload nahi hain: ' + esc(miss.join(', ')) + '</div>';
       h += '</div>';
-      if (opts.withDocs) (opts.docKeys || []).forEach(function (k) { var u = (it.docs || {})[k]; if (u) h += '<div class="pg im"><h3>' + esc(c.name) + (c.serial ? ' (' + esc(c.serial) + ')' : '') + ' - ' + esc(K.docLabel(k)) + '</h3><img alt="' + esc(k) + '" src="' + esc(u) + '"></div>'; });
+      if (opts.withDocs) (opts.docKeys || []).forEach(function (k) { var u = (it.docs || {})[k]; if (k !== 'resume' && typeof u === 'string' && u) h += '<div class="pg im"><h3>' + esc(c.name) + (c.serial ? ' (' + esc(c.serial) + ')' : '') + ' - ' + esc(K.docLabel(k)) + '</h3><img alt="' + esc(k) + '" src="' + esc(u) + '"></div>'; });
       return h;
     }).join('');
     return '<!doctype html><html><head><meta charset="utf-8"><title>Candidate Forms - A2Z Build Tech</title><style>' + CSS + '</style></head><body>' + pages + '</body></html>';

@@ -248,13 +248,36 @@
     paint(); info();
   }
   /* documents ke 4 khane (Aadhaar aage / peeche, bank passbook, anya) */
-  C.DOCS = [['aadhaar', 'Aadhaar (aage)'], ['aadhaarBack', 'Aadhaar (peeche)'], ['pan', 'PAN card'], ['marksheet', 'Marksheet / Padhai ka praman'], ['bank', 'Bank passbook / cheque'], ['police', 'Police verification'], ['medical', 'Medical certificate'], ['other', 'Anya document']];
+  C.DOCS = [['aadhaar', 'Aadhaar (aage)'], ['aadhaarBack', 'Aadhaar (peeche)'], ['pan', 'PAN card'], ['marksheet', 'Marksheet / Padhai ka praman'], ['bank', 'Bank passbook / cheque'], ['police', 'Police verification'], ['medical', 'Medical certificate'], ['resume', 'Resume / CV (PDF ya Word)'], ['other', 'Anya document']];
+  /* Resume ke liye photo ki jagah poori file leti hai (PDF / Word), 1 MB tak */
+  C.RESUME_MAX = 1048576;
+  C.docFromFile = function (file, key) {
+    if (key !== 'resume') return C.photoFromFile(file, { kind: 'doc' });
+    return new Promise(function (resolve, reject) {
+      var ok = file && /\.(pdf|docx?)$/i.test(file.name || '');
+      if (!ok) { reject(new Error('Resume sirf PDF ya Word (.doc / .docx) file ho sakta hai')); return; }
+      if (file.size > C.RESUME_MAX) { reject(new Error('Resume 1 MB se chhota hona chahiye (abhi ' + C.kb(file.size) + '). Photo hataakar ya PDF me badal kar chhota karein.')); return; }
+      var fr = new FileReader(); fr.onerror = function () { reject(new Error('File padh nahi pai')); };
+      fr.onload = function () { var u = String(fr.result); resolve(u.replace(/^data:[^;,]*/, 'data:' + (/\.pdf$/i.test(file.name) ? 'application/pdf' : 'application/octet-stream'))); };
+      fr.readAsDataURL(file);
+    });
+  };
+  C.docOpen = function (dataUrl, key) {
+    if (key !== 'resume') { C.viewImage(dataUrl, 'Document'); return; }
+    var bin = atob(String(dataUrl).split(',')[1] || ''), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    C.download(u, 'resume.' + (bin.slice(0, 4) === '%PDF' ? 'pdf' : bin.charCodeAt(0) === 0x50 ? 'docx' : 'doc'), 'application/octet-stream');
+  };
+  C.docResult = function (r) {
+    if (r && r.file && r.file.data) { var bin = atob(r.file.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); C.download(u, r.file.name || 'resume', r.file.mime); return true; }
+    if (r && r.photo) { C.viewImage(r.photo, 'Document'); return true; }
+    C.toast('Document nahi mila'); return false;
+  };
   C.docSlots = function (have, pending, canView) {
     have = have || []; pending = pending || {};
-    return '<div class="docslots span-all"><b>Documents (photo khinch kar ya file se; har file 100 KB ke andar apne-aap)</b><div class="docgrid">' + C.DOCS.map(function (d) {
+    return '<div class="docslots span-all"><b>Documents (photo khinch kar ya file se; photo apne-aap 100 KB ke andar. Resume PDF / Word 1 MB tak)</b><div class="sm mu">Koi document abhi na ho to khali chhod dein, form tab bhi save ho jayega. Baad me "Edit" se ek-ek karke jod sakte hain.</div><div class="docgrid">' + C.DOCS.map(function (d) {
       var k = d[0], isNew = !!pending[k], saved = have.indexOf(k) >= 0;
       return '<div class="doccard"><div class="b">' + C.esc(d[1]) + '</div><div class="sm ' + (isNew || saved ? 'ok' : 'mu') + '">' + (isNew ? 'Naya chuna (' + C.kb(C.dataUrlBytes(pending[k])) + ')' : saved ? 'Save hai' : 'Khali') + '</div>' +
-        '<label class="btn sec sm file-btn mt6">' + (isNew || saved ? 'Badlein' : 'Chunein') + '<input type="file" accept="image/*" class="hide doc-file" data-doc="' + k + '"></label>' +
+        '<label class="btn sec sm file-btn mt6">' + (isNew || saved ? 'Badlein' : 'Chunein') + '<input type="file" accept="' + (k === 'resume' ? '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'image/*') + '" class="hide doc-file" data-doc="' + k + '"></label>' +
         (isNew ? ' <button type="button" class="link" data-act="docpend" data-doc="' + k + '">Dekhein</button>' : saved && canView ? ' <button type="button" class="link" data-act="docview" data-doc="' + k + '">Dekhein</button>' : '') +
         (isNew ? ' <button type="button" class="link danger" data-act="docdrop" data-doc="' + k + '">Hatayein</button>' : '') + '</div>';
     }).join('') + '</div></div>';

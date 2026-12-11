@@ -386,9 +386,9 @@
       try { var r = await api('POST', '/api/staff/duty-' + d.mode, Object.assign({ photo: d.photo, month: S.month }, d.pos ? { lat: d.pos.lat, lng: d.pos.lng, acc: d.pos.acc } : {})); S.view = r.view; var was = d.mode; S.duty = {}; render(); pingSync(); P.toast(was === 'in' ? '\u2713 IN ho gaya. Duty shuru.' : '\u2713 OUT ho gaya. Aaj ki attendance lag gayi.'); }
       catch (x) { d.busy = false; render(); var m = $('#dmsg'); if (m) m.textContent = x.message; }
     },
-    docpend: function (b) { P.viewImage(S.f.docs[b.dataset.doc], 'Document'); },
+    docpend: function (b) { P.docOpen(S.f.docs[b.dataset.doc], b.dataset.doc); },
     docdrop: function (b) { delete S.f.docs[b.dataset.doc]; refreshDocs(); },
-    docview: async function (b) { var r = await api('POST', '/api/staff/photo', { kind: 'cand', id: S.f.id, doc: b.dataset.doc }); if (r.photo) P.viewImage(r.photo, 'Document'); else P.toast('Document nahi mila'); },
+    docview: async function (b) { var r = await api('POST', '/api/staff/photo', { kind: 'cand', id: S.f.id, doc: b.dataset.doc }); P.docResult(r); },
     tab: function (b) { S.tab = b.dataset.id; S.form = null; S.rq = null; render(); },
     regform: function () { S.f = {}; regScreen(); },
     forgot: async function (b) {
@@ -505,7 +505,7 @@
     else if (t.dataset && t.dataset.f) S.f[t.dataset.f] = t.value;
     else if (t.classList.contains('doc-file') && t.files && t.files[0]) {
       var dk = t.dataset.doc, df = t.files[0]; t.value = '';
-      try { var du = await P.photoFromFile(df, { kind: 'doc' }); S.f.docs = S.f.docs || {}; S.f.docs[dk] = du; refreshDocs(); } catch (x) { if (x.message !== 'cancel') P.toast(x.message); }
+      try { var du = await P.docFromFile(df, dk); S.f.docs = S.f.docs || {}; S.f.docs[dk] = du; refreshDocs(); } catch (x) { if (x.message !== 'cancel') P.toast(x.message); }
     }
     else if (t.id === 'photoFile' && t.files && t.files[0]) {
       try { S.f.photo = await P.photoFromFile(t.files[0], { kind: 'photo' }); S.f.photoOld = false; var pb = $('#pbox'); if (pb) pb.innerHTML = '<img alt="photo" src="' + esc(S.f.photo) + '">'; } catch (x) { P.toast(x.message); }

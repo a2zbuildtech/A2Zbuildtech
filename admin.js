@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
-  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
+  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, resume: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
   var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
@@ -270,7 +270,7 @@
     h += '<div class="card"><h3>Kya kya dena hai</h3><div class="row"><label>Aadhaar number<select data-kit="aad"><option value="full"' + (k.aad === 'full' ? ' selected' : '') + '>Poora dikhayein</option><option value="mask"' + (k.aad === 'mask' ? ' selected' : '') + '>Sirf aakhri 4 ank</option><option value="hide"' + (k.aad === 'hide' ? ' selected' : '') + '>Mat dikhayein</option></select></label>' +
       '<label>Bank khata<select data-kit="bnk"><option value="full"' + (k.bnk === 'full' ? ' selected' : '') + '>Poora dikhayein</option><option value="mask"' + (k.bnk === 'mask' ? ' selected' : '') + '>Sirf aakhri 4 ank</option><option value="hide"' + (k.bnk === 'hide' ? ' selected' : '') + '>Mat dikhayein</option></select></label></div>';
     h += '<div class="row"><label class="chk"><input type="checkbox" data-kit="photo"' + (k.photo ? ' checked' : '') + '> Candidate ki photo</label>' + K.DOCS.map(function (d) { return '<label class="chk"><input type="checkbox" data-kit="doc" data-k="' + d[0] + '"' + (k.docs[d[0]] ? ' checked' : '') + '> ' + esc(d[1]) + '</label>'; }).join('') + '</div></div>';
-    h += '<div class="note warn"><label class="chk"><input type="checkbox" data-kit="ok"' + (k.ok ? ' checked' : '') + '> Mai pushti karta hoon ki in candidates ne apni jankari / document company ko dene ki anumati di hai.</label><br>Ye nijji kagaz hain. Sirf us company ko dein jiske liye candidate kaam kar raha hai. Har nikaasi ka record "Suraksha" me jata hai.</div>';
+    h += '<div class="note warn"><label class="chk"><input type="checkbox" data-kit="ok"' + (k.ok ? ' checked' : '') + '> Mai pushti karta hoon ki in candidates ne apni jankari / document company ko dene ki anumati di hai.</label><br>Resume (PDF / Word) PDF me nahi judta; wo ZIP me original file ke roop me jaata hai. Ye nijji kagaz hain. Sirf us company ko dein jiske liye candidate kaam kar raha hai. Har nikaasi ka record "Suraksha" me jata hai.</div>';
     var dis = !ch.length || !k.ok || k.busy ? ' disabled' : '';
     h += '<div class="row"><button class="btn"' + dis + ' data-act="kitform">Form + Document PDF (' + ch.length + ')</button><button class="btn sec"' + dis + ' data-act="kitzip">Sab document ZIP + Excel (' + ch.length + ')</button><button class="btn sec"' + dis + ' data-act="kitxl">Sirf Excel list (' + ch.length + ')</button></div>';
     h += '<div class="note" id="kitMsg">' + esc(k.msg || 'PDF ke liye: khulne wale page me "Save as PDF" chunein. Ek hi PDF me har candidate ka form aur uske document ek ke baad ek aate hain.') + '</div>';
@@ -282,7 +282,7 @@
     keys.forEach(function (d) { if ((c.docKeys || []).indexOf(d) >= 0) jobs.push([d, d]); });
     for (var i = 0; i < jobs.length; i++) {
       var ck = c.id + ':' + jobs[i][1], v = K.cache[ck];
-      if (v === undefined) { var r = await api('POST', '/api/admin/photo', jobs[i][0] ? { kind: 'cand', id: c.id, doc: jobs[i][0] } : { kind: 'cand', id: c.id }); v = K.cache[ck] = r.photo || ''; }
+      if (v === undefined) { var r = await api('POST', '/api/admin/photo', jobs[i][0] ? { kind: 'cand', id: c.id, doc: jobs[i][0] } : { kind: 'cand', id: c.id }); v = K.cache[ck] = jobs[i][1] === 'resume' ? (r.file || '') : (r.photo || ''); }
       if (jobs[i][0]) out.docs[jobs[i][0]] = v; else out.photo = v;
       if (onTick) onTick();
     }
@@ -325,7 +325,7 @@
       items.forEach(function (it) {
         var dir = K.safeName((it.c.serial || '') + '_' + it.c.name) + '/', n = 0;
         if (it.photo) { var pb = K.dataUrlBytes(it.photo); if (pb) { files.push({ name: dir + 'photo.jpg', data: pb }); n++; } }
-        Object.keys(it.docs).forEach(function (d) { var b = K.dataUrlBytes(it.docs[d]); if (b) { files.push({ name: dir + K.safeName(d) + '.jpg', data: b }); n++; } });
+        Object.keys(it.docs).forEach(function (d) { if (d === 'resume') { var rf = it.docs[d]; if (rf && rf.data) { var rb = atob(rf.data), ru = new Uint8Array(rb.length); for (var q = 0; q < rb.length; q++) ru[q] = rb.charCodeAt(q); files.push({ name: dir + 'resume' + (/\.[A-Za-z]{2,4}$/.exec(rf.name || '') || ['.pdf'])[0].toLowerCase(), data: ru }); n++; } return; } var b = K.dataUrlBytes(it.docs[d]); if (b) { files.push({ name: dir + K.safeName(d) + '.jpg', data: b }); n++; } });
         if (!n) files.push({ name: dir + 'KOI_DOCUMENT_NAHI.txt', data: new Uint8Array([78, 111, 32, 100, 111, 99, 117, 109, 101, 110, 116]) });
       });
       var xl = A2ZXlsx.writeBook([{ name: 'Candidates', rows: K.listRows(ch, party, { aadhaar: k.aad, bank: k.bnk }), title: party + ' - Candidate list', total: false }], { period: '' });
@@ -1352,9 +1352,9 @@
     xduty: function () { var d = S.data.duty || { records: [] }; xbook(window.A2ZDuty.sheets(d, S.data.staff, S.month, (S.data.report && S.data.report.byStaff) || []), 'A2Z-duty'); },
     xsup: function () { var L = supData(); if (!L.length) { P.toast('Koi manpower supplier nahi hai'); return; } xbook(supSheets(L), 'A2Z-supplier-hisaab'); },
     xsup1: function (b) { var L = supData().filter(function (x) { return x.s.id === b.dataset.id; }); if (L.length) xbook(supSheets(L), 'A2Z-supplier-' + (L[0].s.serial || 'x')); },
-    docpend: function (b) { P.viewImage(S.pdocs[b.dataset.doc], 'Document'); },
+    docpend: function (b) { P.docOpen(S.pdocs[b.dataset.doc], b.dataset.doc); },
     docdrop: function (b) { delete S.pdocs[b.dataset.doc]; docRefresh(); },
-    docview: async function (b) { var r = await api('POST', '/api/admin/photo', { kind: S.panel.k === 'staff' ? 'staff' : 'cand', id: S.panel.id, doc: b.dataset.doc }); if (r.photo) P.viewImage(r.photo, 'Document'); else P.toast('Document nahi mila'); },
+    docview: async function (b) { var r = await api('POST', '/api/admin/photo', { kind: S.panel.k === 'staff' ? 'staff' : 'cand', id: S.panel.id, doc: b.dataset.doc }); P.docResult(r); },
     tab: async function (b) { S.tab = b.dataset.id; S.panel = null; render(); if (S.tab === 'sec') await secLoad(); if (S.tab === 'work' || S.tab === 'duty') await load(); if (S.tab === 'master' && !S.master.d) await masterLoad(); if (S.tab === 'khata') await khataLoad(); },
     secgo: function (b) { S.tab = b.dataset.id; S.panel = null; render(); },
     secack: async function (b) { await api('POST', '/api/admin/sec-ack', { id: b.dataset.id }); await secLoad(); },
@@ -1539,7 +1539,7 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset && t.dataset.tmdate) { if (S.tm && Object.keys(S.tm.dirty).length && !window.confirm('Bina save ki IN/OUT entry hai. Tarikh badalne par hat jayegi. Aage badhein?')) { t.value = S.tm.date; return; } S.tmDate = t.value; S.tm = null; render(); return; }
-    if (t.classList.contains('doc-file') && t.files && t.files[0]) { var dk = t.dataset.doc, df = t.files[0]; t.value = ''; P.photoFromFile(df, { kind: 'doc' }).then(function (u) { S.pdocs[dk] = u; docRefresh(); }, function (x) { if (x.message !== 'cancel') P.toast(x.message); }); return; }
+    if (t.classList.contains('doc-file') && t.files && t.files[0]) { var dk = t.dataset.doc, df = t.files[0]; t.value = ''; P.docFromFile(df, dk).then(function (u) { S.pdocs[dk] = u; docRefresh(); }, function (x) { if (x.message !== 'cancel') P.toast(x.message); }); return; }
     if (t.id === 'pfile' && t.files && t.files[0]) { P.photoFromFile(t.files[0], { kind: 'photo' }).then(function (u) { S.pph = u; var pb = $('#pbox'); if (pb) pb.innerHTML = '<img alt="photo" src="' + esc(u) + '">'; }, function (x) { P.toast(x.message); }); t.value = ''; return; }
     if (t.dataset && t.dataset.reg === 'party') { S.regParty = t.value; render(); return; }
     if (t.dataset && t.dataset.enqset) { guard(async function () { await api('POST', '/api/admin/enq-set', { id: t.dataset.enqset, status: t.value }); await load(); })(); return; }
