@@ -248,7 +248,7 @@
     paint(); info();
   }
   /* documents ke 4 khane (Aadhaar aage / peeche, bank passbook, anya) */
-  C.DOCS = [['aadhaar', 'Aadhaar (aage)'], ['aadhaarBack', 'Aadhaar (peeche)'], ['bank', 'Bank passbook / cheque'], ['other', 'Anya document']];
+  C.DOCS = [['aadhaar', 'Aadhaar (aage)'], ['aadhaarBack', 'Aadhaar (peeche)'], ['pan', 'PAN card'], ['marksheet', 'Marksheet / Padhai ka praman'], ['bank', 'Bank passbook / cheque'], ['police', 'Police verification'], ['medical', 'Medical certificate'], ['other', 'Anya document']];
   C.docSlots = function (have, pending, canView) {
     have = have || []; pending = pending || {};
     return '<div class="docslots span-all"><b>Documents (photo khinch kar ya file se; har file 100 KB ke andar apne-aap)</b><div class="docgrid">' + C.DOCS.map(function (d) {

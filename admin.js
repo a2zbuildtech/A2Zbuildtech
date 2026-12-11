@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
-  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
+  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -251,6 +251,89 @@
   };
 
   /* ---------- Khata: aaya - gaya = bacha ---------- */
+
+  /* ---------- Company Kit: company ko candidates ka form + document ek saath dena ---------- */
+  function kitList() { var k = S.kit; return S.data.candidates.filter(function (c) { return c.partyId === k.party && c.approval === 'approved' && (k.left || c.status !== 'left'); }); }
+  function kitChosen() { return kitList().filter(function (c) { return S.kit.sel[c.id]; }); }
+  function kitDocKeys() { return window.A2ZKit.DOCS.map(function (d) { return d[0]; }).filter(function (k) { return S.kit.docs[k]; }); }
+  V.kit = function () {
+    var k = S.kit, K = window.A2ZKit, list = k.party ? kitList() : [], ch = kitChosen(), ps = S.data.parties.filter(function (p) { return p.active !== false; });
+    var h = '<h2>Company Kit: company ko candidates ka form + document</h2><div class="note">Jis company se aapne kaam liya hai wo agar apne candidates (labour / staff) ke kagaz maange, to yahin se ek saath de dein. Candidate ka form aur document aap pehle hi admission me bharte hain, dobara kuch bharna nahi. Document (Aadhaar, PAN, Marksheet, Bank etc.) candidate ki profile me "Edit" se laga sakte hain.</div>';
+    h += '<div class="card"><label>Company / Party chunein<select data-kit="party"><option value="">-- chunein --</option>' + ps.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === k.party ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label></div>';
+    if (!k.party) return h;
+    if (!list.length) return h + '<div class="note">Is company me abhi koi candidate nahi hai.</div>';
+    h += '<div class="row"><button class="btn sec" data-act="kitall">Sab chunein</button><button class="btn sec" data-act="kitnone">Chunav hatayein</button><label class="chk"><input type="checkbox" data-kit="left"' + (k.left ? ' checked' : '') + '> Kaam chhod chuke candidates bhi dikhayein</label></div>';
+    h += '<div class="card scroll"><table><thead><tr><th></th><th>ID</th><th>Naam</th><th>Trade</th><th>Photo</th><th>Document laga hai</th><th>Kami</th><th></th></tr></thead><tbody>' + list.map(function (c) {
+      var have = c.docKeys || [], need = kitDocKeys(), miss = need.filter(function (d) { return have.indexOf(d) < 0 && ['aadhaar', 'bank'].indexOf(d) >= 0; });
+      return '<tr><td><input type="checkbox" data-kit="sel" data-id="' + esc(c.id) + '"' + (k.sel[c.id] ? ' checked' : '') + '></td><td>' + esc(c.serial || '') + '</td><td><b>' + esc(c.name) + '</b>' + (c.status === 'left' ? ' <span class="pill warn">chhod diya</span>' : '') + '</td><td>' + esc(c.trade || '') + '</td><td>' + (c.hasPhoto ? 'Haan' : '<span class="pill bad">Nahi</span>') + '</td><td>' + (have.length ? have.map(function (d) { return esc(K.docLabel(d)); }).join(', ') : '<span class="mu">koi nahi</span>') + '</td><td>' + (miss.length ? '<span class="pill bad">' + esc(miss.map(K.docLabel).join(', ')) + ' nahi</span>' : '<span class="pill good">theek</span>') + '</td><td><button class="btn sm sec" data-act="kitone" data-id="' + esc(c.id) + '">Is ka PDF</button></td></tr>';
+    }).join('') + '</tbody></table></div>';
+    h += '<div class="card"><h3>Kya kya dena hai</h3><div class="row"><label>Aadhaar number<select data-kit="aad"><option value="full"' + (k.aad === 'full' ? ' selected' : '') + '>Poora dikhayein</option><option value="mask"' + (k.aad === 'mask' ? ' selected' : '') + '>Sirf aakhri 4 ank</option><option value="hide"' + (k.aad === 'hide' ? ' selected' : '') + '>Mat dikhayein</option></select></label>' +
+      '<label>Bank khata<select data-kit="bnk"><option value="full"' + (k.bnk === 'full' ? ' selected' : '') + '>Poora dikhayein</option><option value="mask"' + (k.bnk === 'mask' ? ' selected' : '') + '>Sirf aakhri 4 ank</option><option value="hide"' + (k.bnk === 'hide' ? ' selected' : '') + '>Mat dikhayein</option></select></label></div>';
+    h += '<div class="row"><label class="chk"><input type="checkbox" data-kit="photo"' + (k.photo ? ' checked' : '') + '> Candidate ki photo</label>' + K.DOCS.map(function (d) { return '<label class="chk"><input type="checkbox" data-kit="doc" data-k="' + d[0] + '"' + (k.docs[d[0]] ? ' checked' : '') + '> ' + esc(d[1]) + '</label>'; }).join('') + '</div></div>';
+    h += '<div class="note warn"><label class="chk"><input type="checkbox" data-kit="ok"' + (k.ok ? ' checked' : '') + '> Mai pushti karta hoon ki in candidates ne apni jankari / document company ko dene ki anumati di hai.</label><br>Ye nijji kagaz hain. Sirf us company ko dein jiske liye candidate kaam kar raha hai. Har nikaasi ka record "Suraksha" me jata hai.</div>';
+    var dis = !ch.length || !k.ok || k.busy ? ' disabled' : '';
+    h += '<div class="row"><button class="btn"' + dis + ' data-act="kitform">Form + Document PDF (' + ch.length + ')</button><button class="btn sec"' + dis + ' data-act="kitzip">Sab document ZIP + Excel (' + ch.length + ')</button><button class="btn sec"' + dis + ' data-act="kitxl">Sirf Excel list (' + ch.length + ')</button></div>';
+    h += '<div class="note" id="kitMsg">' + esc(k.msg || 'PDF ke liye: khulne wale page me "Save as PDF" chunein. Ek hi PDF me har candidate ka form aur uske document ek ke baad ek aate hain.') + '</div>';
+    return h;
+  };
+  async function kitFetch(c, keys, wantPhoto, onTick) {
+    var K = S.kit, out = { photo: '', docs: {} }, jobs = [];
+    if (wantPhoto && c.hasPhoto) jobs.push(['', 'photo']);
+    keys.forEach(function (d) { if ((c.docKeys || []).indexOf(d) >= 0) jobs.push([d, d]); });
+    for (var i = 0; i < jobs.length; i++) {
+      var ck = c.id + ':' + jobs[i][1], v = K.cache[ck];
+      if (v === undefined) { var r = await api('POST', '/api/admin/photo', jobs[i][0] ? { kind: 'cand', id: c.id, doc: jobs[i][0] } : { kind: 'cand', id: c.id }); v = K.cache[ck] = r.photo || ''; }
+      if (jobs[i][0]) out.docs[jobs[i][0]] = v; else out.photo = v;
+      if (onTick) onTick();
+    }
+    return out;
+  }
+  function kitStatus(t) { S.kit.msg = t; var el = document.getElementById('kitMsg'); if (el) el.textContent = t; }
+  async function kitLog(what, n) { try { await api('POST', '/api/admin/kit-log', { partyId: S.kit.party, what: what, count: n }); } catch (e) { /* record na ban paye to bhi file de dein */ } }
+  async function kitBuild(list, pf) {
+    var k = S.kit, keys = kitDocKeys(), items = [], done = 0, party = (partyOf(k.party) || {}).name || '';
+    var total = list.reduce(function (t, c) { return t + (k.photo && c.hasPhoto ? 1 : 0) + keys.filter(function (d) { return (c.docKeys || []).indexOf(d) >= 0; }).length; }, 0);
+    k.busy = true;
+    try {
+      for (var i = 0; i < list.length; i++) { var f = await kitFetch(list[i], keys, k.photo, function () { done++; kitStatus('Document la raha hoon... ' + done + ' / ' + total + ' (' + list[i].name + ')'); }); items.push({ c: list[i], party: party, photo: f.photo, docs: f.docs }); }
+    } finally { k.busy = false; }
+    return items;
+  }
+  var KA = {};
+  KA.kitall = function () { kitList().forEach(function (c) { S.kit.sel[c.id] = true; }); render(); };
+  KA.kitnone = function () { S.kit.sel = {}; render(); };
+  async function kitPdf(list) {
+    var k = S.kit, w = window.open('', '_blank'); if (!w) { P.toast('Popup band hai: browser me allow karein'); return; }
+    w.document.write('<p style="font:16px Arial;padding:20px">Taiyar ho raha hai... kripya ruken.</p>');
+    try {
+      var items = await kitBuild(list), html = window.A2ZKit.formHtml(items, { aadhaar: k.aad, bank: k.bnk, withDocs: true, docKeys: kitDocKeys() });
+      w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(function () { try { w.print(); } catch (e) { /* ok */ } }, 900);
+      kitStatus('Taiyar: ' + list.length + ' candidate. Naye page me "Save as PDF" chunein.'); kitLog('pdf', list.length);
+    } catch (e) { try { w.close(); } catch (x) { /* ok */ } kitStatus('Nahi ban paya: ' + (e.message || e)); }
+  }
+  KA.kitform = function () { if (!S.kit.ok || S.kit.busy) return; return kitPdf(kitChosen()); };
+  KA.kitone = function (b) { var c = cand(b.dataset.id); if (!c || S.kit.busy) return; if (!S.kit.ok) { P.toast('Pehle neeche anumati ka tick lagayein'); return; } return kitPdf([c]); };
+  KA.kitxl = function () {
+    if (!S.kit.ok) return; var k = S.kit, ch = kitChosen(), party = (partyOf(k.party) || {}).name || 'company';
+    P.download(A2ZXlsx.writeBook([{ name: 'Candidates', rows: window.A2ZKit.listRows(ch, party, { aadhaar: k.aad, bank: k.bnk }), title: party + ' - Candidate list', total: false }], { period: '' }), 'A2Z-' + window.A2ZKit.safeName(party) + '-candidates.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    kitLog('excel', ch.length); P.toast('Excel list ban gayi');
+  };
+  KA.kitzip = async function () {
+    if (!S.kit.ok || S.kit.busy) return; var k = S.kit, K = window.A2ZKit, ch = kitChosen(), party = (partyOf(k.party) || {}).name || 'company', files = [];
+    try {
+      var items = await kitBuild(ch);
+      items.forEach(function (it) {
+        var dir = K.safeName((it.c.serial || '') + '_' + it.c.name) + '/', n = 0;
+        if (it.photo) { var pb = K.dataUrlBytes(it.photo); if (pb) { files.push({ name: dir + 'photo.jpg', data: pb }); n++; } }
+        Object.keys(it.docs).forEach(function (d) { var b = K.dataUrlBytes(it.docs[d]); if (b) { files.push({ name: dir + K.safeName(d) + '.jpg', data: b }); n++; } });
+        if (!n) files.push({ name: dir + 'KOI_DOCUMENT_NAHI.txt', data: new Uint8Array([78, 111, 32, 100, 111, 99, 117, 109, 101, 110, 116]) });
+      });
+      var xl = A2ZXlsx.writeBook([{ name: 'Candidates', rows: K.listRows(ch, party, { aadhaar: k.aad, bank: k.bnk }), title: party + ' - Candidate list', total: false }], { period: '' });
+      files.unshift({ name: 'Candidate_List.xlsx', data: xl });
+      P.download(K.zip(files), 'A2Z-' + K.safeName(party) + '-documents.zip', 'application/zip');
+      kitStatus('ZIP ban gayi: ' + ch.length + ' candidate.'); kitLog('zip', ch.length);
+    } catch (e) { kitStatus('Nahi ban paya: ' + (e.message || e)); }
+  };
   V.khata = function () {
     var k = S.khata; if (!k.d) return '<h2>Khata</h2><div class="note">' + (k.err ? esc(k.err) : 'Khata la raha hoon...') + '</div>';
     return window.A2ZKhata.html(k.d);
@@ -1441,6 +1524,7 @@
   }
   function guard(fn) { return function (a, b) { return Promise.resolve().then(function () { return fn(a, b); }).catch(function (e) { if (e && e.status === 401 && S.data) { S.data = null; loginScreen(); P.toast('Login dobara karein'); } else setMsg(e.message || String(e)); }); }; }
 
+  Object.keys(KA).forEach(function (n) { A[n] = KA[n]; });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'); if (!b) return;
     var fn = A[b.dataset.act]; if (!fn) return;
@@ -1462,6 +1546,7 @@
     if (t.dataset && t.dataset.enqnote !== undefined && t.dataset.enqnote !== '') { guard(async function () { var q = (S.data.enquiries || []).filter(function (x) { return x.id === t.dataset.enqnote; })[0]; await api('POST', '/api/admin/enq-set', { id: t.dataset.enqnote, status: q ? q.status : 'new', note: t.value }); P.toast('Note save ho gaya'); })(); return; }
     if (t.dataset && t.dataset.pr !== undefined && S.pr) { var pi = +t.dataset.pr, pk = t.dataset.k; if (S.pr[pi]) S.pr[pi][pk] = pk === 'active' ? t.checked : t.value; return; }
     if (t.dataset && t.dataset.dset) { guard(async function () { var r = await api('POST', '/api/admin/duty-set', { id: t.dataset.dset, credit: Number(t.value), month: S.month }); await load(); P.toast('Ginti badal di'); })(); return; }
+    if (t.dataset && t.dataset.kit) { var kk = S.kit, kd = t.dataset.kit; if (kd === 'party') { kk.party = t.value; kk.sel = {}; } else if (kd === 'sel') { if (t.checked) kk.sel[t.dataset.id] = true; else delete kk.sel[t.dataset.id]; } else if (kd === 'doc') kk.docs[t.dataset.k] = t.checked ? 1 : 0; else if (kd === 'aad') kk.aad = t.value; else if (kd === 'bnk') kk.bnk = t.value; else kk[kd] = t.checked; render(); return; }
     if (t.dataset && t.dataset.ol === 'chk') { if (t.checked) S.online.sel[t.dataset.key] = true; else delete S.online.sel[t.dataset.key]; render(); return; }
     if (t.dataset && t.dataset.kh === 'month') { if (/^\d{4}-\d{2}$/.test(t.value)) { S.khata.month = t.value; guard(khataLoad)(); } return; }
     if (t.dataset && t.dataset.p) {
