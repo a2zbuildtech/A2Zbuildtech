@@ -44,7 +44,7 @@
     var key = kind + id; if (S.sph[key]) return S.sph[key];
     var r = await api('POST', '/api/admin/photo', { kind: kind, id: id }); S.sph[key] = r.photo || ''; return S.sph[key];
   }
-  function photoBox(dataUrl, hint) { return '<div><div class="photo-box" id="pbox">' + (dataUrl ? '<img alt="photo" src="' + esc(dataUrl) + '">' : esc(hint || 'Photo')) + '</div><label class="btn sec sm file-btn mt6">Photo chunein<input type="file" id="pfile" accept="image/*" class="hide"></label></div>'; }
+  function photoBox(dataUrl, hint) { return '<div><div class="photo-box" id="pbox">' + (dataUrl ? '<img alt="photo" src="' + esc(dataUrl) + '">' : esc(hint || 'Photo')) + '</div><label class="btn sec sm file-btn mt6">Photo chunein<input type="file" id="pfile" accept="image/*" class="hide"></label> <label class="btn sec sm file-btn mt6">&#128247; Camera se photo<input type="file" id="pfileCam" accept="image/*" capture="user" class="hide"></label></div>'; }
   function personFields(c) {
     return '<div class="sec-h span-all">Poori jankari</div>' + fld('father', 'Pita / pati ka naam', c.father) + fld('dob', 'Janm tithi', c.dob, { type: 'date' }) + fld('address', 'Pata', c.address) +
       fld('aadhaar', 'Aadhaar (12 ank)', c.aadhaar) + fld('bank', 'Bank khata', c.bank) + fld('ifsc', 'IFSC', c.ifsc) + fld('upi', 'UPI ID', c.upi);
@@ -1540,7 +1540,7 @@
     var t = e.target;
     if (t.dataset && t.dataset.tmdate) { if (S.tm && Object.keys(S.tm.dirty).length && !window.confirm('Bina save ki IN/OUT entry hai. Tarikh badalne par hat jayegi. Aage badhein?')) { t.value = S.tm.date; return; } S.tmDate = t.value; S.tm = null; render(); return; }
     if (t.classList.contains('doc-file') && t.files && t.files[0]) { var dk = t.dataset.doc, df = t.files[0]; t.value = ''; P.docFromFile(df, dk).then(function (u) { S.pdocs[dk] = u; docRefresh(); }, function (x) { if (x.message !== 'cancel') P.toast(x.message); }); return; }
-    if (t.id === 'pfile' && t.files && t.files[0]) { P.photoFromFile(t.files[0], { kind: 'photo' }).then(function (u) { S.pph = u; var pb = $('#pbox'); if (pb) pb.innerHTML = '<img alt="photo" src="' + esc(u) + '">'; }, function (x) { P.toast(x.message); }); t.value = ''; return; }
+    if ((t.id === 'pfile' || t.id === 'pfileCam') && t.files && t.files[0]) { P.photoFromFile(t.files[0], { kind: 'photo' }).then(function (u) { S.pph = u; var pb = $('#pbox'); if (pb) pb.innerHTML = '<img alt="photo" src="' + esc(u) + '">'; }, function (x) { P.toast(x.message); }); t.value = ''; return; }
     if (t.dataset && t.dataset.reg === 'party') { S.regParty = t.value; render(); return; }
     if (t.dataset && t.dataset.enqset) { guard(async function () { await api('POST', '/api/admin/enq-set', { id: t.dataset.enqset, status: t.value }); await load(); })(); return; }
     if (t.dataset && t.dataset.enqnote !== undefined && t.dataset.enqnote !== '') { guard(async function () { var q = (S.data.enquiries || []).filter(function (x) { return x.id === t.dataset.enqnote; })[0]; await api('POST', '/api/admin/enq-set', { id: t.dataset.enqnote, status: q ? q.status : 'new', note: t.value }); P.toast('Note save ho gaya'); })(); return; }

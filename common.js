@@ -274,10 +274,11 @@
   };
   C.docSlots = function (have, pending, canView) {
     have = have || []; pending = pending || {};
-    return '<div class="docslots span-all"><b>Documents (photo khinch kar ya file se; photo apne-aap 100 KB ke andar. Resume PDF / Word 1 MB tak)</b><div class="sm mu">Koi document abhi na ho to khali chhod dein, form tab bhi save ho jayega. Baad me "Edit" se ek-ek karke jod sakte hain.</div><div class="docgrid">' + C.DOCS.map(function (d) {
+    return '<div class="docslots span-all"><b>Documents (photo camera se khinchein ya phone me se chunein; photo apne-aap 100 KB ke andar. Resume PDF / Word 1 MB tak)</b><div class="sm mu">Koi document abhi na ho to khali chhod dein, form tab bhi save ho jayega. Baad me "Edit" se ek-ek karke jod sakte hain.</div><div class="docgrid">' + C.DOCS.map(function (d) {
       var k = d[0], isNew = !!pending[k], saved = have.indexOf(k) >= 0;
       return '<div class="doccard"><div class="b">' + C.esc(d[1]) + '</div><div class="sm ' + (isNew || saved ? 'ok' : 'mu') + '">' + (isNew ? 'Naya chuna (' + C.kb(C.dataUrlBytes(pending[k])) + ')' : saved ? 'Save hai' : 'Khali') + '</div>' +
         '<label class="btn sec sm file-btn mt6">' + (isNew || saved ? 'Badlein' : 'Chunein') + '<input type="file" accept="' + (k === 'resume' ? '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'image/*') + '" class="hide doc-file" data-doc="' + k + '"></label>' +
+        (k === 'resume' ? '' : ' <label class="btn sec sm file-btn mt6">&#128247; Camera se<input type="file" accept="image/*" capture="environment" class="hide doc-file" data-doc="' + k + '"></label>') +
         (isNew ? ' <button type="button" class="link" data-act="docpend" data-doc="' + k + '">Dekhein</button>' : saved && canView ? ' <button type="button" class="link" data-act="docview" data-doc="' + k + '">Dekhein</button>' : '') +
         (isNew ? ' <button type="button" class="link danger" data-act="docdrop" data-doc="' + k + '">Hatayein</button>' : '') + '</div>';
     }).join('') + '</div></div>';

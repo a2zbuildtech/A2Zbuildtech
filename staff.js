@@ -23,7 +23,7 @@
     o = o || {}; var v = S.f[key] == null ? '' : S.f[key];
     return '<label>' + esc(label) + (o.req ? ' *' : '') + '<input data-f="' + key + '" type="' + (o.type || 'text') + '" value="' + esc(v) + '"' + (o.list ? ' list="' + o.list + '"' : '') + (o.max ? ' maxlength="' + o.max + '"' : '') + (o.mode ? ' inputmode="' + o.mode + '"' : '') + ' autocomplete="off"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>' + (window.A2ZHints ? A2ZHints.html(o.hintKey || key) : '') + '</label>';
   }
-  function photoBox(dataUrl, hint) { return '<div><div class="photo-box" id="pbox">' + (dataUrl ? '<img alt="photo" src="' + esc(dataUrl) + '">' : esc(hint || 'Photo')) + '</div><label class="btn sec sm file-btn mt6">Photo chunein<input type="file" id="photoFile" accept="image/*" class="hide"></label></div>'; }
+  function photoBox(dataUrl, hint) { return '<div><div class="photo-box" id="pbox">' + (dataUrl ? '<img alt="photo" src="' + esc(dataUrl) + '">' : esc(hint || 'Photo')) + '</div><label class="btn sec sm file-btn mt6">Photo chunein<input type="file" id="photoFile" accept="image/*" class="hide"></label> <label class="btn sec sm file-btn mt6">&#128247; Camera se photo<input type="file" id="photoFileCam" accept="image/*" capture="user" class="hide"></label></div>'; }
   function showPage(html) { $('#app').innerHTML = html; }
   function setTopbar(on) { ['monthBox', 'tabs', 'logout'].forEach(function (id) { $('#' + id).classList.toggle('hide', !on || (id === 'logout' && LINK)); }); }
 
@@ -507,7 +507,7 @@
       var dk = t.dataset.doc, df = t.files[0]; t.value = '';
       try { var du = await P.docFromFile(df, dk); S.f.docs = S.f.docs || {}; S.f.docs[dk] = du; refreshDocs(); } catch (x) { if (x.message !== 'cancel') P.toast(x.message); }
     }
-    else if (t.id === 'photoFile' && t.files && t.files[0]) {
+    else if ((t.id === 'photoFile' || t.id === 'photoFileCam') && t.files && t.files[0]) {
       try { S.f.photo = await P.photoFromFile(t.files[0], { kind: 'photo' }); S.f.photoOld = false; var pb = $('#pbox'); if (pb) pb.innerHTML = '<img alt="photo" src="' + esc(S.f.photo) + '">'; } catch (x) { P.toast(x.message); }
       t.value = '';
     }
