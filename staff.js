@@ -13,7 +13,7 @@
   var TYPE = { agent: 'Staff', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var OFFICE_TABS = ['home', 'duty', 'hisaab', 'ids', 'help'];
   function tabs() { return S.view && S.view.staff && S.view.staff.type === 'office' ? TABS.filter(function (t) { return OFFICE_TABS.indexOf(t[0]) >= 0; }) : TABS; }
-  var TABS = [['home', 'Meri profile / ID'], ['cands', 'Candidates'], ['duty', 'Duty (IN / OUT)'], ['hazri', 'Hazri (Daily)'], ['work', 'Daily Kaam'], ['hisaab', 'Mera hisaab'], ['ids', 'ID dekhein'], ['agr', 'Agreement / Forms'], ['help', 'Madad (Help)']];
+  var TABS = [['home', 'Meri profile / ID'], ['cands', 'Candidates'], ['duty', 'Duty (IN / OUT)'], ['hazri', 'Hazri (Daily)'], ['work', 'Daily Kaam'], ['mach', 'Machine / Gaadi'], ['hisaab', 'Mera hisaab'], ['ids', 'ID dekhein'], ['agr', 'Agreement / Forms'], ['help', 'Madad (Help)']];
 
   function api(method, url, body) { return P.api(method, url, body, { 'x-staff-token': TOKEN }); }
   function unit() { return S.view && S.view.perDay ? '/din' : '/mahina'; }
@@ -123,7 +123,7 @@
     var sx = ($('#hzs') || {}).scrollLeft;
     if (tabs().every(function (t) { return t[0] !== S.tab; })) S.tab = 'home';
     $('#tabs').innerHTML = tabs().map(function (t) { return '<button data-act="tab" data-id="' + t[0] + '" aria-current="' + (t[0] === S.tab) + '">' + t[1] + (t[0] === 'cands' && pendingCands() ? ' (' + pendingCands() + ')' : '') + '</button>'; }).join('');
-    showPage(({ home: homeView, cands: candsView, hazri: hazriView, work: workView, duty: dutyView, hisaab: hisaabView, ids: idsView, agr: agrView, help: helpView })[S.tab]());
+    showPage(({ home: homeView, cands: candsView, hazri: hazriView, work: workView, mach: machView, duty: dutyView, hisaab: hisaabView, ids: idsView, agr: agrView, help: helpView })[S.tab]());
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'staff', { ai: function (q, kb, hist) { return api('POST', '/api/staff/ai', { q: q, kb: kb, hist: hist }); }, quick: ['s-register', 's-cand-add', 's-hazri', 's-hisaab', 's-profile', 's-search', 's-rate'], hello: 'Staff panel ke saare kaam: login, registration, ID card, candidate admission form, hazri, hisaab. Apna sawal likhein, jaise "admission form kahan se milega?"' });
     if (sx && $('#hzs')) $('#hzs').scrollLeft = sx;
   }
@@ -150,6 +150,32 @@
     };
   })();
   /* ---------- Duty IN / OUT ---------- */
+
+  /* ---------- Machine / Gaadi: party ki gaadi / machine kitne baje se kitne baje tak chali (rate staff ko nahi dikhta) ---------- */
+  function today() { return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); }
+  function machView() {
+    var v = S.view, ps = v.machParties || [], list = v.machine || [], f = S.mf || (S.mf = { date: today() });
+    var pn = function (id) { var x = ps.filter(function (p) { return p.id === id; })[0]; return x ? x.name : ''; };
+    var party = ps.filter(function (p) { return p.id === f.partyId; })[0], rule = party && party.rules.filter(function (r) { return r.id === f.ruleId; })[0];
+    var h = '<h2>Machine / Gaadi (' + P.monthName(S.month) + ')</h2><div class="note">Agar kaam me party ki hydra / machine / gaadi use hui to yahan likhein: kaun si gaadi, kis din, kitne baje se kitne baje tak. Iska charge admin ke hisaab me party ke bill se kat jayega. Rate aapko nahi dikhta.</div>';
+    if (!ps.length) return h + '<div class="note warn">Aapki kisi party ke liye machine / gaadi ke niyam abhi nahi bane hain. Admin se party me "Machine / Gaadi ke niyam" bharwayein.</div>' + machList(list, pn);
+    h += '<div class="card"><h3>Nayi entry</h3><div class="form-grid">' +
+      '<label>Party<select data-mf="partyId"><option value="">— chuniye —</option>' + ps.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === f.partyId ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Gaadi / machine<select data-mf="ruleId"><option value="">— chuniye —</option>' + (party ? party.rules.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === f.ruleId ? ' selected' : '') + '>' + esc(r.name) + ' (' + (r.unit === 'hour' ? 'ghante' : r.unit === 'day' ? 'din' : 'trip') + ')</option>'; }).join('') : '') + '</select></label>' +
+      '<label>Tarikh<input type="date" data-mf="date" max="' + today() + '" value="' + esc(f.date || '') + '"></label>';
+    if (rule && rule.unit === 'hour') h += '<label>Kitne baje se (IN)<input type="time" data-mf="inT" value="' + esc(f.inT || '') + '"></label><label>Kitne baje tak (OUT)<input type="time" data-mf="outT" value="' + esc(f.outT || '') + '"></label>';
+    else if (rule) h += '<label>' + (rule.unit === 'day' ? 'Kitne din (aadha din = 0.5)' : 'Kitni trip') + '<input type="number" inputmode="decimal" min="0" step="' + (rule.unit === 'day' ? '0.5' : '1') + '" data-mf="qty" value="' + esc(f.qty || '') + '"></label>';
+    h += '<label>Gaadi number<input data-mf="vehNo" maxlength="20" value="' + esc(f.vehNo || '') + '"></label><label>Note<input data-mf="note" maxlength="160" value="' + esc(f.note || '') + '"></label></div>' +
+      '<div class="msg" id="mfmsg" role="alert"></div><button class="btn" data-act="machsave">Entry save karein</button></div>';
+    return h + machList(list, pn);
+  }
+  function machList(list, pn) {
+    return '<h3>Is mahine ki entries (' + list.length + ')</h3><div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Party</th><th>Gaadi</th><th>Samay / Matra</th><th></th></tr></thead><tbody>' +
+      (list.map(function (x) {
+        return '<tr><td>' + esc(P.dd ? P.dd(x.date) : x.date) + '</td><td>' + esc(pn(x.partyId) || '') + '</td><td>' + esc(x.vehicle) + (x.vehNo ? ' <span class="mu sm">' + esc(x.vehNo) + '</span>' : '') + '</td><td>' +
+          (x.unit === 'hour' ? esc(x.inT) + ' → ' + esc(x.outT) + ' (' + x.hours + ' ghante)' : x.qty + (x.unit === 'day' ? ' din' : ' trip')) + '</td><td>' + (x.mine ? '<button class="link danger" data-act="machdel" data-id="' + esc(x.id) + '">Hatayein</button>' : '') + '</td></tr>';
+      }).join('') || '<tr><td class="mu" colspan="5">Is mahine koi entry nahi</td></tr>') + '</tbody></table></div>';
+  }
   function dutyView() { return window.A2ZDuty.staffHtml(S.view.duty, S.duty); }
   var pingT = null;
   function pingSync() {
@@ -369,6 +395,14 @@
   /* ---------- actions ---------- */
   function refreshDocs() { var el = document.querySelector('.docslots'); if (el) el.outerHTML = P.docSlots(S.f.docKeys, S.f.docs, !!S.f.id); }
   var A = {
+    machsave: async function (b) {
+      var f = S.mf || {}, m = $('#mfmsg');
+      if (!f.partyId) { m.textContent = 'Party chuniye'; return; } if (!f.ruleId) { m.textContent = 'Gaadi / machine chuniye'; return; }
+      b.disabled = true;
+      try { var r = await api('POST', '/api/staff/mach-add', { partyId: f.partyId, ruleId: f.ruleId, date: f.date, inT: f.inT || '', outT: f.outT || '', qty: f.qty || '', vehNo: f.vehNo || '', note: f.note || '', month: S.month }); S.view = r.view; S.mf = { date: f.date, partyId: f.partyId }; render(); P.toast('\u2713 Entry darj ho gayi'); }
+      catch (e) { b.disabled = false; m.textContent = e.message || String(e); }
+    },
+    machdel: async function (b) { var r = await api('POST', '/api/staff/mach-del', { id: b.dataset.id, month: S.month }); S.view = r.view; render(); P.toast('Entry hata di'); },
     advnew: function () { S.adv = true; S.af = { date: new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10) }; render(); var e = $('#advform'); if (e) e.scrollIntoView({ block: 'center' }); },
     advcancel: function () { S.adv = false; render(); },
     advsave: async function (b) {
@@ -492,6 +526,7 @@
       var sb = document.querySelector('[data-act="tmsave"]'); if (sb) sb.disabled = false; return;
     }
     if (t.id === 'idq') { S.idq = t.value; clearTimeout(S.idT); S.idT = setTimeout(function () { var rs = $('#idres'); if (rs) rs.innerHTML = idRows(S.idq); }, 100); return; }
+    if (t.dataset && t.dataset.mf) { (S.mf || (S.mf = {}))[t.dataset.mf] = t.value; return; }
     if (t.dataset && t.dataset.af) { S.af[t.dataset.af] = t.value; return; }
     if (t.dataset && t.dataset.f) S.f[t.dataset.f] = t.value;
     else if (t.id === 'q') { S.q = t.value; clearTimeout(S.qT); S.qT = setTimeout(function () { var rs = $('#candRes'); if (rs) rs.innerHTML = candTable(S.q); }, 120); }
@@ -499,6 +534,7 @@
   document.addEventListener('change', async function (e) {
     var t = e.target;
     if (t.dataset && t.dataset.tmdate) { if (S.tm && Object.keys(S.tm.dirty).length && !window.confirm('Bina save ki IN/OUT entry hai. Tarikh badalne par hat jayegi. Aage badhein?')) { t.value = S.tm.date; return; } S.tmDate = t.value; S.tm = null; render(); return; }
+    if (t.dataset && t.dataset.mf) { var mf = S.mf || (S.mf = {}); mf[t.dataset.mf] = t.value; if (t.dataset.mf === 'partyId') { mf.ruleId = ''; mf.inT = mf.outT = mf.qty = ''; render(); } else if (t.dataset.mf === 'ruleId') { mf.inT = mf.outT = mf.qty = ''; render(); } return; }
     if (t.dataset && t.dataset.af) { S.af[t.dataset.af] = t.value; return; }
     if (t.id === 'dutyFile' && t.files && t.files[0]) { var df0 = t.files[0]; t.value = ''; try { S.duty.photo = await window.A2ZDuty.selfie(df0); render(); } catch (x) { P.toast(x.message); } return; }
     if (t.dataset && t.dataset.f === 'hzp') { S.hzParty = t.value; S.hz = null; render(); }

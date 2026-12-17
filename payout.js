@@ -88,7 +88,7 @@
     S.basisDays = nn(S.basisDays, 26) > 0 ? nn(S.basisDays, 26) : 26;
     S.payDays = Math.floor(nn(S.payDays, 15));
     var parties = inp.parties || [], staff = inp.staff || [], cands = inp.candidates || [];
-    var att = inp.attendance || {}, expenses = inp.expenses || [], partners = inp.partners || [], receipts = inp.receipts || [];
+    var att = inp.attendance || {}, expenses = inp.expenses || [], partners = inp.partners || [], receipts = inp.receipts || [], machine = (inp.machine || []).filter(function (x) { return x.month === month; });
     var asOf = inp.asOf || null;
     var pById = {}, sById = {};
     parties.forEach(function (p) { pById[p.id] = p; });
@@ -165,7 +165,9 @@
       var receivable = r2(bill + bonus), wv = p.model === 'measure' ? r2(nn(workValue[p.id], 0)) : 0;
       if (p.model === 'measure' && bill > 0 && sum(pl, function (l) { return l.pay; }) > bill + 0.004) warnings.push({ kind: 'mloss', id: p.id, msg: p.name + ': is mahine kaam ki keemat ' + bill + ' hai par labour ki payment ' + sum(pl, function (l) { return l.pay; }) + ' hai (ghata)' });
       var received = sum(receipts.filter(function (r) { return r.partyId === p.id && r.month === month; }), function (r) { return nn(r.amount); });
-      var due = r2(receivable - received);
+      var mach = sum(machine.filter(function (x) { return x.partyId === p.id; }), function (x) { return nn(x.amount); });   // party ki gaadi / machine ka hamara kharcha: party ke bill se katta hai
+      var net = r2(receivable - mach);
+      var due = r2(net - received);
       var payDays = has(p.payDays) ? Math.floor(nn(p.payDays)) : S.payDays;
       var dueDate = addDays(monthEnd(month), payDays);
       var overdueDays = (asOf && due > 0 && daysBetween(dueDate, asOf) > 0) ? daysBetween(dueDate, asOf) : 0;
@@ -173,7 +175,7 @@
         id: p.id, name: p.name, phone: p.phone || '', model: p.model || '', workValue: wv, headcount: pl.filter(function (l) { return l.active; }).length,
         trades: tl, days: sum(pl, function (l) { return l.days; }), bill: bill, pay: sum(pl, function (l) { return l.pay; }),
         margin: sum(pl, function (l) { return l.margin; }), bonus: bonus, pool: sum(pl, function (l) { return l.pool; }),
-        receivable: receivable, received: received, due: due, dueDate: dueDate, overdueDays: overdueDays
+        receivable: receivable, machine: mach, net: net, received: received, due: due, dueDate: dueDate, overdueDays: overdueDays
       };
     });
 
@@ -217,19 +219,43 @@
     var mex = expenses.filter(function (e) { return e.month === month; });
     var office = sum(mex.filter(function (e) { return e.category === 'office'; }), function (e) { return nn(e.amount); });
     var other = sum(mex.filter(function (e) { return e.category !== 'office'; }), function (e) { return nn(e.amount); });
-    var distributable = r2(firmShare - gstFirm - fixedPay - office - other);
+    var machineTotal = sum(byParty, function (p) { return p.machine; });   // party ki machine / gaadi ka kharcha hamare hisse se jata hai (staff ka commission nahi ghatta)
+    var distributable = r2(firmShare - gstFirm - fixedPay - office - other - machineTotal);
     var shares = splitByWeight(distributable, partners.map(function (p) { return has(p.share) ? p.share : 1; }));
     var firm = {
       bill: sum(lines, function (l) { return l.bill; }), pay: sum(lines, function (l) { return l.pay; }),
       margin: sum(lines, function (l) { return l.margin; }), bonus: sum(lines, function (l) { return l.bonus; }),
       pool: pool, staffCommission: staffComm, gstOnStaff: gstStaff, staffNet: sum(lines, function (l) { return l.net; }),
       firmShare: firmShare, gstOnFirm: gstFirm, gstTotal: r2(gstStaff + gstFirm),
-      fixedPay: fixedPay, officeSalaries: office, otherExpenses: other, distributable: distributable
+      fixedPay: fixedPay, officeSalaries: office, otherExpenses: other, machineCharges: machineTotal, distributable: distributable
     };
     var owners = partners.map(function (p, i) {
       return { id: p.id, name: p.name, role: p.role || '', phone: p.phone || '', share: has(p.share) ? nn(p.share) : 1, amount: shares[i] };
     });
     return { month: month, settings: S, lines: lines, byParty: byParty, byStaff: byStaff, firm: firm, owners: owners, warnings: warnings };
+  }
+
+  /* Party ki gaadi / machine (hydra, JCB, crane...) ka charge. Ek hi jagah ka hisaab: server aur screen dono yahi chalate hain.
+     rule = {unit:'hour'|'day'|'trip', rate, roundMin (0/15/30/60: itne minute ke blocks me upar ki taraf), minHours}
+     hour: IN / OUT se minute (OUT <= IN ho to agle din tak), roundMin se upar ki taraf, minHours se kam na ho; rakam = minute x rate / 60.
+     day / trip: qty x rate. Galat input par {error: '...'}. */
+  function hm(v) { var m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(v == null ? '' : v).trim()); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function machineCalc(rule, inT, outT, qty) {
+    rule = rule || {}; var unit = rule.unit === 'day' || rule.unit === 'trip' ? rule.unit : 'hour', rate = nn(rule.rate);
+    if (unit === 'hour') {
+      var a = hm(inT), b = hm(outT);
+      if (a === null || b === null) return { error: 'Shuru aur khatam ka samay likhein (jaise 09:30)' };
+      if (a === b) return { error: 'Shuru aur khatam ka samay ek hi hai' };
+      var min = b > a ? b - a : b + 1440 - a, rm = Math.floor(nn(rule.roundMin));
+      if (rm > 0) min = Math.ceil(min / rm) * rm;
+      var floorMin = Math.round(nn(rule.minHours) * 60); if (floorMin > min) min = floorMin;
+      return { unit: unit, minutes: min, hours: r2(min / 60), qty: 0, rate: rate, amount: r2(min * rate / 60) };
+    }
+    var q = num(qty, 0);
+    if (!(q > 0)) return { error: (unit === 'day' ? 'Kitne din' : 'Kitne trip') + ' likhein' };
+    if (unit === 'trip' && Math.floor(q) !== q) return { error: 'Trip poore ank me likhein' };
+    if (unit === 'day' && Math.round(q * 2) !== q * 2) return { error: 'Din poore ya aadhe (0.5) me likhein' };
+    return { unit: unit, minutes: 0, hours: 0, qty: q, rate: rate, amount: r2(q * rate) };
   }
 
   function fixedPayFor(s, month) {
@@ -241,6 +267,6 @@
     return f;
   }
 
-  return { DEFAULTS: DEFAULTS, compute: compute, r2: r2, sum: sum, norm: norm, splitByWeight: splitByWeight, validMonth: validMonth, monthEnd: monthEnd, addDays: addDays, findRate: findRate, modeOf: modeOf, findFixed: findFixed, fixedPayFor: fixedPayFor };
+  return { DEFAULTS: DEFAULTS, compute: compute, machineCalc: machineCalc, r2: r2, sum: sum, norm: norm, splitByWeight: splitByWeight, validMonth: validMonth, monthEnd: monthEnd, addDays: addDays, findRate: findRate, modeOf: modeOf, findFixed: findFixed, fixedPayFor: fixedPayFor };
 });
 
