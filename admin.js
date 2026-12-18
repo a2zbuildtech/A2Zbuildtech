@@ -4,7 +4,7 @@
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
   var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, mach: { party: '', f: null }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, resume: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['help', 'Madad (Help)']];
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -386,6 +386,145 @@
     xbook([{ name: 'Machine entry', rows: rows, title: 'Machine / Gaadi ka kharcha', total: false }, { name: 'Party katouti', rows: ps, title: 'Party-wise bill me katouti', total: false }], 'A2Z-machine');
   };
   var KF = {};
+  /* ---------- Partner Advance: firm ne kharch ke liye jo paisa diya, usme se roz ka kharch ghatta hai ---------- */
+  S.ma = { user: '', data: null, busy: false, form: null, loaded: false };
+  function madvAdjFor(ownerId) { var t = 0; (S.data.madvAdj || []).forEach(function (x) { if (x.ownerId === ownerId) t += x.amount; }); return Math.round(t * 100) / 100; }
+  function maLoad(user) {
+    if (S.ma.busy) return; S.ma.busy = true;
+    api('POST', '/api/admin/madv-list', { user: user || S.ma.user || '' }).then(function (r) { S.ma.data = r; S.ma.user = r.user; S.ma.busy = false; S.ma.loaded = true; if (S.tab === 'madv') render(); }, function (e) { S.ma.busy = false; S.ma.loaded = true; P.toast(e.message || 'Nahi khula'); });
+  }
+  function maCan() { return !myRole() || myRole() === 'bill'; }
+  V.madv = function () {
+    if (!S.ma.loaded && !S.ma.busy) maLoad();
+    var D = S.ma.data, h = '<div class="row between"><h2>Partner Advance (kharch ka paisa)</h2>' + (D && D.user ? '<button class="btn sec" data-act="xmadv">Excel</button>' : '') + '</div>' +
+      '<div class="note">Jab partner kisi party / company se milne jata hai, firm use kharch ke liye advance deti hai. Partner ki roz ki mulakat ka kharch (Marketing Diary) is advance me se apne aap ghat-ta hai aur bacha hua paisa yahin dikhta hai. Partner bacha paisa wapas kar sakta hai; wapas na kare to uski mahine ki payment (hissa) me se kat jata hai.</div>';
+    if (!D) return h + '<div class="note">Dekh raha hoon...</div>';
+    if (!D.users.length) return h + '<div class="note warn">Abhi koi partner login nahi bana. Pehle "Partner login" tab me marketing partner ka login banayein.</div>';
+    var u = D.users.filter(function (x) { return x.user === D.user; })[0] || D.users[0];
+    if (D.users.length > 1) h += '<div class="row"><label>Partner<select data-ma="user">' + D.users.map(function (x) { return '<option value="' + esc(x.user) + '"' + (x.user === u.user ? ' selected' : '') + '>' + esc(x.name) + ' (' + esc(x.user) + ')</option>'; }).join('') + '</select></label></div>';
+    h += '<div class="cards">' + kpi('Advance mila (kul)', inr(u.given)) + kpi('Kharch hua (diary se)', inr(u.spent)) + kpi('Wapas kiya', inr(u.returned)) + kpi('Payment se kata', inr(u.adjusted)) + '<div class="card"><span class="lbl">Abhi bacha hua</span><span class="kpi ' + (u.balance < 0 ? 'bad' : '') + '">' + inr(u.balance) + '</span></div></div>';
+    if (u.balance < 0) h += '<div class="note warn">Partner ne apni jeb se ' + inr(-u.balance) + ' zyada kharch kiya hai. Ye use wapas dena hai.</div>';
+    if (maCan()) {
+      var f = S.ma.form;
+      h += '<div class="row">' + [['give', 'Advance dein'], ['return', 'Partner ne paisa wapas kiya']].concat(myRole() ? [] : [['adjust', 'Bacha paisa mahine ki payment se katein']]).map(function (k) { return '<button class="btn ' + (f && f.kind === k[0] ? '' : 'sec') + '" data-act="maform" data-k="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>';
+      if (f) h += '<div class="card"><h3>' + (f.kind === 'give' ? 'Advance dein' : f.kind === 'return' ? 'Partner ne wapas kiya' : 'Mahine ki payment se katouti') + '</h3><div class="form-grid">' +
+        '<label>Rakam (Rs)<input type="number" min="0.01" step="0.01" inputmode="decimal" data-maf="amount" value="' + esc(f.amount || '') + '"></label>' +
+        '<label>Tarikh<input type="date" data-maf="date" max="' + vsToday() + '" value="' + esc(f.date) + '"></label>' +
+        (f.kind === 'adjust' ? '<label>Kis mahine ki payment se<input type="month" data-maf="month" value="' + esc(f.month) + '"></label>' : '<label>Kaise<select data-maf="mode"><option value="cash"' + (f.mode === 'cash' ? ' selected' : '') + '>Cash</option><option value="upi"' + (f.mode === 'upi' ? ' selected' : '') + '>UPI</option><option value="bank"' + (f.mode === 'bank' ? ' selected' : '') + '>Bank</option><option value="other"' + (f.mode === 'other' ? ' selected' : '') + '>Anya</option></select></label>') +
+        '<label>Note (jaise Bhopal trip)<input data-maf="note" maxlength="100" value="' + esc(f.note || '') + '"></label></div>' +
+        (f.kind !== 'give' ? '<div class="sm mu">Zyada se zyada ' + inr(Math.max(u.balance, 0)) + ' (jitna abhi bacha hai).</div>' : '') +
+        '<div class="msg" id="mamsg" role="alert"></div><div class="row"><button class="btn" data-act="masave">Save karein</button><button class="btn sec" data-act="maform" data-k="">Band karein</button></div></div>';
+    }
+    h += '<div class="card scroll"><h3>Poora hisaab (naya upar)</h3><table><thead><tr><th>Tarikh</th><th>Kya hua</th><th class="n">Rakam</th><th class="n">Bacha hua</th><th></th></tr></thead><tbody>' +
+      (D.statement.map(function (x) { return '<tr><td>' + esc(P.dd(x.date)) + '</td><td>' + esc(x.label) + '</td><td class="n ' + (x.amount < 0 ? 'bad' : 'good') + '">' + (x.amount < 0 ? '− ' : '+ ') + inr(Math.abs(x.amount)) + '</td><td class="n"><b>' + inr(x.balance) + '</b></td><td>' + (!myRole() && x.kind !== 'visit' ? '<button class="link danger" data-act="madel" data-id="' + esc(x.id) + '">Hatayein</button>' : '') + '</td></tr>'; }).join('') || '<tr><td class="mu" colspan="5">Abhi koi entry nahi</td></tr>') + '</tbody></table></div>';
+    return h;
+  };
+  KA.maform = function (b) { var k = b.dataset.k; S.ma.form = k ? { kind: k, amount: '', date: vsToday(), mode: 'cash', month: S.month, note: '' } : null; render(); };
+  KA.masave = async function (b) {
+    var f = S.ma.form, m = $('#mamsg'); if (!f) return; if (!(+f.amount > 0)) { m.textContent = 'Rakam likhein'; return; }
+    b.disabled = true;
+    try { var r = await api('POST', '/api/admin/madv-save', { user: S.ma.user, kind: f.kind, amount: f.amount, date: f.date, mode: f.mode, month: f.kind === 'adjust' ? f.month : '', note: f.note }); S.ma.form = null; S.ma.loaded = false; S.ma.data = null; await load(); P.toast('\u2713 Save ho gaya. Ab bacha: ' + inr(r.calc.balance)); }
+    catch (e) { b.disabled = false; m.textContent = e.message || String(e); }
+  };
+  KA.madel = async function (b) { if (!window.confirm('Ye entry hata dein? Balance dobara ginega.')) return; await api('POST', '/api/admin/madv-del', { id: b.dataset.id }); S.ma.loaded = false; S.ma.data = null; await load(); P.toast('Entry hata di'); };
+  KA.xmadv = function () {
+    var D = S.ma.data; if (!D) return; var rows = [['Tarikh', 'Kya hua', 'Rakam (+ mila / - gaya)', 'Bacha hua']]; D.statement.slice().reverse().forEach(function (x) { rows.push([x.date, x.label, x.amount, x.balance]); });
+    xbook([{ name: 'Partner advance', rows: rows, title: 'Partner advance - ' + S.ma.user, total: false }], 'A2Z-partner-advance');
+  };
+
+  /* ---------- Marketing Diary: kis se mile, kya baat hui, kharcha (bill ke saath), natija, agli mulakat ---------- */
+  var VRES = { interested: 'Interested (dilchaspi hai)', quote: 'Rate / quotation bheja', follow: 'Dobara milna hai', won: 'Kaam mil gaya', lost: 'Kaam nahi mila', pending: 'Abhi kuch tay nahi' };
+  var VPUR = { newlead: 'Naya client / party', followup: 'Purani party se follow-up', payment: 'Payment / bill ki baat', agreement: 'Agreement / rate ki baat', site: 'Site dekhna', other: 'Anya' };
+  var VMONEY = [['travel', 'Aane-jaane ka kiraya'], ['breakfast', 'Nashta'], ['lunch', 'Lunch / khana'], ['dinner', 'Dinner'], ['other', 'Anya kharch']];
+  S.vs = { open: false, f: {}, files: [], rm: [], editId: '', data: null, month: '', busy: false, q: '', res: '' };
+  function vsToday() { return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); }
+  function vsLoad() {
+    if (S.vs.busy) return; S.vs.busy = true;
+    api('POST', '/api/admin/visit-list', { month: S.month }).then(function (r) { S.vs.data = r; S.vs.month = S.month; S.vs.busy = false; S.data.visitFollow = r.follow; if (S.tab === 'visit') render(); }, function (e) { S.vs.busy = false; P.toast(e.message || 'Nahi khula'); });
+  }
+  function vsCan() { var r = myRole(); return !r || r === 'mkt'; }
+  function vsPost() { var r = myRole(); return !r || r === 'bill'; }
+  function vsTotal(f) { var t = 0; VMONEY.forEach(function (m) { t += Number(f[m[0]]) || 0; }); return Math.round(t * 100) / 100; }
+  function vsIn(name, label, type, ex) {
+    var f = S.vs.f; return '<label>' + esc(label) + '<input data-vs="' + name + '" type="' + (type || 'text') + '" value="' + esc(f[name] == null ? '' : f[name]) + '"' + (ex || '') + '></label>';
+  }
+  function vsForm() {
+    var f = S.vs.f, h = '<div class="card"><h3>' + (S.vs.editId ? 'Mulakat badlein' : 'Nayi mulakat likhein') + '</h3><div class="form-grid">' +
+      vsIn('date', 'Mulakat ki tarikh', 'date', ' max="' + vsToday() + '"') + vsIn('time', 'Kitne baje mile', 'time') +
+      '<label>Kis party se mile<select data-vs="partyId"><option value="">— Naya client / nayi party —</option>' + partyOpts().map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === f.partyId ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+    if (!f.partyId) h += vsIn('prospect', 'Naye client / company ka naam', 'text', ' maxlength="80"');
+    h += vsIn('contact', 'Kis aadmi se mile (naam)', 'text', ' maxlength="80"') + vsIn('contactRole', 'Unka pad (jaise HR / owner / manager)', 'text', ' maxlength="60"') + vsIn('contactPhone', 'Unka mobile', 'tel', ' maxlength="15" inputmode="numeric"') + vsIn('place', 'Jagah / shehar', 'text', ' maxlength="80"') +
+      '<label>Mulakat ka karan<select data-vs="purpose">' + Object.keys(VPUR).map(function (k) { return '<option value="' + k + '"' + ((f.purpose || 'newlead') === k ? ' selected' : '') + '>' + esc(VPUR[k]) + '</option>'; }).join('') + '</select></label></div>' +
+      '<label class="block">Kya baat hui (manpower, rate, kaam ki jankari...)<textarea data-vs="talk" rows="4" maxlength="1200">' + esc(f.talk || '') + '</textarea></label>' +
+      '<div class="form-grid"><label>Natija (result)<select data-vs="result"><option value="">— chuniye —</option>' + Object.keys(VRES).map(function (k) { return '<option value="' + k + '"' + (f.result === k ? ' selected' : '') + '>' + esc(VRES[k]) + '</option>'; }).join('') + '</select></label>' +
+      vsIn('nextDate', 'Dobara kab milna hai (follow-up tarikh)', 'date') + vsIn('nextTime', 'Follow-up ka samay', 'time') + vsIn('nextNote', 'Agli baar kya karna hai', 'text', ' maxlength="300"') + '</div>' +
+      '<h4>Is mulakat ka kharcha</h4><div class="form-grid">' + vsIn('fromTo', 'Kahan se kahan gaye (jaise Maihar → Satna)', 'text', ' maxlength="100"') + VMONEY.map(function (m) { return vsIn(m[0], m[1] + ' (Rs)', 'number', ' min="0" step="0.01" inputmode="decimal"'); }).join('') + vsIn('otherNote', 'Anya kharch kis kaam me hua', 'text', ' maxlength="200"') +
+      vsIn('people', 'Aapke saath kitne log gaye', 'number', ' min="0" step="1" inputmode="numeric"') + vsIn('peopleNames', 'Unke naam', 'text', ' maxlength="200"') + '</div>' +
+      '<label class="chk"><input type="checkbox" data-vs="ownPocket"' + (f.ownPocket ? ' checked' : '') + '> Ye kharch maine apni jeb se kiya (advance me se nahi katega)</label>' +
+      '<div class="note">Kul kharcha: <b id="vTot">' + inr(vsTotal(f)) + '</b></div>';
+    var old = S.vs.editId && S.vs.data ? (S.vs.data.rows.filter(function (x) { return x.id === S.vs.editId; })[0] || { files: [] }).files : [];
+    h += '<h4>Bill / receipt ki photo (hotel, khana, kiraya, petrol...)</h4>' + (old.length ? '<div class="sm mu">Pehle lage bill: ' + old.map(function (x, i) { var on = S.vs.rm.indexOf(i) >= 0; return '<label class="chk"><input type="checkbox" data-vsrm="' + i + '"' + (on ? ' checked' : '') + '> ' + esc(x.name) + ' hatayein</label>'; }).join(' ') + '</div>' : '') +
+      '<div class="row">' + (S.vs.files.length + old.length < 5 ? '<label class="btn sec sm file-btn">Gallery se<input type="file" id="vfile" accept="image/*" hidden></label><label class="btn sec sm file-btn">📷 Camera se<input type="file" id="vfileCam" accept="image/*" capture="environment" hidden></label>' : '<span class="mu sm">5 bill ho gaye</span>') + '</div>' +
+      (S.vs.files.length ? '<div class="row">' + S.vs.files.map(function (x, i) { return '<span class="pill">Bill ' + (i + 1) + ' <button class="link danger" data-act="vsfiledel" data-i="' + i + '">hatayein</button></span>'; }).join(' ') + '</div>' : '') +
+      '<div class="msg" id="vmsg" role="alert"></div><div class="row"><button class="btn" data-act="vssave">Save karein</button><button class="btn sec" data-act="vsclose">Band karein</button></div></div>';
+    return h;
+  }
+  V.visit = function () {
+    if (S.vs.month !== S.month) vsLoad();
+    var D = S.vs.data, h = '<div class="row between"><h2>Marketing Diary (' + P.monthName(S.month) + ')</h2><div class="row"><button class="btn sec" data-act="xvisit">Excel</button>' + (vsCan() ? '<button class="btn" data-act="vsnew">+ Nayi mulakat</button>' : '') + '</div></div>' +
+      '<div class="note">Marketing ka roz ka hisaab: kis party / naye client ke kis aadmi se mile, kya baat hui, aane-jaane aur khane ka kharcha (bill ke saath), kitne log gaye, natija aur dobara kab milna hai. Sab entry owner ko yahin dikhti hai.</div>';
+    if (D && D.adv && D.adv.length) h += D.adv.map(function (a) { return '<div class="note ' + (a.balance < 0 ? 'warn' : '') + '">' + (D.adv.length > 1 ? esc(a.name) + ': ' : 'Aapka advance: ') + 'mila ' + inr(a.given) + ' · kharch ' + inr(a.spent) + (a.returned ? ' · wapas ' + inr(a.returned) : '') + (a.adjusted ? ' · payment se kata ' + inr(a.adjusted) : '') + ' → <b>bacha ' + inr(a.balance) + '</b>' + (a.balance < 0 ? ' (aapne apni jeb se ' + inr(-a.balance) + ' zyada kharch kiya, wo aapko milega)' : '') + '</div>'; }).join('');
+    if (S.vs.open && vsCan()) h += vsForm();
+    if (!D || S.vs.month !== S.month) return h + '<div class="note">Dekh raha hoon...</div>';
+    var t = D.totals;
+    h += '<div class="cards">' + kpi('Mulakat', t.count) + kpi('Naye client', t.fresh) + kpi('Kaam mile', t.won) + kpi('Kul kharcha', inr(t.total)) + kpi('Kiraya', inr(t.travel)) + kpi('Khana / nashta', inr(t.food)) + kpi('Anya kharch', inr(t.other)) + '</div>';
+    if (D.follow.length) h += '<div class="card"><h3>Follow-up (dobara milna hai)</h3>' + D.follow.map(function (x) {
+      return '<div class="row between vs-row"><span>' + (x.late ? '<span class="pill bad">der ho gayi</span> ' : '<span class="pill warn">aane wali</span> ') + '<b>' + esc(P.dd(x.nextDate)) + (x.nextTime ? ' ' + esc(x.nextTime) : '') + '</b> — ' + esc(x.who) + (x.contact ? ' (' + esc(x.contact) + (x.contactPhone ? ', ' + esc(x.contactPhone) : '') + ')' : '') + (x.nextNote ? '<div class="sm mu">' + esc(x.nextNote) + '</div>' : '') + '</span>' + (vsCan() ? '<button class="btn sm" data-act="vsfollow" data-id="' + esc(x.id) + '">Ho gaya</button>' : '') + '</div>';
+    }).join('') + '</div>';
+    var q = (S.vs.q || '').toLowerCase(), rows = D.rows.filter(function (r) { return (!S.vs.res || r.result === S.vs.res) && (!q || (r.who + ' ' + r.contact + ' ' + r.talk + ' ' + r.place).toLowerCase().indexOf(q) >= 0); });
+    h += '<div class="row"><label class="grow">Khojein<input data-vsq="q" value="' + esc(S.vs.q || '') + '" placeholder="party, naam, baat..."></label><label>Natija<select data-vsq="res"><option value="">Sab</option>' + Object.keys(VRES).map(function (k) { return '<option value="' + k + '"' + (S.vs.res === k ? ' selected' : '') + '>' + esc(VRES[k]) + '</option>'; }).join('') + '</select></label></div>';
+    h += rows.map(function (r) {
+      var money = VMONEY.filter(function (m) { return r[m[0]] > 0; }).map(function (m) { return esc(m[1]) + ' ' + inr(r[m[0]]); }).join(' · ');
+      return '<div class="card"><div class="row between"><b>' + esc(P.dd(r.date)) + (r.time ? ' ' + esc(r.time) : '') + ' — ' + esc(r.who) + (r.isNew ? ' <span class="pill warn">naya client</span>' : '') + '</b><span class="pill">' + esc(VRES[r.result] || r.result) + '</span></div>' +
+        '<div class="sm">Kis se: <b>' + esc(r.contact) + '</b>' + (r.contactRole ? ' (' + esc(r.contactRole) + ')' : '') + (r.contactPhone ? ' · ' + esc(r.contactPhone) : '') + (r.place ? ' · ' + esc(r.place) : '') + ' · ' + esc(VPUR[r.purpose] || '') + '</div>' +
+        '<div class="vs-talk">' + esc(r.talk) + '</div>' +
+        (r.total > 0 || r.fromTo ? '<div class="sm">' + (r.fromTo ? 'Aana-jaana: ' + esc(r.fromTo) + '<br>' : '') + (money ? money + '<br>' : '') + (r.otherNote ? 'Anya kharch: ' + esc(r.otherNote) + '<br>' : '') + '<b>Kul kharcha: ' + inr(r.total) + '</b></div>' : '') +
+        (r.people ? '<div class="sm">Saath gaye: ' + r.people + ' log' + (r.peopleNames ? ' (' + esc(r.peopleNames) + ')' : '') + '</div>' : '') +
+        (r.nextDate ? '<div class="sm">Agli mulakat: <b>' + esc(P.dd(r.nextDate)) + (r.nextTime ? ' ' + esc(r.nextTime) : '') + '</b>' + (r.nextNote ? ' — ' + esc(r.nextNote) : '') + (r.followDone ? ' <span class="pill good">ho gaya</span>' : '') + '</div>' : '') +
+        (r.ownPocket ? '<div class="sm"><span class="pill warn">apni jeb se</span></div>' : '') + '<div class="sm mu">Likha: ' + esc(r.byName || '') + '</div><div class="row">' + r.files.map(function (x, i) { return '<button class="btn sm sec" data-act="vsfile" data-id="' + esc(r.id) + '" data-i="' + i + '">Bill ' + (i + 1) + '</button>'; }).join('') +
+        (vsCan() ? '<button class="link" data-act="vsedit" data-id="' + esc(r.id) + '">Badlein</button><button class="link danger" data-act="vsdel" data-id="' + esc(r.id) + '">Hatayein</button>' : '') +
+        (vsPost() && r.total > 0 ? (r.postedOk ? '<span class="pill good">Hisaab me juda</span><button class="link" data-act="vsunpost" data-id="' + esc(r.id) + '">Hisaab se hatayein</button>' : '<button class="btn sm" data-act="vspost" data-id="' + esc(r.id) + '">Kharch hisaab me jodein</button>') : '') + '</div></div>';
+    }).join('') || '<div class="note">Is mahine koi mulakat nahi likhi gayi' + (D.rows.length ? ' (filter lagi hai)' : '') + '.</div>';
+    return h;
+  };
+  function vsRefresh() { S.vs.month = ''; S.ma.loaded = false; S.ma.data = null; vsLoad(); }
+  KA.vsnew = function () { S.vs.f = { date: vsToday(), purpose: 'newlead' }; S.vs.files = []; S.vs.rm = []; S.vs.editId = ''; S.vs.open = true; render(); };
+  KA.vsclose = function () { S.vs.open = false; render(); };
+  KA.vsedit = function (b) { var r = (S.vs.data.rows || []).filter(function (x) { return x.id === b.dataset.id; })[0]; if (!r) return; S.vs.f = JSON.parse(JSON.stringify(r)); S.vs.files = []; S.vs.rm = []; S.vs.editId = r.id; S.vs.open = true; render(); window.scrollTo(0, 0); };
+  KA.vsfiledel = function (b) { S.vs.files.splice(+b.dataset.i, 1); render(); };
+  KA.vssave = async function (b) {
+    var f = S.vs.f, m = $('#vmsg'), o = {}; Object.keys(f).forEach(function (k) { o[k] = f[k]; });
+    if (!f.date) { m.textContent = 'Tarikh likhein'; return; } if (!f.partyId && !String(f.prospect || '').trim()) { m.textContent = 'Party chuniye ya naye client ka naam likhein'; return; }
+    if (!String(f.contact || '').trim()) { m.textContent = 'Kis aadmi se mile wo likhein'; return; } if (!String(f.talk || '').trim()) { m.textContent = 'Kya baat hui wo likhein'; return; } if (!f.result) { m.textContent = 'Natija chuniye'; return; }
+    if (+f.other > 0 && !String(f.otherNote || '').trim()) { m.textContent = 'Anya kharch kis kaam me hua wo likhein'; return; }
+    var old = S.vs.editId ? (S.vs.data.rows.filter(function (x) { return x.id === S.vs.editId; })[0] || { files: [] }).files : [];
+    delete o.files; delete o.total; delete o.who; delete o.isNew; delete o.postedOk; o.id = S.vs.editId || undefined; o.files = S.vs.files.map(function (x) { return { name: x.name, data: x.data }; });
+    o.rmFiles = S.vs.rm.map(function (i) { return old[i] && old[i].id; }).filter(Boolean);
+    b.disabled = true;
+    try { var r = await api('POST', '/api/admin/visit-save', o); S.vs.open = false; S.vs.f = {}; S.vs.files = []; S.vs.editId = ''; vsRefresh(); P.toast('\u2713 Mulakat save ho gayi'); }
+    catch (e) { b.disabled = false; m.textContent = e.message || String(e); }
+  };
+  KA.vsdel = async function (b) { if (!window.confirm('Is mulakat ki entry hata dein?')) return; await api('POST', '/api/admin/visit-del', { id: b.dataset.id }); vsRefresh(); P.toast('Entry hata di'); };
+  KA.vsfollow = async function (b) { await api('POST', '/api/admin/visit-follow', { id: b.dataset.id, done: true }); vsRefresh(); P.toast('Follow-up ho gaya'); };
+  KA.vspost = async function (b) { if (!window.confirm('Is mulakat ka poora kharcha firm ke "Anya kharch" me jod dein? (owners ka hissa isse kam hoga)')) return; var r = await api('POST', '/api/admin/visit-post', { id: b.dataset.id }); await load(); vsRefresh(); P.toast('Hisaab me jud gaya: ' + inr(r.amount)); };
+  KA.vsunpost = async function (b) { await api('POST', '/api/admin/visit-unpost', { id: b.dataset.id }); await load(); vsRefresh(); P.toast('Hisaab se hata diya'); };
+  KA.vsfile = async function (b) { var r = await api('POST', '/api/admin/visit-file', { id: b.dataset.id, idx: +b.dataset.i }), bin = atob(r.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); P.download(u, r.name, r.mime); };
+  KA.xvisit = function () {
+    var D = S.vs.data; if (!D) return; var rows = [['Tarikh', 'Samay', 'Party / Client', 'Naya client?', 'Kis se mile', 'Pad', 'Mobile', 'Jagah', 'Karan', 'Kya baat hui', 'Natija', 'Aana-jaana', 'Kiraya', 'Nashta', 'Lunch', 'Dinner', 'Anya kharch', 'Anya kis kaam me', 'Kul kharcha', 'Saath log', 'Unke naam', 'Agli mulakat', 'Agli baar kya karna', 'Follow-up ho gaya', 'Hisaab me juda', 'Kisne likha']];
+    D.rows.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (r) { rows.push([r.date, r.time, r.who, r.isNew ? 'Haan' : 'Nahi', r.contact, r.contactRole, r.contactPhone, r.place, VPUR[r.purpose] || '', r.talk, VRES[r.result] || '', r.fromTo, r.travel, r.breakfast, r.lunch, r.dinner, r.other, r.otherNote, r.total, r.people, r.peopleNames, r.nextDate ? r.nextDate + (r.nextTime ? ' ' + r.nextTime : '') : '', r.nextNote, r.followDone ? 'Haan' : '', r.postedOk ? 'Haan' : '', r.byName]); });
+    xbook([{ name: 'Marketing Diary', rows: rows, title: 'Marketing Diary - ' + S.month, total: false }], 'A2Z-marketing-diary');
+  };
+
   /* ---------- Owner: teeno partner ke login banana ---------- */
   V.plogin = function () {
     if (myRole()) return '<div class="note warn">Ye page sirf owner ke liye hai.</div>';
@@ -394,7 +533,7 @@
     var h = '<h2>Teeno partner ke login</h2><div class="note">Har partner ko alag username + password + OTP-email milta hai. Wo <b>apne kaam ke hi tab</b> dekhte aur chala sakte hain, baaki kaam server khud rok deta hai. Har partner ki entry ka log alag dikhta hai. Settings, partners ka hissa, backup, password aur ye page <b>sirf owner</b> ke paas rahte hain.</div>';
     h += '<div class="card"><h3>' + (f.id ? 'Partner ka login badlein' : 'Naya partner login') + '</h3><form data-form="plogin" class="grid">' + (f.id ? '<input type="hidden" name="id" value="' + esc(f.id) + '">' : '') +
       '<label>Kaam (role)<select name="role" required><option value="">— chuniye —</option>' + Object.keys(ROLE_NAME).map(function (k) { return '<option value="' + k + '"' + (f.role === k ? ' selected' : '') + '>' + esc(ROLE_NAME[k]) + '</option>'; }).join('') + '</select></label>' +
-      fld('name', 'Partner ka naam', f.name || '', { req: 1 }) + fld('user', 'Username', f.user || '', { req: 1, auto: 'username' }) + fld('email', 'OTP ki email (partner ki apni)', f.email || '', { req: 1, type: 'email' }) +
+      fld('name', 'Partner ka naam', f.name || '', { req: 1 }) + fld('user', 'Username', f.user || '', { req: 1, auto: 'username' }) + fld('email', 'OTP ki email (partner ki apni)', f.email || '', { req: 1, type: 'email' }) + '<label>Owners me ye kaun hai (advance katouti ke liye)<select name="ownerId"><option value="">— abhi nahi —</option>' + (S.data.partners || []).map(function (p) { return '<option value="' + esc(p.id) + '"' + (f.ownerId === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
       '<label>Password ' + (f.id ? '(khali chhodein to wahi rahega)' : '(10+ akshar, akshar + ank)') + '<input name="pass" type="password" autocomplete="new-password"' + (f.id ? '' : ' required') + '></label>' +
       '<div class="msg" id="msg" role="alert"></div><div class="row"><button class="btn" type="submit">Save karein</button>' + (f.id ? '<button class="btn sec" type="button" data-act="plcancel">Rehne dein</button>' : '') + '</div></form></div>';
     h += '<div class="card scroll"><table><thead><tr><th>Partner</th><th>Kaam</th><th>Login link</th><th>Halat</th><th></th></tr></thead><tbody>' +
@@ -406,9 +545,9 @@
     return h;
   };
   KA.plcopy = function (b) { var l = b.dataset.l; try { navigator.clipboard.writeText(l).then(function () { P.toast('Link copy ho gaya'); }, function () { P.toast(l); }); } catch (e) { P.toast(l); } };
-  KA.pledit = function (b) { var x = (S.pl.list || []).filter(function (y) { return y.id === b.dataset.id; })[0]; S.plf = x ? { id: x.id, role: x.role, name: x.name, user: x.user, email: x.email } : {}; render(); };
+  KA.pledit = function (b) { var x = (S.pl.list || []).filter(function (y) { return y.id === b.dataset.id; })[0]; S.plf = x ? { id: x.id, role: x.role, name: x.name, user: x.user, email: x.email, ownerId: x.ownerId || '' } : {}; render(); };
   KA.plcancel = function () { S.plf = {}; render(); };
-  KA.pltoggle = async function (b) { var x = (S.pl.list || []).filter(function (y) { return y.id === b.dataset.id; })[0]; if (!x) return; await api('POST', '/api/admin/plogin-save', { id: x.id, user: x.user, name: x.name, role: x.role, email: x.email, active: !x.active }); S.pl = null; render(); P.toast(x.active ? 'Login band kar diya' : 'Login chalu kar diya'); };
+  KA.pltoggle = async function (b) { var x = (S.pl.list || []).filter(function (y) { return y.id === b.dataset.id; })[0]; if (!x) return; await api('POST', '/api/admin/plogin-save', { id: x.id, user: x.user, name: x.name, role: x.role, email: x.email, ownerId: x.ownerId || '', active: !x.active }); S.pl = null; render(); P.toast(x.active ? 'Login band kar diya' : 'Login chalu kar diya'); };
   KA.pldel = async function (b) { if (!window.confirm('Is partner ka login hata dein?')) return; await api('POST', '/api/admin/plogin-del', { id: b.dataset.id }); S.pl = null; S.plf = {}; render(); P.toast('Login hata diya'); };
   KF.plogin = async function (f) { var o = collect(f); await api('POST', '/api/admin/plogin-save', o); S.pl = null; S.plf = {}; render(); P.toast('\u2713 Partner login save ho gaya'); };
 
@@ -418,6 +557,16 @@
     var r = await api('POST', '/api/admin/mach-save', body); S.mach.f = { id: '', partyId: x.partyId, ruleId: x.ruleId, date: x.date, inT: '', outT: '', qty: '', vehNo: x.vehNo, note: '' };
     await load(); P.toast('Entry save: ' + inr(r.entry.amount));
   };
+  document.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; } if (t.dataset && t.dataset.vs && t.tagName !== 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (/^(travel|breakfast|lunch|dinner|other)$/.test(t.dataset.vs)) { var vt = document.getElementById('vTot'); if (vt) vt.textContent = inr(vsTotal(S.vs.f)); } return; } if (t.dataset && t.dataset.vsq === 'q') { return; } });
+  document.addEventListener('change', function (e) { var t = e.target; if (!t.dataset) return;
+    if (t.dataset.ma === 'user') { S.ma.data = null; S.ma.form = null; S.ma.loaded = false; maLoad(t.value); render(); return; }
+    if (t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; }
+    if (t.dataset.vs && t.tagName === 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (t.dataset.vs === 'partyId') render(); return; }
+    if (t.dataset.vs) { S.vs.f[t.dataset.vs] = t.type === 'checkbox' ? t.checked : t.value; return; }
+    if (t.dataset.vsrm !== undefined) { var ix = +t.dataset.vsrm, at = S.vs.rm.indexOf(ix); if (t.checked && at < 0) S.vs.rm.push(ix); if (!t.checked && at >= 0) S.vs.rm.splice(at, 1); return; }
+    if (t.dataset.vsq) { S.vs[t.dataset.vsq] = t.value; render(); return; }
+    if ((t.id === 'vfile' || t.id === 'vfileCam') && t.files && t.files[0]) { var vf = t.files[0]; t.value = ''; P.photoFromFile(vf, { kind: 'doc' }).then(function (u) { S.vs.files.push({ name: 'bill', data: u }); render(); }, function (er) { P.toast(er.message || 'Photo nahi ban payi'); }); }
+  });
   document.addEventListener('input', function (e) { var t = e.target; if (!t.dataset || !t.dataset.mach || t.tagName === 'SELECT') return; var f = mForm(); f[t.dataset.mach] = t.value; var el = document.getElementById('machPrev'); if (el) el.textContent = mPrev(f); });
   document.addEventListener('change', function (e) { var t = e.target; if (!t.dataset || !t.dataset.mach) return; var k = t.dataset.mach, m = S.mach;
     if (k === 'party') { m.party = t.value; if (m.f && !m.f.id) m.f.partyId = t.value, m.f.ruleId = ''; render(); return; }
@@ -1013,7 +1162,7 @@
     var d = S.data, r = d.report, f = r.firm;
     function row(l, v, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + l + '</td><td class="n">' + v + '</td></tr>'; }
     var h = '<div class="row between"><h2>Owners ka hissa (' + P.monthName(S.month) + ')</h2><button class="btn sec" data-act="xowners">Excel</button></div><div class="cards">' +
-      r.owners.map(function (o) { return '<div class="card"><span class="lbl">' + esc(o.role) + '</span><h3>' + esc(o.name) + '</h3><span class="kpi ' + (o.amount < 0 ? 'bad' : '') + '">' + inr(o.amount) + '</span><span class="sm mu">Hissa ' + nf(o.share) + ' · ' + esc(o.phone) + '</span></div>'; }).join('') + '</div>';
+      r.owners.map(function (o) { return '<div class="card"><span class="lbl">' + esc(o.role) + '</span><h3>' + esc(o.name) + '</h3><span class="kpi ' + (o.amount < 0 ? 'bad' : '') + '">' + inr(o.amount) + '</span><span class="sm mu">Hissa ' + nf(o.share) + ' · ' + esc(o.phone) + '</span>' + (madvAdjFor(o.id) ? '<span class="sm bad">− Marketing advance katouti ' + inr(madvAdjFor(o.id)) + ' → Net dene yogya <b>' + inr(Math.round((o.amount - madvAdjFor(o.id)) * 100) / 100) + '</b></span>' : '') + '</div>'; }).join('') + '</div>';
     h += '<div class="card"><h3>Hisaab, ek ek line</h3><div class="scroll"><table><tbody>' +
       row('Company ka kul bill', inr(f.bill)) + row('− Candidates ko wage', inr(f.pay)) + row('= Margin', inr(f.margin), 'tot') + row('+ Company ka commission (' + r.settings.billPct + '% of bill)', inr(f.bonus)) + row('= Pool', inr(f.pool), 'tot') +
       row('− Staff / supplier ka commission', inr(f.staffCommission)) + row('= Firm ka hissa', inr(f.firmShare), 'tot') + row('− GST firm ke hisse par (' + r.settings.gstFirmPct + '%)', inr(f.gstOnFirm)) +
@@ -1302,8 +1451,8 @@
   /* Teeno partner ke login: har role ko sirf apne kaam ke tab dikhte hain (asli roak server par hai) */
   var ROLE_TABS = {
     site: ['dash', 'khoj', 'appr', 'staff', 'cands', 'machine', 'hazri', 'duty', 'work', 'sup', 'ids', 'ext', 'reg', 'agr', 'kit', 'help'],
-    mkt: ['dash', 'khoj', 'enq', 'parties', 'kit', 'remind', 'prates', 'agr', 'help'],
-    bill: ['dash', 'master', 'khata', 'online', 'sbi', 'money', 'inv', 'ext', 'pay', 'reg', 'owners', 'remind', 'machine', 'help']
+    mkt: ['dash', 'khoj', 'visit', 'madv', 'enq', 'parties', 'kit', 'remind', 'prates', 'agr', 'help'],
+    bill: ['dash', 'master', 'khata', 'visit', 'madv', 'online', 'sbi', 'money', 'inv', 'ext', 'pay', 'reg', 'owners', 'remind', 'machine', 'help']
   };
   var ROLE_NAME = { site: 'Site prabandhan aur labour samanvay', mkt: 'Client marketing aur naye project', bill: 'Billing, GST aur accounting' };
   function myRole() { var r = S.data && S.data.role; return r && r !== 'owner' ? r : ''; }
@@ -1316,7 +1465,8 @@
     $('#month').value = S.month;
     var pn = S.panel ? '<div class="panel" id="panel">' + PANELS[S.panel.k](S.panel.id) + '</div>' : '';
     var ae = document.activeElement, keepId = ae && (ae.id === 'fq' || ae.id === 'kjq') ? ae.id : '', keep = keepId ? ae.selectionStart : null;
-    $('#app').innerHTML = pn + (myRole() ? '<div class="note">Aap <b>' + esc(ROLE_NAME[myRole()]) + '</b> ke login se hain. Aapko sirf is kaam ke tab dikhte hain; aapki har entry ka log "Overview" me dikhta hai.</div>' : '') + secBanner() + V[S.tab]();
+    var vfb = S.tab === 'dash' && S.data.visitFollow && S.data.visitFollow.length && myTabs().some(function (t) { return t[0] === 'visit'; }) ? '<div class="note warn">Marketing follow-up baaki / aane wale: <b>' + S.data.visitFollow.length + '</b> &nbsp;<button class="btn sm" data-act="tab" data-id="visit">Diary kholein</button></div>' : '';
+    $('#app').innerHTML = pn + vfb + (myRole() ? '<div class="note">Aap <b>' + esc(ROLE_NAME[myRole()]) + '</b> ke login se hain. Aapko sirf is kaam ke tab dikhte hain; aapki har entry ka log "Overview" me dikhta hai.</div>' : '') + secBanner() + V[S.tab]();
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'admin', { ai: function (q, kb, hist) { return api('POST', '/api/admin/ai', { q: q, kb: kb, hist: hist, month: S.month }); }, quick: ['a-setup', 'a-cand-admin', 'a-hazri', 'a-paid', 'a-money', 'a-staff-approve', 'a-excel'], hello: 'Admin ke saare kaam: staff / candidate approve karna, hazri, advance, kise kitna chukaya, owners ka hissa, Excel, backup. Apna sawal likhein ya chunein.' });
     if (S.panel && S.panel.k === 'party') { var pf = $('form[data-form=party]'); if (pf) rcAuto(pf); }
     if (S.panel) { var el = $('#panel'); if (el && S.panel.fresh) { el.scrollIntoView({ block: 'nearest' }); S.panel.fresh = false; } }
