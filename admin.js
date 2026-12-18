@@ -4,7 +4,7 @@
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
   var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, mach: { party: '', f: null }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, resume: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['help', 'Madad (Help)']];
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['gst', 'GST / Sarkari Tax'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -386,6 +386,37 @@
     xbook([{ name: 'Machine entry', rows: rows, title: 'Machine / Gaadi ka kharcha', total: false }, { name: 'Party katouti', rows: ps, title: 'Party-wise bill me katouti', total: false }], 'A2Z-machine');
   };
   var KF = {};
+  /* ---------- GST / Sarkari Tax: invoice ki tarikh ke mahine ka GST (GSTR-1 jaisa register + jama karne layak GST) ---------- */
+  S.gstM = '';
+  function gstMonth() { return S.gstM || vsToday().slice(0, 7); }
+  function gstRows(m) {
+    var own = String(((S.data.company || {}).gstin || '')).slice(0, 2) || '23';
+    return (S.data.invoices || []).filter(function (i) { return i.status !== 'cancelled' && String(i.date || '').slice(0, 7) === m; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.no).localeCompare(String(b.no)); }).map(function (i) {
+      var ps = /^\d{2}[A-Z0-9]{13}$/i.test(String(i.partyGstin || '').trim()) ? String(i.partyGstin).trim().slice(0, 2) : '', inter = !!(ps && ps !== own), tax = +i.tax || 0, half = Math.round(tax * 50) / 100;
+      return { no: i.no, date: i.date, party: i.partyName, gstin: i.partyGstin || '', taxable: +i.taxable || 0, pct: i.gstPct, cgst: inter ? 0 : half, sgst: inter ? 0 : Math.round((tax - half) * 100) / 100, igst: inter ? tax : 0, tax: tax, total: +i.total || 0, paid: +i.paid || 0, kind: i.kind };
+    });
+  }
+  function gstSum(rows) { var t = { taxable: 0, cgst: 0, sgst: 0, igst: 0, tax: 0, total: 0, paid: 0, noGstin: 0 }; rows.forEach(function (r) { ['taxable', 'cgst', 'sgst', 'igst', 'tax', 'total', 'paid'].forEach(function (k) { t[k] = Math.round((t[k] + r[k]) * 100) / 100; }); if (!r.gstin) t.noGstin++; }); return t; }
+  V.gst = function () {
+    var m = gstMonth(), rows = gstRows(m), t = gstSum(rows), ny = +m.slice(0, 4), nm = +m.slice(5, 7), nx = nm === 12 ? (ny + 1) + '-01' : ny + '-' + String(nm + 1).padStart(2, '0');
+    var h = '<div class="row between"><h2>GST / Sarkari Tax</h2><button class="btn sec" data-act="xgst">Excel (CA ke liye)</button></div>' +
+      '<div class="note">Ye invoice ki <b>tarikh</b> ke mahine ka GST hai. GST invoice ki tarikh par sarkar ko dena banta hai, <b>chahe party ne paisa diya ho ya nahi</b>. Khareed par mila GST (input credit) aur final jama ki rakam aapka CA nikalega; ye page uske liye saaf register deta hai.</div>' +
+      '<div class="row"><label>Mahina (invoice ki tarikh ka)<input type="month" data-gstm value="' + esc(m) + '"></label></div>' +
+      '<div class="cards">' + kpi('Invoice', rows.length) + kpi('Taxable value', inr(t.taxable)) + kpi('CGST', inr(t.cgst)) + kpi('SGST', inr(t.sgst)) + kpi('IGST', inr(t.igst)) + '<div class="card"><span class="lbl">Kul GST (jama karna)</span><span class="kpi">' + inr(t.tax) + '</span></div></div>' +
+      '<div class="card"><h3>Dhyan dene wali baatein</h3><ul><li>GSTR-1 (bikri ka vivaran) aam taur par agle mahine ki <b>11 tarikh</b> tak, GSTR-3B (GST jama) <b>20 tarikh</b> tak. ' + esc(P.monthName(nx)) + ' me inki tarikh CA se pakki karein (QRMP me alag hoti hai).</li>' +
+      '<li>Party se mila GST (invoice ka mila hua hissa): <b>' + inr(t.total ? Math.round(t.tax * t.paid / t.total * 100) / 100 : 0) + '</b> / ' + inr(t.tax) + '. Baaki GST party se milne ke baad bhi, invoice ki tarikh par hi jama karna hota hai.</li>' +
+      '<li>Party agar contractor bill par <b>TDS</b> kaate to wo party ke paisa dene me kam dikhega; TDS ka certificate (Form 16A) maango aur CA ko do.</li>' + (t.noGstin ? '<li class="bad"><b>' + t.noGstin + '</b> invoice me party ka GSTIN nahi hai (B2C jaisa maana jayega). Party ka GSTIN bharna ho to Party / Company tab me bharein.</li>' : '') + '</ul></div>';
+    h += '<div class="card scroll"><table><thead><tr><th>Invoice</th><th>Tarikh</th><th>Party</th><th>GSTIN</th><th class="n">Taxable</th><th class="n">GST %</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">IGST</th><th class="n">Kul</th></tr></thead><tbody>' +
+      (rows.map(function (r) { return '<tr><td><b>' + esc(r.no) + '</b>' + (r.kind === 'ot' ? ' <span class="pill warn">OT</span>' : '') + '</td><td>' + esc(P.dd(r.date)) + '</td><td>' + esc(r.party) + '</td><td class="sm">' + esc(r.gstin) + '</td><td class="n">' + inr(r.taxable) + '</td><td class="n">' + esc(r.pct) + '</td><td class="n">' + inr(r.cgst) + '</td><td class="n">' + inr(r.sgst) + '</td><td class="n">' + inr(r.igst) + '</td><td class="n">' + inr(r.total) + '</td></tr>'; }).join('') || '<tr><td class="mu" colspan="10">Is mahine ki tarikh ka koi invoice nahi</td></tr>') +
+      '</tbody>' + (rows.length ? '<tfoot><tr><th colspan="4">Kul</th><th class="n">' + inr(t.taxable) + '</th><th></th><th class="n">' + inr(t.cgst) + '</th><th class="n">' + inr(t.sgst) + '</th><th class="n">' + inr(t.igst) + '</th><th class="n">' + inr(t.total) + '</th></tr></tfoot>' : '') + '</table></div>';
+    return h;
+  };
+  KA.xgst = function () {
+    var m = gstMonth(), rows = gstRows(m), t = gstSum(rows), reg = [['Invoice no.', 'Tarikh', 'Party', 'Party GSTIN', 'Taxable', 'GST %', 'CGST', 'SGST', 'IGST', 'Kul GST', 'Invoice total', 'Party se mila']];
+    rows.forEach(function (r) { reg.push([r.no, r.date, r.party, r.gstin, r.taxable, r.pct, r.cgst, r.sgst, r.igst, r.tax, r.total, r.paid]); });
+    xbook([{ name: 'GST register ' + m, rows: reg, title: 'GST register - ' + m }, { name: 'Saransh', rows: [['Mahina (invoice ki tarikh)', m], ['Invoice', rows.length], ['Taxable value', t.taxable], ['CGST', t.cgst], ['SGST', t.sgst], ['IGST', t.igst], ['Kul GST', t.tax], ['Invoice total', t.total], ['Party se mila', t.paid]], title: 'Saransh', total: false }], 'A2Z-GST-' + m);
+  };
+
   /* ---------- Partner Advance: firm ne kharch ke liye jo paisa diya, usme se roz ka kharch ghatta hai ---------- */
   S.ma = { user: '', data: null, busy: false, form: null, loaded: false };
   function madvAdjFor(ownerId) { var t = 0; (S.data.madvAdj || []).forEach(function (x) { if (x.ownerId === ownerId) t += x.amount; }); return Math.round(t * 100) / 100; }
@@ -559,6 +590,7 @@
   };
   document.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; } if (t.dataset && t.dataset.vs && t.tagName !== 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (/^(travel|breakfast|lunch|dinner|other)$/.test(t.dataset.vs)) { var vt = document.getElementById('vTot'); if (vt) vt.textContent = inr(vsTotal(S.vs.f)); } return; } if (t.dataset && t.dataset.vsq === 'q') { return; } });
   document.addEventListener('change', function (e) { var t = e.target; if (!t.dataset) return;
+    if (t.dataset.gstm !== undefined) { S.gstM = t.value; render(); return; }
     if (t.dataset.ma === 'user') { S.ma.data = null; S.ma.form = null; S.ma.loaded = false; maLoad(t.value); render(); return; }
     if (t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; }
     if (t.dataset.vs && t.tagName === 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (t.dataset.vs === 'partyId') render(); return; }
@@ -1202,6 +1234,42 @@
       '<div class="card"><h3>Poori gatividhi (aakhri 60)</h3><div class="scroll"><table><tbody>' + d.log.map(function (l) { return '<tr><td class="sm mu">' + esc(P.dt(l.at)) + '</td><td>' + esc(l.who) + '</td><td>' + esc(l.action) + '</td><td class="mu">' + esc(l.detail) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
   };
 
+  /* ---------- Naye sire se shuru + launch checklist ---------- */
+  S.fr = { counts: null, sent: '', msg: '' };
+  var V_set0 = V.set, V_dash0 = V.dash;
+  V.set = function () {
+    var h = V_set0(); if (myRole()) return h;
+    var c = S.fr.counts, tot = c ? Object.keys(c).reduce(function (a, k) { return a + c[k]; }, 0) : 0;
+    return h + '<div class="card"><h3>Test data saaf karke naye sire se shuru</h3><div class="note warn">Jab testing khatam ho jaye aur asli kaam shuru karna ho tab hi. Isse <b>saari party, staff, candidate, hazri, payment, invoice, kharch, marketing diary aur unki photo / document</b> hamesha ke liye hat jayenge. <b>Bachte hain:</b> aapka login, teeno owners, partner login, settings, company ki jaankari (GSTIN, bank), kaam ki list aur website ke rate. Hatane se pehle poori Sheet ka backup Drive me apne-aap banta hai.</div>' +
+      '<form data-form="fresh" class="grid"><label>Likhein: <b>SAB TEST DATA HATAO</b><input name="confirm" autocomplete="off" placeholder="SAB TEST DATA HATAO" value="' + esc(S.fr.phrase || '') + '"></label>' + (S.fr.sent ? '<label>Email par aaya OTP (' + esc(S.fr.sent) + ')<input name="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>' : '') +
+      '<div class="msg" id="frmsg" role="alert">' + esc(S.fr.msg) + '</div>' + (c ? '<div class="sm mu">Abhi hatne wala data: ' + Object.keys(c).filter(function (k) { return c[k]; }).map(function (k) { return k + ' ' + c[k]; }).join(', ') + (tot ? '' : ' (kuch nahi)') + '</div>' : '') +
+      '<div class="row">' + (S.fr.sent ? '<button class="btn danger" type="submit" data-fr="go">Hamesha ke liye hatayein</button><button class="btn sec" type="button" data-act="frreset">Rehne dein</button>' : '<button class="btn" type="submit" data-fr="otp">OTP bhejein</button>') + '</div></form></div>';
+  };
+  KA.frreset = function () { S.fr = { counts: null, sent: '', msg: '' }; render(); };
+  KF.fresh = async function (f) {
+    var o = collect(f), go = !!S.fr.sent;
+    try {
+      if (!go) { var r = await api('POST', '/api/admin/fresh-otp', { confirm: o.confirm }); S.fr = { phrase: o.confirm, counts: r.counts, sent: r.sent, msg: 'OTP ' + r.sent + ' par bhej diya. Sahi OTP likhkar dabayein.' }; render(); }
+      else { var d = await api('POST', '/api/admin/fresh-start', { confirm: o.confirm, otp: o.otp }); S.fr = { counts: null, sent: '', msg: '' }; S.pl = null; S.vs.month = ''; S.vs.data = null; await load(); P.toast('\u2713 Saaf ho gaya. Backup: ' + d.backup); }
+    } catch (e) { S.fr.msg = e.message || String(e); var m = $('#frmsg'); if (m) m.textContent = S.fr.msg; }
+  };
+  /* launch checklist: asli kaam shuru karne se pehle ye sab ho gaya? */
+  function launchSteps() {
+    var d = S.data, co = d.company || {}, s = d.settings || {}, out = [];
+    out.push([!!(co.gstin && co.pan && co.bank), 'Company ki jaankari (GSTIN, PAN, bank) bhari', 'inv']);
+    out.push([!!(d.parties || []).length, 'Kam se kam ek asli party banayi (rate card ke saath)', 'parties']);
+    out.push([!!(d.staff || []).length, 'Staff / supplier ka commission option chuna', 'staff']);
+    out.push([(d.partners || []).every(function (p) { return p.name && p.phone; }), 'Teeno owners ke naam aur mobile sahi hain', 'owners']);
+    out.push([s.commissionPct != null && s.gstPct != null && s.billPct != null, 'Settings (commission %, GST %, company %) CA se pakki ki', 'set']);
+    return out;
+  }
+  V.dash = function () {
+    var h = V_dash0(); if (myRole()) return h; var st = launchSteps(), left = st.filter(function (x) { return !x[0]; });
+    if (!left.length) return h;
+    return '<div class="card"><h3>Shuru karne se pehle (' + (st.length - left.length) + '/' + st.length + ' ho gaya)</h3>' + st.map(function (x) { return '<div class="row between"><span>' + (x[0] ? '\u2705 ' : '\u2b1c ') + esc(x[1]) + '</span>' + (x[0] ? '' : '<button class="btn sm sec" data-act="tab" data-id="' + x[2] + '">Kholein</button>') + '</div>'; }).join('') + '</div>' + h;
+  };
+
+
   /* ---------- forms (panels) ---------- */
   function rateRow(r) {
     r = r || { trade: '', bill: '', pay: '', comm: '' };
@@ -1452,7 +1520,7 @@
   var ROLE_TABS = {
     site: ['dash', 'khoj', 'appr', 'staff', 'cands', 'machine', 'hazri', 'duty', 'work', 'sup', 'ids', 'ext', 'reg', 'agr', 'kit', 'help'],
     mkt: ['dash', 'khoj', 'visit', 'madv', 'enq', 'parties', 'kit', 'remind', 'prates', 'agr', 'help'],
-    bill: ['dash', 'master', 'khata', 'visit', 'madv', 'online', 'sbi', 'money', 'inv', 'ext', 'pay', 'reg', 'owners', 'remind', 'machine', 'help']
+    bill: ['dash', 'master', 'khata', 'visit', 'madv', 'online', 'sbi', 'money', 'gst', 'inv', 'ext', 'pay', 'reg', 'owners', 'remind', 'machine', 'help']
   };
   var ROLE_NAME = { site: 'Site prabandhan aur labour samanvay', mkt: 'Client marketing aur naye project', bill: 'Billing, GST aur accounting' };
   function myRole() { var r = S.data && S.data.role; return r && r !== 'owner' ? r : ''; }
