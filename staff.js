@@ -139,7 +139,7 @@
       admin: false,
       ctx: function () {
         var w = S.view.work || { works: [], labour: [], sites: [] };
-        return { parties: S.view.parties.filter(function (p) { return p.model !== 'labour'; }), works: w.works, labour: w.labour, sites: w.sites, teams: [], today: new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), catalog: [], staff: [] };
+        return { parties: S.view.parties.filter(function (p) { return p.model !== 'labour'; }), works: w.works, labour: w.labour, preset: function (pid) { return (w.presets || {})[pid] || null; }, sites: w.sites, teams: [], today: new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), catalog: [], staff: [] };
       },
       logs: function () { return (S.view.work && S.view.work.logs) || []; },
       render: function () { render(); },

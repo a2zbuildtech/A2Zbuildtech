@@ -636,7 +636,8 @@
         (d.worklogs || []).forEach(function (l) { var k = l.partyId + '|' + l.site; if (!seen[k]) { seen[k] = 1; sites.push({ partyId: l.partyId, site: l.site }); } teams[l.team] = 1; });
         return { cats: d.workcats || [], parties: d.parties.filter(function (p) { return p.model !== 'labour'; }), works: cat.filter(function (x) { return x.kind === 'work'; }), labour: cat.filter(function (x) { return x.kind === 'labour'; }), sites: sites, teams: Object.keys(teams), today: d.today, catalog: cat, staff: d.staff,
           rateOf: function (wid, pid) { var p = d.parties.filter(function (x) { return x.id === pid; })[0], o = (p && p.workRates || []).filter(function (r) { return r.workId === wid; })[0], w = cat.filter(function (x) { return x.id === wid; })[0]; return o ? +o.rate || 0 : (w ? +w.rate || 0 : 0); },
-          lrate: function (id) { var w = cat.filter(function (x) { return x.id === id; })[0]; return w ? +w.rate || 0 : 0; } };
+          preset: function () { return null; },
+          lrate: function (id, pid) { var p = d.parties.filter(function (x) { return x.id === pid; })[0], o = (p && p.labourRates || []).filter(function (r) { return r.labourId === id; })[0], w = cat.filter(function (x) { return x.id === id; })[0]; return o ? +o.rate || 0 : (w ? +w.rate || 0 : 0); } };
       },
       logs: function () { return S.data.worklogs || []; },
       render: function () { render(); },
@@ -1265,6 +1266,7 @@
   }
   V.dash = function () {
     var h = V_dash0(); if (myRole()) return h; var st = launchSteps(), left = st.filter(function (x) { return !x[0]; });
+    try { if (window.A2ZWork && window.A2ZWork.host && S.data) h = window.A2ZWork.todayAlert(S.data) + h; } catch (e) { /* alert na dikhe to bhi dashboard chale */ }
     if (!left.length) return h;
     return '<div class="card"><h3>Shuru karne se pehle (' + (st.length - left.length) + '/' + st.length + ' ho gaya)</h3>' + st.map(function (x) { return '<div class="row between"><span>' + (x[0] ? '\u2705 ' : '\u2b1c ') + esc(x[1]) + '</span>' + (x[0] ? '' : '<button class="btn sm sec" data-act="tab" data-id="' + x[2] + '">Kholein</button>') + '</div>'; }).join('') + '</div>' + h;
   };
@@ -1335,11 +1337,18 @@
     var o = function (list, v) { return list.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(v) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); };
     return '<tr data-mid="' + esc(r.id) + '"><td><input class="mc-name" list="machNames" value="' + esc(r.name) + '" maxlength="40" placeholder="jaise Hydra"></td><td><select class="mc-unit"><option value="hour"' + (r.unit === 'hour' ? ' selected' : '') + '>Ghante ke hisaab se</option><option value="day"' + (r.unit === 'day' ? ' selected' : '') + '>Din ke hisaab se</option><option value="trip"' + (r.unit === 'trip' ? ' selected' : '') + '>Trip ke hisaab se</option></select></td><td><input class="mc-rate" type="number" min="0" step="any" value="' + esc(r.rate) + '"></td><td><select class="mc-round">' + o(MROUND, r.roundMin || 0) + '</select></td><td><input class="mc-min" type="number" min="0" max="24" step="any" value="' + esc(r.minHours || '') + '" placeholder="0"></td><td><button type="button" class="btn sm sec" data-act="delmach">&times;</button></td></tr>';
   }
+  function partyLabourBox(p) {
+    var labs = (S.data.catalog || []).filter(function (x) { return x.kind === 'labour' && x.active !== false && (!(p.category) || x.category === p.category); });
+    if (!labs.length) return '';
+    var mine = {}; (p.labourRates || []).forEach(function (r) { mine[r.labourId] = r.rate; });
+    return '<div class="card span-all"><h4>Daily Kaam: is party ke labour grade aur unka rate</h4><div class="note">Jis grade (Supervisor, Carpenter, Barbender, Helper...) ka rate yahan likhoge (0 bhi chalega) sirf wahi is party ke staff ko dikhega, aur labour ka kharch isi rate se judega. Sab khali chhodne par list ke sabhi grade list wale rate par dikhenge.</div><div class="scroll"><table><thead><tr><th>Labour grade</th><th>List ka rate (per din)</th><th>Is party ka rate (₹ per din)</th></tr></thead><tbody>' +
+      labs.map(function (w) { return '<tr><td>' + esc(w.name) + ' <span class="xs mu">' + esc(catName(w.category)) + '</span></td><td class="n">' + (w.rate ? inr(w.rate) : 'tay nahi') + '</td><td><input class="lrt" data-id="' + esc(w.id) + '" type="number" min="0" step="any" value="' + (mine[w.id] == null ? '' : esc(mine[w.id])) + '"></td></tr>'; }).join('') + '</tbody></table></div></div>';
+  }
   function partyWorkBox(p) {
     var works = (S.data.catalog || []).filter(function (x) { return x.kind === 'work' && x.active !== false && (!(p.category) || x.category === p.category); });
     if (!works.length) return '<div class="note span-all">Daily Kaam me is party ke kaam ka alag rate likhna ho to pehle "Daily Kaam" tab me kaam ki list bharein.</div>';
     var mine = {}; (p.workRates || []).forEach(function (r) { mine[r.workId] = r.rate; });
-    return '<div class="card span-all"><h4>Daily Kaam: is party ke kaam ke rate</h4><div class="note">Khali chhodne par list wala rate lagta hai. Is party ke liye alag rate ho to yahan likhein.</div><div class="scroll"><table><thead><tr><th>Kaam</th><th>List ka rate</th><th>Is party ka rate (₹ per ikai)</th></tr></thead><tbody>' +
+    return '<div class="card span-all"><h4>Daily Kaam: is party ke kaam aur unke rate</h4><div class="note">Jis kaam ka rate yahan likhoge (0 bhi chalega) sirf wahi kaam is party ke staff ko dikhega. Sab khali chhodne par list ke sabhi kaam list wale rate par dikhenge.</div><div class="scroll"><table><thead><tr><th>Kaam</th><th>List ka rate</th><th>Is party ka rate (₹ per ikai)</th></tr></thead><tbody>' +
       works.map(function (w) { return '<tr><td>' + esc(w.name) + ' <span class="xs mu">' + esc(catName(w.category)) + ' · ' + esc(w.unit) + '</span></td><td class="n">' + (w.rate ? inr(w.rate) : 'tay nahi') + '</td><td><input class="wr" data-id="' + esc(w.id) + '" type="number" min="0" step="any" value="' + (mine[w.id] == null ? '' : esc(mine[w.id])) + '"></td></tr>'; }).join('') + '</tbody></table></div></div>';
   }
   var PANELS = {
@@ -1351,7 +1360,7 @@
         modelBox(p) +
         '<div class="note span-all"><span class="m-none">Rate card: har trade ka rate (' + unit() + '). "Company deti hai" = company se kitna milta hai. "Candidate ko" = candidate ko kitna dena hai.</span><span class="m-labour">Rate card: "Candidate ko" = party ki tay ki hui labour payment, "Hamara commission" = hume milne wala. "Company deti hai" apne-aap banta hai.</span><span class="m-measure">Rate card: "Candidate ko" = labour ko jo payment hum tay karte hain (' + unit() + '). Party ka bill rate yahan nahi, kaam ke rate se banta hai (neeche).</span></div>' +
         '<div class="scroll span-all"><table><thead><tr><th>Trade</th><th class="c-bill">Company deti hai (' + unit() + ')</th><th>Candidate ko (' + unit() + ')</th><th class="c-comm">Hamara commission</th><th></th></tr></thead><tbody id="rateRows">' + (p.rates.length ? p.rates : [null]).map(rateRow).join('') + '</tbody></table></div>' +
-        partyDutyBox(p) + partyOtBox(p) + partyMachineBox(p) + partyCommBox(p) + '<div class="m-work span-all">' + partyWorkBox(p) + '</div>' +
+        partyDutyBox(p) + partyOtBox(p) + partyMachineBox(p) + partyCommBox(p) + '<div class="m-work span-all">' + partyWorkBox(p) + partyLabourBox(p) + '</div>' +
         '<div class="row"><button type="button" class="btn sm sec" data-act="addrate">+ Trade</button></div><div class="msg" id="msg" role="alert"></div><div class="row"><button class="btn" type="submit">Save</button><button class="btn sec" type="button" data-act="closepanel">Band karein</button></div></form>';
     },
     candcopy: function () {
@@ -1458,6 +1467,7 @@
       item.dutyFrom = o.dutyFrom || ''; item.dutyTo = o.dutyTo || ''; item.otBill = o.otBill || 'with'; item.otBillMult = o.otBillMult === '' || o.otBillMult == null ? null : o.otBillMult;
       item.commPcts = o.ct_set === 'set' ? $$('.ct-box', f).filter(function (x) { return x.checked; }).map(function (x) { var pi = $('.ct-pct[data-id="' + x.value + '"]', f); return pi && pi.value !== '' ? { staffId: x.value, pct: pi.value } : null; }).filter(Boolean) : null;
       item.commTo = o.ct_set === 'set' ? $$('.ct-box', f).filter(function (x) { return x.checked; }).map(function (x) { return x.value; }) : null;
+      item.labourRates = $$('.lrt', f).filter(function (x) { return x.value !== ''; }).map(function (x) { return { labourId: x.dataset.id, rate: x.value }; });
       item.workRates = $$('.wr', f).filter(function (x) { return x.value !== ''; }).map(function (x) { return { workId: x.dataset.id, rate: x.value }; });
       item.machines = $$('#machRows tr', f).map(function (tr) { return { id: tr.dataset.mid || '', name: $('.mc-name', tr).value.trim(), unit: $('.mc-unit', tr).value, rate: $('.mc-rate', tr).value, roundMin: $('.mc-round', tr).value, minHours: $('.mc-min', tr).value }; }).filter(function (r) { return r.name || r.rate !== ''; });
       item.machNote = o.machNote || '';
