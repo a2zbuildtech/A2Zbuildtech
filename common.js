@@ -159,6 +159,27 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   };
+  /* Mobile ka "back": app band hone ke bajay pehle khuli cheez band ho (popup / panel), phir Home tab; Home par dobara back dabane par hi bahar jaye.
+     fn() true de to matlab usne kuch band kiya / peeche gaya. */
+  C.backGuard = function (fn) {
+    if (!window.history || !history.pushState) return;
+    var armed = false, lastExit = 0;
+    function arm() { try { history.pushState({ a2zBack: 1 }, ''); armed = true; } catch (e) {} }
+    arm();
+    window.addEventListener('popstate', function () {
+      armed = false;
+      var did = false; try { did = !!fn(); } catch (e) { did = false; }
+      if (did) { arm(); return; }
+      var now = Date.now();
+      if (now - lastExit < 2500) { try { history.back(); } catch (e) {} return; }
+      lastExit = now; C.toast('Bahar jaane ke liye ek baar aur back dabayein'); arm();
+    });
+  };
+  C.closeTopModal = function () {
+    var m = document.querySelectorAll('.modal'); if (!m.length) return false;
+    var t = m[m.length - 1], b = t.querySelector('[data-sl="close"],[data-idact="close"],[data-close],.modal-close');
+    if (b) b.click(); if (document.body.contains(t)) t.remove(); document.body.classList.remove('printing-slip'); return true;
+  };
   C.xlsxDownload = function (rows, name, sheet, widths, title, period) {
     C.download(A2ZXlsx.writeBook([{ name: sheet, rows: rows, widths: widths, title: title }], { period: period || '' }), name, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   };

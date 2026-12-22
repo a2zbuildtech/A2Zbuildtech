@@ -118,6 +118,13 @@
     window.addEventListener('online', function () { if (S.view) bgLoad(); });
     window.addEventListener('offline', function () { if (S.view && S.screen === 'app') P.sync('offline', S.snapAt); });
   }
+  P.backGuard(function () {
+    if (P.closeTopModal()) return true;
+    if (S.screen !== 'app') return false;
+    if (S.form || S.rq || S.adv) { S.form = null; S.rq = null; S.adv = null; render(); return true; }
+    if (S.tab !== 'home') { S.tab = 'home'; S.form = null; S.rq = null; render(); return true; }
+    return false;
+  });
   function render() {
     if (S.screen !== 'app') return;
     var sx = ($('#hzs') || {}).scrollLeft;

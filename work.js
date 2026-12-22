@@ -16,12 +16,30 @@
   W.total = function (f) { var t = 1, any = false; ['l', 'b', 'h', 'n'].forEach(function (k) { var x = num(f[k]); if (x !== null) { any = true; t *= x; } }); return any ? r3(t) : null; };
   function labourOf(f, c) { return c.labour.filter(function (x) { return x.category === f.category; }).map(function (x) { return { id: x.id, name: x.name, count: parseInt(f['lab_' + x.id], 10) || 0 }; }).filter(function (x) { return x.count > 0; }); }
   function workOf(f, c) { return c.works.filter(function (x) { return x.id === f.workId; })[0] || null; }
+  /* alag-alag jagah ka naap: pehli jagah (l,b,h,n) + baaki rows (pp). Sabka jod = aaj ka kaam */
+  function sumT(f, pp, mode) {
+    var t = W.total(f); if (t == null) return null; if (mode !== 'direct') return t;
+    for (var i = 0; i < (pp || []).length; i++) { var u = W.total(pp[i]); if (u == null) return null; t += u; }
+    return r3(t);
+  }
+  function partRow(kind, xi, pi, p) {
+    var at = function (k) { return kind === 'm' ? 'data-wp="' + pi + '.' + k + '"' : 'data-wxp="' + xi + '.' + pi + '.' + k + '"'; };
+    var fld = function (lbl, k) { return '<label>' + lbl + '<input ' + at(k) + ' type="text" inputmode="decimal" value="' + esc(p[k] == null ? '' : p[k]) + '" autocomplete="off"></label>'; };
+    return '<div class="card"><div class="row"><b>Jagah ' + (pi + 2) + '</b><button class="btn sec sm" data-wact="' + (kind === 'm' ? 'wpdel' : 'wxpdel') + '" data-xi="' + xi + '" data-i="' + pi + '">Ye jagah hatayein</button></div><div class="grid"><label>Jagah / hissa ka naam (zaruri nahi)<input ' + at('name') + ' type="text" maxlength="60" value="' + esc(p.name || '') + '" autocomplete="off"></label>' +
+      fld('Lambai', 'l') + fld('Chaudai', 'b') + fld('Unchai / gehrai', 'h') + fld('Sankhya / matra', 'n') + '</div></div>';
+  }
+  function partsHtml(kind, xi, owner) {
+    if (W.st.f.mode !== 'direct') return '';
+    var pp = owner.pp || [];
+    return pp.map(function (p, i) { return partRow(kind, xi, i, p); }).join('') + '<div class="row"><button class="btn sec sm" data-wact="' + (kind === 'm' ? 'wpadd' : 'wxpadd') + '" data-xi="' + xi + '">+ Ek aur jagah ka naap jodein</button></div>';
+  }
+  function partsTxt(l) { return (l.parts && l.parts.length > 1) ? '<div class="xs mu">' + l.parts.length + ' jagah: ' + l.parts.map(function (q) { return nf(q.total); }).join(' + ') + '</div>' : ''; }
   /* party ke hisaab se kaam / labour ki list (khali = sab dikhao) */
   function presetOf(c, pid) { var p = (c.preset && pid) ? c.preset(pid) : null; return { works: (p && p.works) || [], labour: (p && p.labour) || [] }; }
   function worksFor(c, f) { var pr = presetOf(c, f.partyId); return c.works.filter(function (x) { return x.category === f.category && (!pr.works.length || pr.works.indexOf(x.id) >= 0 || x.id === f.workId); }); }
   function labFor(c, f) { var pr = presetOf(c, f.partyId); return c.labour.filter(function (x) { return x.category === f.category && (!pr.labour.length || pr.labour.indexOf(x.id) >= 0 || f['lab_' + x.id] > 0); }); }
   function lineCalc(c, f, x, i) {
-    var w = c.works.filter(function (y) { return y.id === x.workId; })[0] || null, tot = W.total(x), prev = (W.st.px && W.st.px[i] != null) ? W.st.px[i] : 0;
+    var w = c.works.filter(function (y) { return y.id === x.workId; })[0] || null, tot = sumT(x, x.pp, f.mode), prev = (W.st.px && W.st.px[i] != null) ? W.st.px[i] : 0;
     var qty = tot == null ? null : (f.mode === 'direct' ? tot : r3(tot - prev)), o = { w: w, tot: tot, prev: prev, qty: qty, unit: w ? w.unit : '' };
     if (W.host.admin) { o.rate = c.rateOf ? c.rateOf(x.workId, f.partyId) : 0; o.value = qty == null ? 0 : r2(qty * o.rate); }
     return o;
@@ -29,11 +47,12 @@
   W.payload = function () {
     var f = W.st.f, c = W.ctx();
     return { id: W.st.editId || undefined, date: f.date, partyId: f.partyId, site: (f.site || '').trim(), team: (f.team || '').trim(), category: f.category, workId: f.workId, mode: f.mode || 'cum', l: f.l, b: f.b, h: f.h, n: f.n, note: f.note || '', labour: f._sec ? [] : labourOf(f, c).map(function (x) { return { id: x.id, count: x.count }; }), reprice: f.reprice ? true : undefined,
-      extra: W.st.editId ? undefined : (f.x || []).map(function (x) { return { workId: x.workId, l: x.l, b: x.b, h: x.h, n: x.n }; }) };
+      pname: f.mode === 'direct' ? f.pname : undefined, more: f.mode === 'direct' && (f.pp || []).length ? f.pp.map(function (q) { return { name: q.name, l: q.l, b: q.b, h: q.h, n: q.n }; }) : undefined,
+      extra: W.st.editId ? undefined : (f.x || []).map(function (x) { return { workId: x.workId, l: x.l, b: x.b, h: x.h, n: x.n, pname: f.mode === 'direct' ? x.pname : undefined, more: f.mode === 'direct' && (x.pp || []).length ? x.pp.map(function (q) { return { name: q.name, l: q.l, b: q.b, h: q.h, n: q.n }; }) : undefined }; }) };
   };
 
   function calc() {
-    var st = W.st, f = st.f, c = W.ctx(), w = workOf(f, c), tot = W.total(f), prev = st.prev == null ? 0 : st.prev, lab = labourOf(f, c), people = lab.reduce(function (a, x) { return a + x.count; }, 0);
+    var st = W.st, f = st.f, c = W.ctx(), w = workOf(f, c), tot = sumT(f, f.pp, f.mode), prev = st.prev == null ? 0 : st.prev, lab = labourOf(f, c), people = lab.reduce(function (a, x) { return a + x.count; }, 0);
     var qty = tot == null ? null : (f.mode === 'direct' ? tot : r3(tot - prev)), o = { w: w, tot: tot, prev: prev, qty: qty, people: people, lab: lab, unit: w ? w.unit : '' };
     if (W.host.admin) {
       var rate = st.snap && !f.reprice ? st.snap.rate : (c.rateOf ? c.rateOf(f.workId, f.partyId) : 0), cost = 0;
@@ -51,6 +70,7 @@
     if (o.tot == null) h += '<div class="mu">Naap likhein (lambai × chaudai × unchai × sankhya).</div>';
     else if (f.mode === 'direct') h += '<div>' + (o.xs.length && o.w ? esc(o.w.name) + ': aaj ka kaam' : 'Aaj ka kaam:') + ' <b>' + nf(o.tot) + ' ' + u + '</b></div>';
     else h += '<div>Aaj tak ka kul: <b>' + nf(o.tot) + '</b> − kal tak ka kul <b>' + nf(o.prev) + '</b> = <b class="' + (o.qty > 0 ? 'good' : 'bad') + '">' + (o.xs.length && o.w ? esc(o.w.name) + ': ' : '') + 'aaj ka kaam ' + nf(o.qty) + ' ' + u + '</b>' + (o.qty <= 0 ? ' (aaj tak ka kul kal se zyada hona chahiye)' : '') + '</div>';
+    if (f.mode === 'direct' && (f.pp || []).length && o.tot != null) h += '<div>Jagah-wise: ' + [W.total(f)].concat(f.pp.map(W.total)).map(nf).join(' + ') + ' = <b>' + nf(o.tot) + '</b></div>';
     o.xs.forEach(function (y, i) {
       var nm = y.w ? esc(y.w.name) : 'Aur kaam ' + (i + 2);
       if (!y.w) h += '<div class="mu">Aur kaam ' + (i + 2) + ': kaam chuniye.</div>';
@@ -91,7 +111,7 @@
     if (W.st.editId || f._sec) return '';
     var rows = (f.x || []).map(function (x, i) {
       return '<fieldset class="card"><legend>Doosra kaam ' + (i + 2) + ' (isi din ka)</legend><div class="grid"><label>Kaun sa kaam *<select data-wx="' + i + '.workId">' + opts(works.map(function (y) { return [y.id, y.name + ' (' + y.unit + ')']; }), x.workId, '— kaam chuniye —') + '</select></label>' +
-        xinp(i, 'Lambai', 'l', x) + xinp(i, 'Chaudai', 'b', x) + xinp(i, 'Unchai / gehrai', 'h', x) + xinp(i, 'Sankhya / matra', 'n', x) + '</div><div class="row"><button class="btn sec sm" data-wact="wxdel" data-i="' + i + '">Ye kaam hatayein</button></div></fieldset>';
+        xinp(i, 'Lambai', 'l', x) + xinp(i, 'Chaudai', 'b', x) + xinp(i, 'Unchai / gehrai', 'h', x) + xinp(i, 'Sankhya / matra', 'n', x) + '</div>' + partsHtml('x', i, x) + '<div class="row"><button class="btn sec sm" data-wact="wxdel" data-i="' + i + '">Ye kaam hatayein</button></div></fieldset>';
     }).join('');
     return rows + '<div class="row"><button class="btn sec" data-wact="wxadd">+ Ek aur kaam jodein (isi din ka)</button></div><span class="hint">Naap ka tareeka (upar) sabhi kaam par lagega. Labour neeche ek hi baar likhein, wo saare kaam ke saath ginta hai.</span>';
   }
@@ -107,9 +127,9 @@
       '<label>' + (st.editId ? 'Kaun sa kaam *' : 'Pehla kaam *') + '<select data-w="workId">' + opts(works.map(function (x) { return [x.id, x.name + ' (' + x.unit + ')']; }), f.workId, works.length ? '— kaam chuniye —' : '— list khali: Admin se kahein —') + '</select>' + (pr.works.length ? '<span class="hint">Is party ke tay kaam hi dikh rahe hain.</span>' : '') + '</label></div>' +
       '<datalist id="wsites">' + sites.map(function (s) { return '<option value="' + esc(s.site) + '">'; }).join('') + '</datalist><datalist id="wteams">' + c.teams.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>' +
       '<fieldset class="card"><legend>Naap kaise likhna hai</legend><label class="row"><input type="radio" name="wmode" data-w="mode" value="cum"' + (f.mode !== 'direct' ? ' checked' : '') + '> Aaj tak ka kul naap likhunga (aaj ka kaam apne aap nikal jayega)</label>' +
-      '<label class="row"><input type="radio" name="wmode" data-w="mode" value="direct"' + (f.mode === 'direct' ? ' checked' : '') + '> Sirf aaj ka naap likhunga</label>' +
-      '<div class="grid">' + inp('Lambai', 'l', { num: 1 }) + inp('Chaudai', 'b', { num: 1 }) + inp('Unchai / gehrai', 'h', { num: 1 }) + inp('Sankhya / matra', 'n', { num: 1, hint: 'Nos, kg, ya kitni baar. Jo na ho use khali chhodein (1 maana jayega).' }) + '</div>' +
-      '<span class="hint">Udaharan: 15 m lamba × 1 × 1 = 15 m³. Kal tak ka kul 15 tha aur aaj tak ka kul 17 hai to aaj ka kaam 17 − 15 = 2 m³.</span></fieldset>' + extraHtml(c, f, works) +
+      '<label class="row"><input type="radio" name="wmode" data-w="mode" value="direct"' + (f.mode === 'direct' ? ' checked' : '') + '> Aaj ka naap likhunga (alag-alag jagah ho to har jagah ka naap jodein; sabka jod = aaj ka kaam)</label>' +
+      (f.mode === 'direct' ? '<div class="grid">' + inp('Jagah / hissa ka naam (zaruri nahi)', 'pname', { maxlen: 60 }) + '</div>' : '') + '<div class="grid">' + inp('Lambai', 'l', { num: 1 }) + inp('Chaudai', 'b', { num: 1 }) + inp('Unchai / gehrai', 'h', { num: 1 }) + inp('Sankhya / matra', 'n', { num: 1, hint: 'Nos, kg, ya kitni baar. Jo na ho use khali chhodein (1 maana jayega).' }) + '</div>' +
+      partsHtml('m', 0, f) + '<span class="hint">Pehla tareeka: 15 m lamba × 1 × 1 = 15 m³. Kal tak ka kul 15 tha aur aaj tak ka kul 17 hai to aaj ka kaam 17 − 15 = 2 m³. Doosra tareeka (alag-alag jagah): jagah 1 ka 6 + jagah 2 ka 4 + jagah 3 ka 8 = aaj ka kaam 18 m³; kal tak ka kaam usme jodkar kul nikalta hai.</span></fieldset>' + extraHtml(c, f, works) +
       (f._sec ? '<div class="note">Ye entry isi din ke pehle kaam ke saath likhi gayi thi, isliye labour wahin ginti hai. Yahan sirf naap badal sakte hain.</div>' : '<fieldset class="card"><legend>Aaj kitne labour lage (' + esc(CAT[f.category] || '') + ') · saare kaam milakar</legend>' + (labs.length ? '<div class="grid">' + labs.map(function (x) { return inp(x.name, 'lab_' + x.id, { type: 'number', num: 1 }).replace('step="any"', 'step="1"'); }).join('') + '</div>' : '<div class="note warn">Labour ki list khali hai. Admin ko "Daily Kaam" tab me "Kaam / labour ki list" bharni hogi.</div>') + (pr.labour.length ? '<span class="hint">Is party ke tay labour grade hi dikh rahe hain.</span>' : '') + '</fieldset>') +
       '<div class="note" id="wprev">' + previewHtml() + '</div>' + inp('Note (zaruri nahi)', 'note', { maxlen: 300 });
     if (W.host.admin && st.editId) h += '<label class="row"><input type="checkbox" data-w="reprice"' + (f.reprice ? ' checked' : '') + '> Aaj ke rate lagayein (nahi to is entry ke purane rate hi rahenge)</label>';
@@ -124,7 +144,7 @@
   W.staffList = function (logs) {
     if (!logs.length) return '<div class="note">Is mahine abhi koi kaam darj nahi hua. "+ Aaj ka kaam likhein" dabayein.</div>';
     return '<div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Party / jagah</th><th>Team</th><th>Kaam</th><th class="n">Aaj ka kaam</th><th class="n">Labour</th><th>Admin ka jawab</th><th></th></tr></thead><tbody>' + logs.map(function (l) {
-      return '<tr><td>' + P.dd(l.date) + '</td><td>' + esc(l.partyName) + '<div class="xs mu">' + esc(l.site) + '</div></td><td>' + esc(l.team) + '</td><td>' + esc(l.workName) + '</td><td class="n">' + nf(l.qty) + ' ' + esc(l.unit) + '<div class="xs mu">kul ' + nf(l.cumTotal) + '</div></td><td class="n">' + labCell(l) + '</td><td>' + sp(l) + (l.remark ? '<div class="sm">' + esc(l.remark) + '</div>' : '') + '</td><td>' +
+      return '<tr><td>' + P.dd(l.date) + '</td><td>' + esc(l.partyName) + '<div class="xs mu">' + esc(l.site) + '</div></td><td>' + esc(l.team) + '</td><td>' + esc(l.workName) + '</td><td class="n">' + nf(l.qty) + ' ' + esc(l.unit) + '<div class="xs mu">kul ' + nf(l.cumTotal) + '</div>' + partsTxt(l) + '</td><td class="n">' + labCell(l) + '</td><td>' + sp(l) + (l.remark ? '<div class="sm">' + esc(l.remark) + '</div>' : '') + '</td><td>' +
         (l.status === 'ok' ? '' : '<button class="btn sec sm" data-wact="wedit" data-id="' + esc(l.id) + '">Badlein</button> ') + (!l.status ? '<button class="btn sec sm" data-wact="wdel" data-id="' + esc(l.id) + '">Hatayein</button>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   };
@@ -174,7 +194,7 @@
       h += aggTable('Team-wise (kaun si team ne kahan kitna kaam kiya)', 'Party / Jagah / Team', agg(logs, function (l) { return l.partyId + '|' + l.site + '|' + l.team; }, function (l) { return esc(pName(c, l.partyId)) + ' / ' + esc(l.site) + ' / ' + esc(l.team); }), ['Din', function (g) { return g.days; }]);
       h += aggTable('Din-wise', 'Tarikh', agg(logs, function (l) { return l.date; }, function (l) { return P.dd(l.date); }).reverse(), null);
       h += '<h3>Poori entry (' + logs.length + ')</h3><div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Party / jagah</th><th>Team</th><th>Kaam</th><th class="n">Naap</th><th class="n">Labour</th><th class="n">Keemat</th><th class="n">Kharch</th><th class="n">Munafa</th><th>Staff / halat</th><th></th></tr></thead><tbody>' + logs.map(function (l) {
-        return '<tr><td>' + P.dd(l.date) + '</td><td>' + esc(pName(c, l.partyId)) + '<div class="xs mu">' + esc(l.site) + '</div></td><td>' + esc(l.team) + '</td><td>' + esc(l.workName) + '<div class="xs mu">' + esc(CAT[l.category] || l.category) + '</div></td><td class="n">' + nf(l.qty) + ' ' + esc(l.unit) + '<div class="xs mu">kul ' + nf(l.cumTotal) + '</div></td><td class="n">' + labCell(l) + '</td><td class="n">' + inr(l.value) + '<div class="xs mu">@ ' + inr(l.rate) + '</div></td><td class="n">' + inr(l.cost) + '</td><td class="n ' + (l.profit >= 0 ? 'good' : 'bad') + '">' + inr(l.profit) + '</td><td>' + esc(sName(c, l.staffId)) + '<div>' + sp(l) + '</div>' + (l.remark ? '<div class="xs">' + esc(l.remark) + '</div>' : '') + '</td><td><button class="btn sec sm" data-wact="wrev" data-id="' + esc(l.id) + '">Dekhein / badlein</button></td></tr>';
+        return '<tr><td>' + P.dd(l.date) + '</td><td>' + esc(pName(c, l.partyId)) + '<div class="xs mu">' + esc(l.site) + '</div></td><td>' + esc(l.team) + '</td><td>' + esc(l.workName) + '<div class="xs mu">' + esc(CAT[l.category] || l.category) + '</div></td><td class="n">' + nf(l.qty) + ' ' + esc(l.unit) + '<div class="xs mu">kul ' + nf(l.cumTotal) + '</div>' + partsTxt(l) + '</td><td class="n">' + labCell(l) + '</td><td class="n">' + inr(l.value) + '<div class="xs mu">@ ' + inr(l.rate) + '</div></td><td class="n">' + inr(l.cost) + '</td><td class="n ' + (l.profit >= 0 ? 'good' : 'bad') + '">' + inr(l.profit) + '</td><td>' + esc(sName(c, l.staffId)) + '<div>' + sp(l) + '</div>' + (l.remark ? '<div class="xs">' + esc(l.remark) + '</div>' : '') + '</td><td><button class="btn sec sm" data-wact="wrev" data-id="' + esc(l.id) + '">Dekhein / badlein</button></td></tr>';
       }).join('') + '</tbody></table></div>';
     }
     return h + W.catalogView(d);
@@ -196,6 +216,29 @@
       return '<tr><td>' + esc(pName(c, g.id)) + (g.norate ? '<div class="xs bad">rate tay nahi (' + g.norate + ' entry)</div>' : '') + '</td><td class="n">' + g.n + '</td><td class="n">' + g.people + '</td><td class="n">' + inr(g.v) + '</td><td class="n">' + inr(g.c) + '</td><td class="n ' + (g.d >= 0 ? 'good' : 'bad') + '">' + (g.d >= 0 ? 'munafa ' : 'GHATA ') + inr(Math.abs(g.d)) + '</td></tr>';
     }).join('') + '<tr class="tot"><td>Kul</td><td></td><td></td><td class="n">' + inr(r2(tv)) + '</td><td class="n">' + inr(r2(tc)) + '</td><td class="n ' + (tv >= tc ? 'good' : 'bad') + '">' + (tv >= tc ? 'munafa ' : 'GHATA ') + inr(Math.abs(r2(tv - tc))) + '</td></tr></tbody></table></div></div>';
     return h;
+  };
+  /* Ek party ka din-wise hisaab (party card ke "Din ka hisaab" button se): har din ka kaam ki keemat, labour, antar + kaam-wise mahine ka total */
+  W.partyDay = function (c, logs, partyId, month) {
+    var by = {}, days = [], kw = {}, kord = [], tv = 0, tc = 0, tp = 0;
+    logs.forEach(function (l) {
+      if (l.partyId !== partyId || l.status === 'sudhar') return;
+      var g = by[l.date]; if (!g) { g = by[l.date] = { d: l.date, v: 0, c: 0, n: 0, people: 0, works: {} }; days.push(g); }
+      g.v += l.value || 0; g.c += l.cost || 0; g.n++; g.people += l.people || 0; g.works[l.workName || '?'] = 1;
+      var k = (l.workId || l.workName) + '|' + (l.rate || 0), w = kw[k]; if (!w) { w = kw[k] = { name: l.workName || '?', unit: l.unit || '', rate: l.rate || 0, q: 0, v: 0 }; kord.push(k); }
+      w.q += l.qty || 0; w.v += l.value || 0;
+    });
+    days.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    var nm = pName(c, partyId), h = '<h3>' + esc(nm) + ': Din ka hisaab (' + esc(month) + ')</h3>';
+    if (!days.length) return h + '<div class="note">Is mahine is party ka Daily Kaam darj nahi hua.</div><div class="row"><button class="btn sec" data-act="closepanel">Band karein</button></div>';
+    var td = by[c.today];
+    h += '<div class="cards"><div class="card"><span class="lbl">Aaj ka kaam ki keemat</span><span class="kpi">' + inr(r2(td ? td.v : 0)) + '</span></div><div class="card"><span class="lbl">Aaj labour (log)</span><span class="kpi">' + (td ? td.people : 0) + '</span></div><div class="card"><span class="lbl">Aaj labour ka kharch</span><span class="kpi">' + inr(r2(td ? td.c : 0)) + '</span></div><div class="card"><span class="lbl">Aaj ka antar</span><span class="kpi ' + (td && td.v < td.c ? 'bad' : 'good') + '">' + (td ? (td.v >= td.c ? '+' : '-') + inr(Math.abs(r2(td.v - td.c))) : '0') + '</span></div></div>';
+    if (!td) h += '<div class="note xs">Aaj (' + esc(c.today) + ') is party ka kaam darj nahi hua, ya chuna hua mahina aaj ka nahi hai.</div>';
+    h += '<h4>Din-wise</h4><div class="scroll"><table><thead><tr><th>Tarikh</th><th>Kaam</th><th class="n">Labour (log)</th><th class="n">Kaam ki keemat</th><th class="n">Labour kharch</th><th class="n">Antar</th></tr></thead><tbody>' + days.map(function (g) {
+      tv += g.v; tc += g.c; tp += g.people; var d = r2(g.v - g.c);
+      return '<tr><td>' + P.dd(g.d) + '</td><td>' + esc(Object.keys(g.works).join(', ')) + '</td><td class="n">' + g.people + '</td><td class="n">' + inr(r2(g.v)) + '</td><td class="n">' + inr(r2(g.c)) + '</td><td class="n ' + (d >= 0 ? 'good' : 'bad') + '">' + (d >= 0 ? '' : '-') + inr(Math.abs(d)) + '</td></tr>';
+    }).join('') + '<tr class="tot"><td>Kul</td><td></td><td class="n">' + tp + '</td><td class="n">' + inr(r2(tv)) + '</td><td class="n">' + inr(r2(tc)) + '</td><td class="n ' + (tv >= tc ? 'good' : 'bad') + '">' + (tv >= tc ? '' : '-') + inr(Math.abs(r2(tv - tc))) + '</td></tr></tbody></table></div>';
+    h += '<h4>Kaam-wise (pure mahine ka)</h4><div class="scroll"><table><thead><tr><th>Kaam</th><th class="n">Kul naap</th><th class="n">Rate (per ikai)</th><th class="n">Keemat</th></tr></thead><tbody>' + kord.map(function (k) { var w = kw[k]; return '<tr><td>' + esc(w.name) + '</td><td class="n">' + r2(w.q) + (w.unit ? ' ' + esc(w.unit) : '') + '</td><td class="n">' + inr(w.rate) + '</td><td class="n">' + inr(r2(w.v)) + '</td></tr>'; }).join('') + '<tr class="tot"><td>Kul</td><td></td><td></td><td class="n">' + inr(r2(tv)) + '</td></tr></tbody></table></div>';
+    return h + '<div class="note xs">Kaam ki keemat = naap x us party ka rate. Labour kharch = labour ke grade x us party ke labour rate. Antar minus ho to ghata.</div><div class="row"><button class="btn sec" data-act="closepanel">Band karein</button></div>';
   };
   /* Overview ke liye: aaj kin party me ghata hai */
   W.todayAlert = function (d) {
@@ -242,11 +285,13 @@
   /* ---------- events ---------- */
   function setF(k, v) { W.st.f[k] = v; }
   function formFromLog(l) {
-    var f = { date: l.date, partyId: l.partyId, site: l.site, team: l.team, category: l.category, workId: l.workId, mode: l.mode, l: l.l == null ? '' : l.l, b: l.b == null ? '' : l.b, h: l.h == null ? '' : l.h, n: l.n == null ? '' : l.n, note: l.note || '', status: l.status || '', remark: l.remark || '', _sec: l.grpSec === 'S', x: [] };
+    var f = { date: l.date, partyId: l.partyId, site: l.site, team: l.team, category: l.category, workId: l.workId, mode: l.mode, l: l.l == null ? '' : l.l, b: l.b == null ? '' : l.b, h: l.h == null ? '' : l.h, n: l.n == null ? '' : l.n, note: l.note || '', status: l.status || '', remark: l.remark || '', _sec: l.grpSec === 'S', x: [], pname: (l.parts && l.parts[0] && l.parts[0].name) || '', pp: (l.parts || []).slice(1).map(function (q) { return { name: q.name || '', l: q.l == null ? '' : q.l, b: q.b == null ? '' : q.b, h: q.h == null ? '' : q.h, n: q.n == null ? '' : q.n }; }) };
     (l.labour || []).forEach(function (x) { f['lab_' + x.id] = x.count; }); return f;
   }
   document.addEventListener('input', function (e) {
     var t = e.target, d = t.dataset || {};
+    if (d.wp) { var mp = d.wp.split('.'), pr0 = (W.st.f.pp || [])[+mp[0]]; if (pr0) { pr0[mp[1]] = t.value; W.refresh(); } return; }
+    if (d.wxp) { var mq = d.wxp.split('.'), xq = (W.st.f.x || [])[+mq[0]], pq = xq && (xq.pp || [])[+mq[1]]; if (pq) { pq[mq[2]] = t.value; W.refresh(); } return; }
     if (d.wx) { var m = d.wx.split('.'), xr = (W.st.f.x || [])[+m[0]]; if (xr && m[1] !== 'workId') { xr[m[1]] = t.value; W.refresh(); } return; }
     if (d.w) { if (d.w === 'mode') return; setF(d.w, t.value); if (d.w === 'site') { clearTimeout(W.st.pt); W.st.pt = setTimeout(fetchPrev, 350); } else W.refresh(); }
     else if (d.wm) W.st.mail[d.wm] = t.value;
@@ -255,7 +300,7 @@
     var t = e.target, d = t.dataset || {};
     if (d.wx) { var m = d.wx.split('.'), xr = (W.st.f.x || [])[+m[0]]; if (xr && m[1] === 'workId') { xr.workId = t.value; W.host.render(); fetchPrevX(); } }
     else if (d.wday !== undefined) { W.st.day = t.value; W.host.render(); }
-    else if (d.w === 'mode') { setF('mode', t.value); W.refresh(); }
+    else if (d.w === 'mode') { setF('mode', t.value); W.host.render(); }
     else if (d.w === 'category') { setF('category', t.value); setF('workId', ''); W.st.f.x = []; W.st.px = []; (function () { var c0 = W.ctx(), p0 = c0.parties.filter(function (p) { return p.id === W.st.f.partyId; })[0]; if (p0 && p0.category && p0.category !== t.value) setF('partyId', ''); })(); W.host.render(); }
     else if (d.w === 'partyId' || d.w === 'date' || d.w === 'workId') { setF(d.w, t.value); if (d.w === 'partyId') { W.st.f.x = []; W.st.px = []; (function () { var c1 = W.ctx(), pr = presetOf(c1, t.value), f1 = W.st.f; if (pr.works.length && f1.workId && pr.works.indexOf(f1.workId) < 0) setF('workId', ''); })(); } W.host.render(); fetchPrev(); }
     else if (d.w === 'status' || d.w === 'reprice') { setF(d.w, d.w === 'reprice' ? t.checked : t.value); if (d.w === 'reprice') W.refresh(); }
@@ -267,17 +312,22 @@
   document.addEventListener('input', function (e) { var d = e.target.dataset || {}; if (d.wc) { var c = W.st.cat = W.st.cat || {}; c[d.wc] = e.target.value; } });
   function msg(t, id) { var m = $('#' + (id || 'wmsg')); if (m) m.textContent = t || ''; else if (t) P.toast(t); }
   var ACT = {
-    wnew: function () { var c = W.ctx(); W.st.f = { date: c.today, mode: 'cum', category: 'civil', x: [], partyId: c.parties.length === 1 ? c.parties[0].id : '' }; W.st.px = []; W.st.editId = null; W.st.prev = null; W.st.snap = null; W.st.open = true; W.host.render(); window.scrollTo(0, 0); },
+    wnew: function () { var c = W.ctx(); W.st.f = { date: c.today, mode: 'cum', category: 'civil', x: [], pp: [], partyId: c.parties.length === 1 ? c.parties[0].id : '' }; W.st.px = []; W.st.editId = null; W.st.prev = null; W.st.snap = null; W.st.open = true; W.host.render(); window.scrollTo(0, 0); },
     wedit: function (b) { var l = W.host.logs().filter(function (x) { return x.id === b.dataset.id; })[0]; if (!l) return; W.st.f = formFromLog(l); W.st.editId = l.id; W.st.snap = null; W.st.open = true; W.st.rev = null; W.host.render(); fetchPrev(); window.scrollTo(0, 0); },
     wrev: function (b) { var l = W.host.logs().filter(function (x) { return x.id === b.dataset.id; })[0]; if (!l) return; W.st.f = formFromLog(l); W.st.editId = l.id; W.st.snap = { rate: l.rate, labour: {} }; (l.labour || []).forEach(function (x) { W.st.snap.labour[x.id] = x.rate; }); W.st.rev = l.id; W.st.open = false; W.host.render(); fetchPrev(); var p = $('#wform'); if (p) p.scrollIntoView({ block: 'center' }); },
+    wpadd: function () { var f = W.st.f; f.pp = f.pp || []; if (f.pp.length >= 19) return P.toast('20 se zyada jagah nahi'); f.pp.push({ name: '', l: '', b: '', h: '', n: '' }); W.host.render(); },
+    wpdel: function (b) { (W.st.f.pp || []).splice(+b.dataset.i, 1); W.host.render(); },
+    wxpadd: function (b) { var x = (W.st.f.x || [])[+b.dataset.xi]; if (!x) return; x.pp = x.pp || []; if (x.pp.length >= 19) return P.toast('20 se zyada jagah nahi'); x.pp.push({ name: '', l: '', b: '', h: '', n: '' }); W.host.render(); },
+    wxpdel: function (b) { var x = (W.st.f.x || [])[+b.dataset.xi]; if (x) x.pp.splice(+b.dataset.i, 1); W.host.render(); },
     wxadd: function () { var f = W.st.f; f.x = f.x || []; if (f.x.length >= 9) return P.toast('Ek baar me 9 se zyada kaam nahi'); f.x.push({ workId: '', l: '', b: '', h: '', n: '' }); W.host.render(); },
     wxdel: function (b) { var f = W.st.f; (f.x || []).splice(+b.dataset.i, 1); W.st.px = []; W.host.render(); fetchPrevX(); },
     wcancel: function () { W.st.open = false; W.st.rev = null; W.st.editId = null; W.host.render(); },
     wsave: async function (b) {
       var p = W.payload(); msg('');
       if (!p.partyId) return msg('Party chuniye'); if (!p.site) return msg('Jagah likhein'); if (!p.team) return msg('Team ka naam likhein'); if (!p.workId) return msg('Kaam chuniye');
-      var o = calc(); if (o.tot == null) return msg('Naap likhein'); if (!(o.qty > 0)) return msg('Aaj ka kaam 0 se zyada hona chahiye. Aaj tak ka kul kal se zyada likhein.');
-      for (var xi = 0; xi < o.xs.length; xi++) { var y = o.xs[xi]; if (!y.w) return msg('Doosra kaam ' + (xi + 2) + ': kaam chuniye'); if (y.tot == null) return msg(y.w.name + ': naap likhein'); if (!(y.qty > 0)) return msg(y.w.name + ': aaj ka kaam 0 se zyada hona chahiye'); }
+      var o = calc(); if (W.st.f.mode === 'direct') { var pe = (W.st.f.pp || []).findIndex(function (q) { return W.total(q) == null; }); if (pe >= 0 && W.total(W.st.f) != null) return msg('Jagah ' + (pe + 2) + ': naap likhein ya us jagah ko hata dein'); }
+      if (o.tot == null) return msg('Naap likhein'); if (!(o.qty > 0)) return msg('Aaj ka kaam 0 se zyada hona chahiye. Aaj tak ka kul kal se zyada likhein.');
+      for (var xi = 0; xi < o.xs.length; xi++) { var y = o.xs[xi]; if (!y.w) return msg('Doosra kaam ' + (xi + 2) + ': kaam chuniye'); if (y.tot == null) return msg(y.w.name + ': naap likhein (har jagah ka)'); if (!(y.qty > 0)) return msg(y.w.name + ': aaj ka kaam 0 se zyada hona chahiye'); }
       if (!o.people && !W.st.f._sec) return msg('Kam se kam 1 labour likhein');
       if (W.host.admin) { p.status = W.st.f.status || ''; p.remark = W.st.f.remark || ''; }
       b.disabled = true; try { await W.host.save(p, o); W.st.open = false; W.st.rev = null; W.st.editId = null; } catch (x) { b.disabled = false; msg(x.message); }

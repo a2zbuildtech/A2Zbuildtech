@@ -687,7 +687,7 @@
         modelLine(raw) + commLine(raw) + dutyLine(raw) +
         otLine(raw) +
         (rem ? '<div class="xs mu">Aakhri reminder: ' + esc(P.dt(rem.at)) + ' (' + esc(rem.channel) + ')</div>' : '') +
-        '<div class="row"><button class="btn sm sec" data-act="open" data-id="' + p.id + '">' + (S.open[p.id] ? 'Candidates chhupayein' : 'Candidates dekhein') + '</button><button class="btn sm sec" data-act="panel" data-k="party" data-id="' + p.id + '">Edit / Rate card</button><button class="btn sm sec" data-act="partyclone" data-id="' + p.id + '">Isi company ka doosra kaam</button><button class="btn sm sec" data-act="invoice" data-id="' + p.id + '">Invoice (GST bill)</button>' + (otMode(raw) === 'separate' ? '<button class="btn sm sec" data-act="invoiceot" data-id="' + p.id + '">Overtime invoice</button>' : '') + '<button class="btn sm sec" data-act="panel" data-k="partylink" data-id="' + p.id + '">Party ka dekhne wala link</button><button class="btn sm sec" data-act="panel" data-k="receipt" data-id="' + p.id + '">Payment mila</button><button class="btn sm sec" data-act="panel" data-k="partyadv" data-id="' + p.id + '">Advance mila</button><button class="btn sm bad" data-act="panel" data-k="purgeparty" data-id="' + p.id + '">Delete</button><button class="btn sm sec" data-act="panel" data-k="remind" data-id="' + p.id + '">Reminder</button><button class="btn sm sec" data-act="xparty" data-id="' + p.id + '">Excel</button></div>';
+        '<div class="row"><button class="btn sm sec" data-act="open" data-id="' + p.id + '">' + (S.open[p.id] ? 'Candidates chhupayein' : 'Candidates dekhein') + '</button><button class="btn sm sec" data-act="panel" data-k="party" data-id="' + p.id + '">Edit / Rate card</button><button class="btn sm sec" data-act="partyclone" data-id="' + p.id + '">Isi company ka doosra kaam</button><button class="btn sm sec" data-act="panel" data-k="pday" data-id="' + p.id + '">Din ka hisaab</button><button class="btn sm sec" data-act="invoice" data-id="' + p.id + '">Invoice (GST bill)</button>' + (otMode(raw) === 'separate' ? '<button class="btn sm sec" data-act="invoiceot" data-id="' + p.id + '">Overtime invoice</button>' : '') + '<button class="btn sm sec" data-act="panel" data-k="partylink" data-id="' + p.id + '">Party ka dekhne wala link</button><button class="btn sm sec" data-act="panel" data-k="receipt" data-id="' + p.id + '">Payment mila</button><button class="btn sm sec" data-act="panel" data-k="partyadv" data-id="' + p.id + '">Advance mila</button><button class="btn sm bad" data-act="panel" data-k="purgeparty" data-id="' + p.id + '">Delete</button><button class="btn sm sec" data-act="panel" data-k="remind" data-id="' + p.id + '">Reminder</button><button class="btn sm sec" data-act="xparty" data-id="' + p.id + '">Excel</button></div>';
       if (S.open[p.id]) h += partyTable(p.id);
       h += '</div>';
     });
@@ -1283,8 +1283,8 @@
     return '<div class="card span-all"><h4>Ye party kis tarah kaam deti hai?</h4>' +
       '<label>Kaam ka tarika<select name="model"><option value=""' + (!p.model ? ' selected' : '') + '>Abhi tay nahi (purana tarika: hazri x rate)</option><option value="labour"' + (p.model === 'labour' ? ' selected' : '') + '>1) Labour hamse leti hai aur hume commission deti hai</option><option value="measure"' + (p.model === 'measure' ? ' selected' : '') + '>2) Labour hamse leti hai par kaam naap / wazan / length ke hisaab se deti hai</option></select></label>' +
       '<div class="note m-none">Tarika chunne se hisaab sahi ban-ta hai. Purani party me jab tak nahi chunte, purana hazri x rate wala hisaab chalta hai aur Overview par chetavani dikhti hai.</div>' +
-      '<div class="note m-labour"><b>1) Labour + commission:</b> labour ki payment (mistri / mazdoor ko kitna) <b>party tay karti hai</b>. Hume party se us payment ke upar <b>commission</b> milti hai. Neeche rate card me "Candidate ko" = party ki tay ki hui labour payment, "Hamara commission" = hume jo milta hai. Party ka bill apne-aap = payment + commission. Candidate ki payment party ki tay payment se alag likhne par chetavani aati hai. Staff ko ye tarika dikhta hai par rate / bill nahi.</div>' +
-      '<div class="note m-measure"><b>2) Naap ka kaam:</b> party kaam <b>length / wazan / m3 jaise naap</b> se deti hai. Labour ki payment <b>hum tay karte hain</b> (rate card me "Candidate ko"). Party ko bill <b>kaam ki keemat</b> se banta hai: Daily Kaam me staff jo naap likhta hai x neeche likha party ka rate. Hazri ke din se party ka bill nahi banta; labour ko payment hazri se hi milti hai. Mahine ka bill = us mahine ke Daily Kaam ki keemat ("sudhar karein" wali entry chhodkar).</div>' +
+      '<div class="note m-labour"><b>1) Labour + commission:</b> <b>Invoice manpower (trade-wise din x rate) ka banta hai.</b> Labour ki payment (mistri / mazdoor ko kitna) <b>party tay karti hai</b>. Hume party se us payment ke upar <b>commission</b> milti hai. Neeche rate card me "Candidate ko" = party ki tay ki hui labour payment, "Hamara commission" = hume jo milta hai. Party ka bill apne-aap = payment + commission. Candidate ki payment party ki tay payment se alag likhne par chetavani aati hai. Staff ko ye tarika dikhta hai par rate / bill nahi.</div>' +
+      '<div class="note m-measure"><b>2) Naap ka kaam:</b> <b>Invoice kaam-wise banta hai</b> (har kaam ka kul naap x rate, neeche din-wise L x B x H ka vivaran); manpower ki line invoice me nahi aati. Party kaam <b>length / wazan / m3 jaise naap</b> se deti hai. Labour ki payment <b>hum tay karte hain</b> (rate card me "Candidate ko"). Party ko bill <b>kaam ki keemat</b> se banta hai: Daily Kaam me staff jo naap likhta hai x neeche likha party ka rate. Hazri ke din se party ka bill nahi banta; labour ko payment hazri se hi milti hai. Mahine ka bill = us mahine ke Daily Kaam ki keemat ("sudhar karein" wali entry chhodkar).</div>' +
       '<label class="m-labour">Commission kaise milta hai<select name="commKind"><option value="amt"' + (p.commKind !== 'pct' ? ' selected' : '') + '>Fixed rupaye (' + unit() + ')</option><option value="pct"' + (p.commKind === 'pct' ? ' selected' : '') + '>Payment ka % (jaise 10%)</option></select></label>' +
       '<label class="m-labour">Labour ki payment kaun deti hai<select name="labourPaidBy"><option value=""' + (p.labourPaidBy !== 'party' ? ' selected' : '') + '>Company deti hai (party hume pay + commission deti hai)</option><option value="party"' + (p.labourPaidBy === 'party' ? ' selected' : '') + '>Party seedha labour ko deti hai (hume sirf commission milta hai)</option></select></label></div>';
   }
@@ -1418,6 +1418,7 @@
     },
     purgeparty: function (id) { return purgePanel('parties', party(id), 'party', 'is party ki saari receipts / advance aur daily kaam ki entry (poora hisaab), reminders'); },
     purgestaff: function (id) { return purgePanel('staff', staff(id), 'staff', 'is staff ki duty (selfie ke saath), advance, payment aur requests. Uske purane daily kaam ki entry rahegi par naam khali ho jayega'); },
+    pday: function (id) { return window.A2ZWork ? window.A2ZWork.partyDay(window.A2ZWork.ctx(), (S.data && S.data.worklogs) || [], id, S.month) : ''; },
     partylink: function (id) {
       var p = party(id), tok = p.viewToken || '', url = tok ? linkUrl('party.html', tok) : '';
       return '<h3>' + esc(p.name) + ': dekhne wala link</h3><p class="sm mu">Ye link party ko bhejein. Isse party sirf apni hazri, bill, invoice aur payment dekh sakti hai (kuch badal nahi sakti, doosri party ya hamare rate / commission nahi dikhte). Naya link banane par puraana band ho jata hai.</p>' +
@@ -1633,6 +1634,15 @@
     sheets = sheets.map(function (sh) { return { name: sh.name, rows: sh.rows, widths: sh.widths, title: sh.title || XT[sh.name] || sh.name, total: XNT[sh.name] ? false : sh.total, totalHeaders: sh.totalHeaders }; });
     P.download(A2ZXlsx.writeBook(sheets, meta), name + '-' + S.month + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
 
+  P.backGuard(function () {
+    if (P.closeTopModal()) return true;
+    if (!S.data) return false;
+    if (S.dstate && (S.dstate.view || S.dstate.close)) { S.dstate.view = null; S.dstate.close = null; render(); return true; }
+    if (S.panel) { S.panel = null; render(); return true; }
+    if (S.tab !== 'dash') { S.tab = 'dash'; render(); return true; }
+    return false;
+  });
+
   /* ---------- events ---------- */
   function docRefresh() { var el = document.querySelector('.docslots'); if (el && S.panel) { var rec = S.panel.k === 'staff' ? staff(S.panel.id) : cand(S.panel.id); el.outerHTML = P.docSlots(S.panel.id && rec ? rec.docKeys : [], S.pdocs, !!S.panel.id); } }
   var A = {
@@ -1710,14 +1720,16 @@
       var rows = [['Samay (IST)', 'Gambhirta', 'Kya hua', 'Vivaran', 'Kitni baar', 'Halat']].concat(S.sec.alerts.map(function (a) { return [secWhen(a.at), SEVL[a.sev] || a.sev, a.title, a.detail, a.count, a.status === 'new' ? 'dekhna baaki' : 'dekh liya']; }));
       xbook([{ name: 'Suraksha alerts', rows: rows, widths: [20, 14, 46, 60, 10, 14] }], 'A2Z-suraksha');
     },
-    invoice: function (b) {
+    invoice: async function (b) {
       var id = b.getAttribute('data-id'), rp = S.data.report.byParty.filter(function (x) { return x.id === id; })[0], ex = ((S.data.invoices || []).filter(function (i) { return i.partyId === id && i.month === S.month && i.status !== 'cancelled' && (i.kind || 'main') === 'main'; }))[0];
       if (!window.A2ZInvoice) return;
       if (ex) return window.A2ZInvoice.view(ex, S.data.company || {});
-      if (!rp) { P.toast('Is party ka is mahine koi bill nahi bana'); return; }
+      var pa0 = party(id) || {}; if (!rp && pa0.model !== 'measure') { P.toast('Is party ka is mahine koi bill nahi bana'); return; }
       var pa = party(id) || {}, oi = otBillInfo(id, S.month), p2 = Object.assign({}, rp, { otLines: otMode(pa) === 'with' ? oi.ot : [], extraAmt: oi.other });
+      var il = null; try { il = (await api('POST', '/api/admin/invoice-lines', { partyId: id, month: S.month })).lines; } catch (e) { P.toast(e.message || 'Invoice ki lines nahi mili'); return; }
+      if (!il.length) { P.toast(pa.model === 'measure' ? 'Is mahine is party ka Daily Kaam nahi bhara, isliye invoice nahi ban sakta' : 'Is party ka is mahine koi bill nahi bana'); return; }
       window.A2ZInvoice.open(p2, pa, S.month, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), {
-        company: S.data.company || {},
+        company: S.data.company || {}, lines: il,
         save: async function (v) { var r = await api('POST', '/api/admin/invoice-new', { partyId: id, month: S.month, date: v.date, gstPct: v.gstPct, sac: v.sac }); await load(); return r.invoice; }
       });
     },
