@@ -153,3 +153,4 @@ body.busy{cursor:progress}
 .agr-detail td{padding:5px 0;word-break:break-word}
 .agr-note{margin-top:12px}
 .msg.ok{color:var(--ok)}
+.inv-cx{border:2px solid #c0392b;color:#c0392b;padding:6px 10px;margin-bottom:8px;text-align:center}
