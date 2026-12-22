@@ -1418,6 +1418,7 @@
     },
     purgeparty: function (id) { return purgePanel('parties', party(id), 'party', 'is party ki saari receipts / advance aur daily kaam ki entry (poora hisaab), reminders'); },
     purgestaff: function (id) { return purgePanel('staff', staff(id), 'staff', 'is staff ki duty (selfie ke saath), advance, payment aur requests. Uske purane daily kaam ki entry rahegi par naam khali ho jayega'); },
+    errmsg: function () { return '<h3>Invoice nahi ban paya</h3><div class="note bad">' + esc(S.errMsg || '') + '</div><div class="row"><button class="btn sec" data-act="closepanel">Theek hai</button></div>'; },
     pday: function (id) { return window.A2ZWork ? window.A2ZWork.partyDay(window.A2ZWork.ctx(), (S.data && S.data.worklogs) || [], id, S.month) : ''; },
     partylink: function (id) {
       var p = party(id), tok = p.viewToken || '', url = tok ? linkUrl('party.html', tok) : '';
@@ -1634,6 +1635,7 @@
     sheets = sheets.map(function (sh) { return { name: sh.name, rows: sh.rows, widths: sh.widths, title: sh.title || XT[sh.name] || sh.name, total: XNT[sh.name] ? false : sh.total, totalHeaders: sh.totalHeaders }; });
     P.download(A2ZXlsx.writeBook(sheets, meta), name + '-' + S.month + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
 
+  function invErr(m) { S.errMsg = m; S.panel = { k: 'errmsg', id: '', fresh: true }; render(); }
   P.backGuard(function () {
     if (P.closeTopModal()) return true;
     if (!S.data) return false;
@@ -1724,10 +1726,10 @@
       var id = b.getAttribute('data-id'), rp = S.data.report.byParty.filter(function (x) { return x.id === id; })[0], ex = ((S.data.invoices || []).filter(function (i) { return i.partyId === id && i.month === S.month && i.status !== 'cancelled' && (i.kind || 'main') === 'main'; }))[0];
       if (!window.A2ZInvoice) return;
       if (ex) return window.A2ZInvoice.view(ex, S.data.company || {});
-      var pa0 = party(id) || {}; if (!rp && pa0.model !== 'measure') { P.toast('Is party ka is mahine koi bill nahi bana'); return; }
+      var pa0 = party(id) || {}; if (!rp && pa0.model !== 'measure') { invErr('Is party ka is mahine koi bill nahi bana (hazri / rate dekhein).'); return; }
       var pa = party(id) || {}, oi = otBillInfo(id, S.month), p2 = Object.assign({}, rp, { otLines: otMode(pa) === 'with' ? oi.ot : [], extraAmt: oi.other });
-      var il = null; try { il = (await api('POST', '/api/admin/invoice-lines', { partyId: id, month: S.month })).lines; } catch (e) { P.toast(e.message || 'Invoice ki lines nahi mili'); return; }
-      if (!il.length) { P.toast(pa.model === 'measure' ? 'Is mahine is party ka Daily Kaam nahi bhara, isliye invoice nahi ban sakta' : 'Is party ka is mahine koi bill nahi bana'); return; }
+      var il = null; try { il = (await api('POST', '/api/admin/invoice-lines', { partyId: id, month: S.month })).lines; } catch (e) { invErr('Invoice ki lines nahi mili: ' + (e.message || '') + '. Agar "route/nahi mila" jaisa likha hai to Apps Script me Deploy > Manage deployments > Edit > New version karna baaki hai.'); return; }
+      if (!il.length) { invErr(pa.model === 'measure' ? 'Is mahine is party ka Daily Kaam nahi bhara (ya sab entry "sudhar" me hai), isliye invoice nahi ban sakta.' : 'Is party ka is mahine koi bill nahi bana (hazri / rate dekhein).'); return; }
       window.A2ZInvoice.open(p2, pa, S.month, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), {
         company: S.data.company || {}, lines: il,
         save: async function (v) { var r = await api('POST', '/api/admin/invoice-new', { partyId: id, month: S.month, date: v.date, gstPct: v.gstPct, sac: v.sac }); await load(); return r.invoice; }
