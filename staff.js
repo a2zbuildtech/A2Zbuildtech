@@ -118,6 +118,12 @@
     window.addEventListener('online', function () { if (S.view) bgLoad(); });
     window.addEventListener('offline', function () { if (S.view && S.screen === 'app') P.sync('offline', S.snapAt); });
   }
+  function pastDay(d) {
+    var v = S.view || {}, today = (v.duty && v.duty.today) || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), pd = Number(v.pastDays) || 0;
+    if (S.month !== today.slice(0, 7) && S.month > today.slice(0, 7)) return false;
+    var ds = S.month + '-' + (d < 10 ? '0' : '') + d, c = new Date(Date.parse(today + 'T00:00:00Z') - pd * 86400000).toISOString().slice(0, 10);
+    return ds < c;
+  }
   P.backGuard(function () {
     if (P.closeTopModal()) return true;
     if (S.screen !== 'app') return false;
@@ -501,14 +507,15 @@
       try { var r = await api('POST', '/api/staff/rate-request', { candId: S.rq, payRate: S.f.rate, note: S.f.rnote, month: S.month }); S.view = r.view; S.rq = null; render(); P.toast('Request admin ko bhej di gayi.'); }
       catch (e) { $('#lmsg').textContent = e.message; }
     },
-    hzcell: function (b) { var dr = S.hz, id = b.dataset.id, i = +b.dataset.d - 1, mk = dr.marks[id], v = mk[i], nx = v === '-' ? '1' : v === '1' ? 'h' : '-'; dr.marks[id] = mk.slice(0, i) + nx + mk.slice(i + 1); dr.dirty[id] = true; render(); },
+    hzcell: function (b) { if (pastDay(+b.dataset.d)) { P.toast('Pichli tarikh ki hazri staff nahi badal sakta. Admin se badalwayein.'); return; } var dr = S.hz, id = b.dataset.id, i = +b.dataset.d - 1, mk = dr.marks[id], v = mk[i], nx = v === '-' ? '1' : v === '1' ? 'h' : '-'; dr.marks[id] = mk.slice(0, i) + nx + mk.slice(i + 1); dr.dirty[id] = true; render(); },
     hzday: function (b) {
+      if (pastDay(+b.dataset.d)) { P.toast('Pichli tarikh ki hazri staff nahi badal sakta. Admin se badalwayein.'); return; }
       var dr = S.hz, i = +b.dataset.d - 1, cs = hzList(dr.pid), all = cs.length && cs.every(function (c) { return dr.marks[c.id][i] === '1'; }), nx = all ? '-' : '1';
       cs.forEach(function (c) { var mk = dr.marks[c.id]; if (mk[i] !== nx) { dr.marks[c.id] = mk.slice(0, i) + nx + mk.slice(i + 1); dr.dirty[c.id] = true; } }); render();
     },
     hzsave: async function (b) {
       var dr = S.hz, ids = Object.keys(dr.dirty); if (!ids.length) return; b.disabled = true;
-      try { var r = await api('POST', '/api/staff/hazri-save', { month: S.month, items: ids.map(function (id) { return { candId: id, marks: dr.marks[id] }; }) }); S.view = r.view; S.hz = null; render(); P.toast('Hazri save ho gayi. Admin approve karega.'); }
+      try { var r = await api('POST', '/api/staff/hazri-save', { month: S.month, items: ids.map(function (id) { return { candId: id, marks: dr.marks[id] }; }) }); S.view = r.view; S.hz = null; render(); P.toast(r.msg || 'Hazri save ho gayi. Admin approve karega.'); }
       catch (e) { b.disabled = false; P.toast(e.message); }
     },
     tmsave: async function (b) {

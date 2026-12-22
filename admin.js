@@ -661,7 +661,7 @@
   }
   function modelLine2(p) {
     if (!p.model) return '<div class="note warn xs">Kaam ka tarika tay nahi hai (labour + commission ya naap ka kaam). "Edit / Rate card" me chunein.</div>';
-    return '<div class="xs"><span class="pill ' + (p.model === 'labour' ? 'good' : 'warn') + '">' + esc(MODEL_TXT[p.model]) + '</span> ' + (p.model === 'labour' ? (p.labourPaidBy === 'party' ? 'Party seedha labour ko payment deti hai; hume sirf commission milta hai.' : 'Labour ki payment party tay karti hai; company deti hai, hume commission milti hai.') : 'Labour ki payment hum tay karte hain; bill kaam ki keemat (Daily Kaam) se banta hai' + (S.data.workValue && S.data.workValue[p.id] != null ? ': is mahine ' + inr(S.data.workValue[p.id]) : '') + '.') + '</div>';
+    return '<div class="xs"><span class="pill ' + (p.model === 'labour' ? 'good' : 'warn') + '">' + esc(MODEL_TXT[p.model]) + '</span> ' + (p.model === 'labour' ? (p.labourPaidBy === 'party' ? 'Party seedha labour ko payment deti hai; hume sirf commission milta hai.' : 'Labour ki payment party tay karti hai; company deti hai, hume commission milti hai.') : 'Labour ki payment hum tay karte hain; bill kaam ki keemat (Daily Kaam) se banta hai' + (S.data.workValue && S.data.workValue[p.id] != null ? ': is mahine ' + inr(S.data.workValue[p.id]) : '') + '.' + holdNote(p.id)) + '</div>';
   }
   function commLine(p) {
     if (!Array.isArray(p.commTo)) return '<div class="note warn xs">Is party ka commission kise jaye ye tay nahi hai, isliye abhi kisi staff ko commission nahi ja raha. "Edit / Rate card" me staff chunein.</div>';
@@ -1227,7 +1227,7 @@
     return '<h2>Settings</h2><div class="card"><h3>Hisaab ke default (party ya staff ke andar alag bhi rakh sakte hain)</h3><form data-form="settings" class="grid">' +
       fld('commissionPct', 'Default commission % (sirf "Percent" option wale staff ke liye)', s.commissionPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('gstPct', 'Staff ke commission par GST % (kata jata hai)', s.gstPct, { type: 'number', step: 'any', min: 0, max: 100 }) +
       fld('billPct', 'Company jo commission deti hai (% of bill)', s.billPct, { type: 'number', step: 'any', min: 0, max: 100 }) + sel('perDay', 'Rate kaise tay hote hain', [['1', 'Per-din rate (\u20b9/din) - mistri 1000/din jaise'], ['0', 'Mahine ka rate (\u00f7 mahine ke din)']], s.perDay ? '1' : '0') + fld('basisDays', 'Ek mahine ke din (rate ka hisaab)', s.basisDays, { type: 'number', min: 1, max: 31 }) +
-      fld('gstFirmPct', 'Firm ke hisse par GST %', s.gstFirmPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('payDays', 'Company ko payment ke din (mahine ke ant se)', s.payDays, { type: 'number', min: 0, max: 180 }) + fld('minWageDay', 'Minimum mazdoori Rs/din (0 = jaanch band; isse kam rate par chetavani aayegi)', s.minWageDay || 0, { type: 'number', min: 0, max: 100000 }) + fld('otMult', 'Overtime guna (2 = double rate)', s.otMult || 2, { type: 'number', step: 'any', min: 1, max: 5 }) + '<button class="btn" type="submit">Save</button></form></div>' +
+      fld('gstFirmPct', 'Firm ke hisse par GST %', s.gstFirmPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('payDays', 'Company ko payment ke din (mahine ke ant se)', s.payDays, { type: 'number', min: 0, max: 180 }) + fld('minWageDay', 'Minimum mazdoori Rs/din (0 = jaanch band; isse kam rate par chetavani aayegi)', s.minWageDay || 0, { type: 'number', min: 0, max: 100000 }) + fld('staffPastDays', 'Staff pichle kitne din ki hazri likh sakta hai (0 = sirf aaj; purani tarikh ginti me nahi aayegi)', s.staffPastDays || 0, { type: 'number', min: 0, max: 366 }) + fld('otMult', 'Overtime guna (2 = double rate)', s.otMult || 2, { type: 'number', step: 'any', min: 1, max: 5 }) + '<button class="btn" type="submit">Save</button></form></div>' +
       '<div class="card"><h3>OTP ki email badlein</h3><form data-form="contact" class="grid">' + fld('email', 'Nayi email', '', { type: 'email', req: 1 }) + '<label>Abhi ka password<input name="pass" type="password" required autocomplete="current-password"></label><button class="btn" type="submit">Badlein</button></form></div>' +
       '<div class="card"><h3>Password badlein</h3><form data-form="password" class="grid"><label>Purana password<input name="old" type="password" required autocomplete="current-password"></label><label>Naya password (10+ akshar, akshar + ank)<input name="pass" type="password" required autocomplete="new-password"></label><button class="btn" type="submit">Badlein</button></form><div class="msg" id="msg" role="alert"></div></div>' +
       '<div class="card"><h3>Backup</h3><p class="sm mu">Poora data ek file me. Har hafte download karke surakshit rakhein.</p><div><button class="btn sec" data-act="backup">Backup download</button></div></div>' +
@@ -1635,6 +1635,11 @@
     sheets = sheets.map(function (sh) { return { name: sh.name, rows: sh.rows, widths: sh.widths, title: sh.title || XT[sh.name] || sh.name, total: XNT[sh.name] ? false : sh.total, totalHeaders: sh.totalHeaders }; });
     P.download(A2ZXlsx.writeBook(sheets, meta), name + '-' + S.month + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
 
+  /* "Sudhar chahiye" me pade Daily Kaam bill me nahi judte: admin ko saaf dikhao */
+  function holdNote(pid) {
+    var n = 0, v = 0; ((S.data && S.data.worklogs) || []).forEach(function (l) { if (l.partyId === pid && l.status === 'sudhar') { n++; v += Number(l.value) || 0; } });
+    return n ? ' <b class="bad">' + n + ' entry (' + inr(Math.round(v * 100) / 100) + ') "Sudhar chahiye" me hain, isliye bill me nahi judi. Unhe "Theek hai" karein ya staff se sudhar karwayein.</b>' : '';
+  }
   function invErr(m) { S.errMsg = m; S.panel = { k: 'errmsg', id: '', fresh: true }; render(); }
   P.backGuard(function () {
     if (P.closeTopModal()) return true;
@@ -1731,7 +1736,7 @@
       var il = null; try { il = (await api('POST', '/api/admin/invoice-lines', { partyId: id, month: S.month })).lines; } catch (e) { invErr('Invoice ki lines nahi mili: ' + (e.message || '') + '. Agar "route/nahi mila" jaisa likha hai to Apps Script me Deploy > Manage deployments > Edit > New version karna baaki hai.'); return; }
       if (!il.length) { invErr(pa.model === 'measure' ? 'Is mahine is party ka Daily Kaam nahi bhara (ya sab entry "sudhar" me hai), isliye invoice nahi ban sakta.' : 'Is party ka is mahine koi bill nahi bana (hazri / rate dekhein).'); return; }
       window.A2ZInvoice.open(p2, pa, S.month, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), {
-        company: S.data.company || {}, lines: il,
+        company: S.data.company || {}, lines: il, note: holdNote(id),
         save: async function (v) { var r = await api('POST', '/api/admin/invoice-new', { partyId: id, month: S.month, date: v.date, gstPct: v.gstPct, sac: v.sac }); await load(); return r.invoice; }
       });
     },

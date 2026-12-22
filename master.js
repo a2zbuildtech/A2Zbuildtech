@@ -67,7 +67,7 @@
     h += '<h3>Kul jod (' + esc(M.label(d)) + ')</h3><div class="cards">' +
       kp('Company ka kul bill', inr(T.bill), 'party ko jo bill bana') + kp('Labour ki kul payment', inr(T.pay), 'hazri ke hisaab se') + kp('Margin (bill - payment)', inr(T.margin)) + kp('Staff ko commission', inr(T.commission)) +
       kp('Owners ka munafa', inr(T.profit), 'kharch ke baad') + kp('Party se mila', inr(Mo.receiptsAll)) + kp('Party se baaki', inr(T.due), 'mahine-wise baaki ka jod') + kp('Labour ko chukaya', inr(Mo.paidCand)) +
-      kp('Staff ko chukaya', inr(Mo.paidStaff)) + kp('Advance diya', inr(Mo.advCand + Mo.advStaff), 'labour ' + inr(Mo.advCand) + ' · staff ' + inr(Mo.advStaff)) + kp('Daily Kaam ki keemat', inr(Mo.workValue), 'labour kharch ' + inr(Mo.workCost) + ' · munafa ' + inr(Mo.workProfit)) + kp('Kul hazri (din)', String(T.days)) + '</div>';
+      kp('Staff ko chukaya', inr(Mo.paidStaff)) + kp('Advance diya', inr(Mo.advCand + Mo.advStaff), 'labour ' + inr(Mo.advCand) + ' · staff ' + inr(Mo.advStaff)) + kp('Daily Kaam ki keemat', inr(Mo.workValue), 'labour kharch ' + inr(Mo.workCost) + ' · munafa ' + inr(Mo.workProfit) + (Mo.workHold ? ' · ' + inr(Mo.workHold) + ' "Sudhar chahiye" me (ginti me nahi)' : '')) + kp('Kul hazri (din)', String(T.days)) + '</div>';
     h += '<h3>Abhi kya-kya hai</h3><div class="cards">' + kp('Party', C.partiesActive + ' chalu', 'kul ' + C.parties) + kp('Staff', C.staffActive + ' chalu', 'kul ' + C.staff) + kp('Candidates', C.candidatesActive + ' chalu', 'kul ' + C.candidates + (C.candidatesPending ? ' · approval baaki ' + C.candidatesPending : '')) +
       kp('Abhi duty par', String(C.dutyLive), 'staff') + kp('Requests', String(C.requestsOpen) + ' baaki', 'kul ' + C.requests) + '</div>';
     h += chart(d.months);
