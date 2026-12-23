@@ -3,7 +3,9 @@
 (function () {
   'use strict';
   var $ = P.$, $$ = P.$$, esc = P.esc, inr = P.inr, nf = P.nf, api = P.api;
-  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: 'dash', panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, mach: { party: '', f: null }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, resume: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
+  function tabGet() { try { return localStorage.getItem('a2z_tab_admin') || 'dash'; } catch (e) { return 'dash'; } }
+  function tabPut(t) { try { localStorage.setItem('a2z_tab_admin', t); } catch (e) { /* koi baat nahi */ } }
+  var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: tabGet(), panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, mach: { party: '', f: null }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, resume: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
   var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['gst', 'GST / Sarkari Tax'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
@@ -149,8 +151,10 @@
   /* user kuch likh raha ho / panel khula ho to screen mat badlo, thodi der baad badlo */
   function busyUI() {
     if (S.panel || S.tab === 'help') return true;
+    if (document.querySelector('[data-act=tk]:checked, [data-wact=wtk]:checked, [data-wrem]:focus')) return true;
     if (S.hz && S.hz.dirty && Object.keys(S.hz.dirty).length) return true;
-    var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest && ae.closest('#app')) return true;
+    var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.closest && ae.closest('#app') && ae.type !== 'checkbox' && ae.type !== 'radio') return true;
+    var WS = window.A2ZWork && window.A2ZWork.st; if (S.tab === 'work' && WS && (WS.open || WS.rev || WS.mail)) return true;
     if (document.querySelector('.imged-ov, #slipmodal, #doneBox, .modal')) return true;
     if (S.dstate && (S.dstate.view || S.dstate.close)) return true;
     return false;
@@ -179,7 +183,7 @@
   }
   function startBg() {
     if (bgOn) return; bgOn = true;
-    bgTimer = setInterval(function () { if (!document.hidden && navigator.onLine !== false && S.data) bgLoad(); }, 120000);
+    bgTimer = setInterval(function () { if (!document.hidden && navigator.onLine !== false && S.data) bgLoad(); }, 30000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && S.data) bgLoad(); });
     window.addEventListener('online', function () { if (S.data) bgLoad(); });
     window.addEventListener('offline', function () { if (S.data) P.sync('offline', S.snapAt); });
@@ -194,6 +198,7 @@
     h += todayCard();
     h += '<div class="row"><button class="btn sec" data-act="xall">Sab kuch ek Excel me (is mahine ka)</button></div>';
     if (d.pendingCount) h += '<div class="note warn row between"><span><b>' + d.pendingCount + '</b> cheezein aapke approval ke intezaar me hain (staff registration, candidate, hazri, rate request).</span><button class="btn sm" data-act="tab" data-id="appr">Approvals kholein</button></div>';
+    var pw = (d.worklogs || []).filter(function (l) { return !l.status; }).length; if (pw) h += '<div class="note warn row between"><span><b>' + pw + '</b> Daily Kaam entry aapke review ke intezaar me hain.</span><button class="btn sm" data-act="tab" data-id="work">Review karein</button></div>';
     if (d.pending) h += '<div class="note warn row between"><span><b>' + d.pending + '</b> candidate ki entry verify karna baaki hai (staff ne daali).</span><button class="btn sm" data-act="verifyAll">Sab verify karein</button></div>';
     r.warnings.slice(0, 8).forEach(function (w) { h += '<div class="note warn">' + esc(w.msg) + '</div>'; });
     var od = r.byParty.filter(function (p) { return p.overdueDays > 0; });
@@ -644,6 +649,8 @@
       call: function (path, body) { return api('POST', '/api/admin/' + path, body); },
       save: async function (p) { await api('POST', '/api/admin/work-save', p); await load(); P.toast('\u2713 Save ho gaya'); },
       del: async function (id) { await api('POST', '/api/admin/work-del', { id: id }); await load(); P.toast('Entry hata di'); },
+      review: async function (o, msg) { await api('POST', '/api/admin/work-review', o); await load(); P.toast('\u2713 ' + msg); },
+      xlsx: function (sheets, name) { xbook(sheets, name); },
       excel: function (logs) { if (!logs.length) { P.toast('Is mahine koi kaam darj nahi'); return; } xbook(window.A2ZWork.sheets(logs, window.A2ZWork.host.ctx()), 'A2Z-daily-kaam'); },
       catSave: async function (item) { if (!item.id) delete item.id; await api('POST', '/api/admin/save', { col: 'catalog', item: item }); await load(); P.toast('\u2713 List me save ho gaya'); },
       catKind: async function (o) { await api('POST', '/api/admin/cat-save', o); await load(); P.toast('\u2713 Kaam ka prakar save ho gaya'); },
@@ -818,29 +825,29 @@
     var d = S.data, a = d.approvals, h = '<h2>Approvals</h2>';
     if (!d.pendingCount) return h + '<div class="note">Abhi koi approval baaki nahi hai.</div>';
     if (a.staff.length) {
-      h += '<h3>Naye staff ki registration (' + a.staff.length + ')</h3>';
+      h += '<h3>Naye staff ki registration (' + a.staff.length + ')</h3>' + (a.staff.length > 1 ? tkBar('staff') + '<div class="note xs">Har staff ka Prakar / commission wahi lagega jo uske card me chuna hai. Jiska password ya commission baaki hai wo rukega aur batayega.</div>' : '');
       a.staff.forEach(function (s) {
-        h += '<div class="card"><div class="row ai-start g16"><div><div class="photo-box" id="ph-s' + s.id + '">' + (S.sph['staff' + s.id] ? '<img alt="photo" src="' + esc(S.sph['staff' + s.id]) + '">' : '<button class="link" data-act="showphoto" data-kind="staff" data-id="' + s.id + '">Photo dekhein</button>') + '</div></div><div class="grow"><h3>' + esc(s.name) + '</h3>' +
+        h += '<div class="card"><div class="row">' + tkBox('staff', s.id) + ' <span class="mu xs">chunein</span></div><div class="row ai-start g16"><div><div class="photo-box" id="ph-s' + s.id + '">' + (S.sph['staff' + s.id] ? '<img alt="photo" src="' + esc(S.sph['staff' + s.id]) + '">' : '<button class="link" data-act="showphoto" data-kind="staff" data-id="' + s.id + '">Photo dekhein</button>') + '</div></div><div class="grow"><h3>' + esc(s.name) + '</h3>' +
           '<div class="sm">Mobile: ' + esc(s.phone) + (s.email ? ' · ' + esc(s.email) : '') + '<br>' + (s.father ? 'Pita/pati: ' + esc(s.father) + ' · ' : '') + (s.dob ? 'Janm tithi: ' + P.dd(s.dob) + '<br>' : '') + 'Pata: ' + esc(s.address) + '<br>Aadhaar: ' + esc(s.aadhaar || '—') + ' · Bank: ' + esc(s.bank || '—') + ' ' + esc(s.ifsc || '') + ' · UPI: ' + esc(s.upi || '—') + '<br><span class="mu">Form bhara: ' + esc(P.dt(s.createdAt)) + '</span></div>' +
           '<div class="grid mt8"><label>Prakar<select id="aty-' + s.id + '"><option value="agent">Staff (candidate laata hai)</option><option value="supplier">Manpower supplier</option><option value="supervisor">Site supervisor</option></select></label></div><div id="apb-' + s.id + '">' + commBox({}, d.settings.commissionPct, 'commissionPct') + '</div>' +
           '<div class="row mt8"><button class="btn" data-act="apstaff" data-id="' + s.id + '">Approve karein</button><button class="btn sec" data-act="rjstaff" data-id="' + s.id + '">Reject</button></div></div></div></div>';
       });
     }
     if (a.cands.length) {
-      h += '<h3>Candidate approval (' + a.cands.length + ')</h3><div class="note">Staff khud bhi apne candidate ko approve kar sakta hai. Aap bhi yahin se approve / reject kar sakte hain.</div><div class="card scroll"><table><thead><tr><th>Serial</th><th>Naam</th><th>Party</th><th>Trade</th><th>Staff</th><th>Bhara</th><th></th></tr></thead><tbody>' +
-        a.cands.map(function (c) { return '<tr><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + '<div class="xs mu">' + esc(c.mobile) + (c.hasPhoto ? '' : ' · <span class="bad">photo nahi</span>') + '</div></td><td>' + esc(c.partyName) + '</td><td>' + esc(c.trade) + '</td><td>' + esc(c.staffName) + '</td><td class="sm">' + esc(P.dt(c.createdAt)) + '</td><td><div class="row"><button class="btn sm" data-act="apcand" data-id="' + c.id + '">Approve</button><button class="btn sm sec" data-act="rjcand" data-id="' + c.id + '">Reject</button></div></td></tr>'; }).join('') + '</tbody></table></div>';
+      h += '<h3>Candidate approval (' + a.cands.length + ')</h3><div class="note">Staff khud bhi apne candidate ko approve kar sakta hai. Aap bhi yahin se approve / reject kar sakte hain.</div>' + tkBar('cand') + '<div class="card scroll"><table><thead><tr><th></th><th>Serial</th><th>Naam</th><th>Party</th><th>Trade</th><th>Staff</th><th>Bhara</th><th></th></tr></thead><tbody>' +
+        a.cands.map(function (c) { return '<tr><td>' + tkBox('cand', c.id) + '</td><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + '<div class="xs mu">' + esc(c.mobile) + (c.hasPhoto ? '' : ' · <span class="bad">photo nahi</span>') + '</div></td><td>' + esc(c.partyName) + '</td><td>' + esc(c.trade) + '</td><td>' + esc(c.staffName) + '</td><td class="sm">' + esc(P.dt(c.createdAt)) + '</td><td><div class="row"><button class="btn sm" data-act="apcand" data-id="' + c.id + '">Approve</button><button class="btn sm sec" data-act="rjcand" data-id="' + c.id + '">Reject</button></div></td></tr>'; }).join('') + '</tbody></table></div>';
     }
     if (a.att.length) {
-      h += '<div class="row between"><h3>Hazri approval (' + a.att.length + ')</h3><button class="btn sm" data-act="apattall">Sab approve karein</button></div><div class="note">Staff ki bhari hazri approve hone par hi admin ke hisaab me judti hai. Badlav ho to purana approved hisaab tab tak chalta hai.</div><div class="card scroll"><table><thead><tr><th>Serial</th><th>Naam</th><th>Party</th><th>Staff</th><th>Mahina</th><th class="n">Din (naye)</th><th class="n">Abhi ke approved</th><th>Hazri</th><th></th></tr></thead><tbody>' +
-        a.att.map(function (x) { return '<tr><td class="xs">' + esc(x.serial) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.partyName) + '</td><td>' + esc(x.staffName) + '</td><td>' + P.monthName(x.month) + '</td><td class="n"><b>' + nf(x.days) + '</b></td><td class="n">' + (x.current ? nf(x.current) : '—') + '</td><td class="xs">' + (x.marks ? marksText(x.marks) : 'din bhare') + '</td><td><div class="row"><button class="btn sm" data-act="apatt" data-id="' + x.candId + '" data-m="' + x.month + '">Approve</button><button class="btn sm sec" data-act="rjatt" data-id="' + x.candId + '" data-m="' + x.month + '">Wapas</button></div></td></tr>'; }).join('') + '</tbody></table></div>';
+      h += '<div class="row between"><h3>Hazri approval (' + a.att.length + ')</h3><button class="btn sm" data-act="apattall">Sab approve karein</button></div><div class="note">Staff ki bhari hazri approve hone par hi admin ke hisaab me judti hai. Badlav ho to purana approved hisaab tab tak chalta hai.</div>' + tkBar('att') + '<div class="card scroll"><table><thead><tr><th></th><th>Serial</th><th>Naam</th><th>Party</th><th>Staff</th><th>Mahina</th><th class="n">Din (naye)</th><th class="n">Abhi ke approved</th><th>Hazri</th><th></th></tr></thead><tbody>' +
+        a.att.map(function (x) { return '<tr><td>' + tkBox('att', x.candId, x.month) + '</td><td class="xs">' + esc(x.serial) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.partyName) + '</td><td>' + esc(x.staffName) + '</td><td>' + P.monthName(x.month) + '</td><td class="n"><b>' + nf(x.days) + '</b></td><td class="n">' + (x.current ? nf(x.current) : '—') + '</td><td class="xs">' + (x.marks ? marksText(x.marks) : 'din bhare') + '</td><td><div class="row"><button class="btn sm" data-act="apatt" data-id="' + x.candId + '" data-m="' + x.month + '">Approve</button><button class="btn sm sec" data-act="rjatt" data-id="' + x.candId + '" data-m="' + x.month + '">Wapas</button></div></td></tr>'; }).join('') + '</tbody></table></div>';
     }
     if ((a.pwreset || []).length) {
       h += '<h3>Password bhoolne ki request (' + a.pwreset.length + ')</h3><div class="note">Staff ne "Password bhool gaye" dabaya hai. Naya password set karke staff ko batayein (phone par). Password set hote hi ye request band ho jati hai.</div><div class="card scroll"><table><thead><tr><th>Staff</th><th>Kab</th><th></th></tr></thead><tbody>' +
         a.pwreset.map(function (q) { return '<tr><td>' + esc(q.name) + ' <span class="xs mu">' + esc(q.serial) + ' · ' + esc(q.phone) + '</span></td><td>' + esc(P.dt(q.at)) + '</td><td><button class="btn sm" data-act="panel" data-k="staffpw" data-id="' + esc(q.staffId) + '">Naya password set karein</button> <button class="btn sm sec" data-act="pwdone" data-id="' + esc(q.id) + '">Band karein</button></td></tr>'; }).join('') + '</tbody></table></div>';
     }
     if (a.requests.length) {
-      h += '<h3>Rate badalne ki request (' + a.requests.length + ')</h3><div class="card scroll"><table><thead><tr><th>Candidate</th><th>Staff</th><th class="n">Abhi ' + unit() + '</th><th class="n">Maanga ' + unit() + '</th><th>Karan</th><th></th></tr></thead><tbody>' +
-        a.requests.map(function (q) { return '<tr><td>' + esc(q.name) + ' <span class="xs mu">' + esc(q.serial) + ' · ' + esc(q.trade) + '</span></td><td>' + esc(q.staffName) + '</td><td class="n">' + inr(q.current) + '</td><td class="n"><b>' + inr(q.payRate) + '</b></td><td>' + esc(q.note) + '</td><td><div class="row"><button class="btn sm" data-act="aprq" data-id="' + q.id + '">Manjoor</button><button class="btn sm sec" data-act="rjrq" data-id="' + q.id + '">Mana</button></div></td></tr>'; }).join('') + '</tbody></table></div>';
+      h += '<h3>Rate badalne ki request (' + a.requests.length + ')</h3>' + tkBar('rq') + '<div class="card scroll"><table><thead><tr><th></th><th>Candidate</th><th>Staff</th><th class="n">Abhi ' + unit() + '</th><th class="n">Maanga ' + unit() + '</th><th>Karan</th><th></th></tr></thead><tbody>' +
+        a.requests.map(function (q) { return '<tr><td>' + tkBox('rq', q.id) + '</td><td>' + esc(q.name) + ' <span class="xs mu">' + esc(q.serial) + ' · ' + esc(q.trade) + '</span></td><td>' + esc(q.staffName) + '</td><td class="n">' + inr(q.current) + '</td><td class="n"><b>' + inr(q.payRate) + '</b></td><td>' + esc(q.note) + '</td><td><div class="row"><button class="btn sm" data-act="aprq" data-id="' + q.id + '">Manjoor</button><button class="btn sm sec" data-act="rjrq" data-id="' + q.id + '">Mana</button></div></td></tr>'; }).join('') + '</tbody></table></div>';
     }
     return h;
   };
@@ -1418,7 +1425,7 @@
     },
     purgeparty: function (id) { return purgePanel('parties', party(id), 'party', 'is party ki saari receipts / advance aur daily kaam ki entry (poora hisaab), reminders'); },
     purgestaff: function (id) { return purgePanel('staff', staff(id), 'staff', 'is staff ki duty (selfie ke saath), advance, payment aur requests. Uske purane daily kaam ki entry rahegi par naam khali ho jayega'); },
-    errmsg: function () { return '<h3>Invoice nahi ban paya</h3><div class="note bad">' + esc(S.errMsg || '') + '</div><div class="row"><button class="btn sec" data-act="closepanel">Theek hai</button></div>'; },
+    errmsg: function () { var t = S.errTitle || 'Invoice nahi ban paya'; S.errTitle = ''; return '<h3>' + esc(t) + '</h3><div class="note bad">' + esc(S.errMsg || '') + '</div><div class="row"><button class="btn sec" data-act="closepanel">Theek hai</button></div>'; },
     pday: function (id) { return window.A2ZWork ? window.A2ZWork.partyDay(window.A2ZWork.ctx(), (S.data && S.data.worklogs) || [], id, S.month) : ''; },
     partylink: function (id) {
       var p = party(id), tok = p.viewToken || '', url = tok ? linkUrl('party.html', tok) : '';
@@ -1541,6 +1548,8 @@
   function render() {
     shell(true);
     if (!myTabs().some(function (t) { return t[0] === S.tab; })) S.tab = 'dash';
+    tabPut(S.tab);
+    if (!S.tabRestored) { S.tabRestored = 1; var tt = S.tab; if (tt === 'sec') secLoad().then(render, function () {}); else if (tt === 'master' && !S.master.d) masterLoad().then(render, function () {}); else if (tt === 'khata') khataLoad().then(render, function () {}); }
     $('#tabs').innerHTML = myTabs().map(function (t) { return '<button data-act="tab" data-id="' + t[0] + '" aria-current="' + (t[0] === S.tab) + '">' + t[1] + (t[0] === 'sec' && S.data.sec && S.data.sec.n ? ' <span class="pill bad">' + S.data.sec.n + '</span>' : '') + (t[0] === 'enq' && newEnq() ? ' <span class="pill warn">' + newEnq() + '</span>' : '') + (t[0] === 'agr' && newForms() ? ' <span class="pill warn">' + newForms() + '</span>' : '') + (t[0] === 'appr' && S.data.pendingCount ? ' <span class="pill warn">' + S.data.pendingCount + '</span>' : '') + '</button>'; }).join('');
     $('#month').value = S.month;
     var pn = S.panel ? '<div class="panel" id="panel">' + PANELS[S.panel.k](S.panel.id) + '</div>' : '';
@@ -1640,6 +1649,18 @@
     var n = 0, v = 0; ((S.data && S.data.worklogs) || []).forEach(function (l) { if (l.partyId === pid && l.status === 'sudhar') { n++; v += Number(l.value) || 0; } });
     return n ? ' <b class="bad">' + n + ' entry (' + inr(Math.round(v * 100) / 100) + ') "Sudhar chahiye" me hain, isliye bill me nahi judi. Unhe "Theek hai" karein ya staff se sudhar karwayein.</b>' : '';
   }
+  async function apStaffDo(id) {
+      var box = $('#apb-' + id), cr = commRead(box);
+      if (!cr.commMode) throw new Error('Pehle commission ka tareeka chuniye (percent / fixed rate / koi hissa nahi)');
+      if (cr.commMode === 'fixed' && !cr.fixedRates.length) throw new Error('Fixed rate chuna hai to kam se kam ek trade ka rate likhiye');
+      await api('POST', '/api/admin/staff-approve', { id: id, type: $('#aty-' + id).value, commMode: cr.commMode, fixedRates: cr.fixedRates, commissionPct: $('[name=commissionPct]', box).value });
+  }
+  /* Approvals: tick karke "chune hue sab ek saath" approve / reject */
+  function tkBar(g, noun) {
+    return '<div class="row between tkbar"><label class="row"><input type="checkbox" data-act="tkall" data-g="' + g + '" aria-label="Sab chunein"> <b>Sab chunein</b></label><span class="mu" id="tkc-' + g + '">0 chune</span><span class="row"><button class="btn sm" data-act="tkgo" data-g="' + g + '" data-ok="1">Chune hue approve karein</button>' + (g === 'work' ? '' : '<button class="btn sm sec" data-act="tkgo" data-g="' + g + '" data-ok="0">Chune hue reject / wapas</button>') + '</span></div>';
+  }
+  function tkBox(g, id, m) { return '<input type="checkbox" data-act="tk" data-g="' + g + '" data-id="' + esc(id) + '"' + (m ? ' data-m="' + esc(m) + '"' : '') + ' aria-label="Chunein">'; }
+  function tkCount(g) { var n = document.querySelectorAll('[data-act=tk][data-g="' + g + '"]:checked').length, e = document.getElementById('tkc-' + g); if (e) e.textContent = n + ' chune'; return n; }
   function invErr(m) { S.errMsg = m; S.panel = { k: 'errmsg', id: '', fresh: true }; render(); }
   P.backGuard(function () {
     if (P.closeTopModal()) return true;
@@ -1776,10 +1797,7 @@
     showphoto: async function (b) { var ph = await adminPhoto(b.dataset.kind, b.dataset.id); var el = $('#ph-' + (b.dataset.kind === 'staff' ? 's' : 'c') + b.dataset.id); if (el) el.innerHTML = ph ? '<img alt="photo" src="' + esc(ph) + '">' : 'Photo nahi'; },
     copyreg: function () { P.copy(location.origin + location.pathname.replace(/[^\/]*$/, '') + 'staff.html'); },
     apstaff: async function (b) {
-      var id = b.dataset.id, box = $('#apb-' + id), cr = commRead(box);
-      if (!cr.commMode) throw new Error('Pehle commission ka tareeka chuniye (percent / fixed rate / koi hissa nahi)');
-      if (cr.commMode === 'fixed' && !cr.fixedRates.length) throw new Error('Fixed rate chuna hai to kam se kam ek trade ka rate likhiye');
-      await api('POST', '/api/admin/staff-approve', { id: id, type: $('#aty-' + id).value, commMode: cr.commMode, fixedRates: cr.fixedRates, commissionPct: $('[name=commissionPct]', box).value });
+      var id = b.dataset.id; await apStaffDo(id);
       await load(); await doneSum('staff', id, 'Staff approve ho gaya. Ab wo login kar sakta hai');
     },
     rjstaff: async function (b) { await api('POST', '/api/admin/staff-approve', { id: b.dataset.id, ok: false }); await load(); P.toast('Registration reject ho gaya'); },
@@ -1859,6 +1877,26 @@
       var all = cs.length && cs.every(function (c) { return dr.marks[c.id][i] === '1'; }), nx = all ? '-' : '1';
       cs.forEach(function (c) { var mk = dr.marks[c.id]; if (mk[i] !== nx) { dr.marks[c.id] = mk.slice(0, i) + nx + mk.slice(i + 1); dr.dirty[c.id] = true; } });
       keepScroll(); render();
+    },
+    tk: function (b) { tkCount(b.dataset.g); },
+    tkall: function (b) { document.querySelectorAll('[data-act=tk][data-g="' + b.dataset.g + '"]').forEach(function (x) { x.checked = b.checked; }); tkCount(b.dataset.g); },
+    tkgo: async function (b) {
+      var g = b.dataset.g, ok = b.dataset.ok !== '0', boxes = Array.prototype.slice.call(document.querySelectorAll('[data-act=tk][data-g="' + g + '"]:checked'));
+      if (!boxes.length) { P.toast('Pehle tick karke chuniye'); return; }
+      if (!window.confirm(boxes.length + ' ko ek saath ' + (ok ? 'approve' : 'reject / wapas') + ' karein?')) return;
+      var ids = boxes.map(function (x) { return x.dataset.id; }), done = 0, fail = [];
+      if (g === 'cand') { var r1 = await api('POST', '/api/admin/cand-approve', { ids: ids, ok: ok }); done = r1.done; }
+      else if (g === 'att') { var r2 = await api('POST', '/api/admin/att-approve', { items: boxes.map(function (x) { return { candId: x.dataset.id, month: x.dataset.m }; }), ok: ok }); done = r2.done; }
+      else if (g === 'rq') { var r3 = await api('POST', '/api/admin/request-decide', { ids: ids, ok: ok }); done = r3.done; }
+      else if (g === 'staff') {
+        for (var i = 0; i < ids.length; i++) {
+          try { if (ok) await apStaffDo(ids[i]); else await api('POST', '/api/admin/staff-approve', { id: ids[i], ok: false }); done++; }
+          catch (e) { var st = S.data.approvals.staff.filter(function (x) { return x.id === ids[i]; })[0]; fail.push((st ? st.name : ids[i]) + ': ' + (e.message || 'nahi hua')); }
+        }
+      }
+      await load();
+      if (fail.length) { S.errTitle = 'Kuch approve nahi hue'; S.errMsg = done + ' ho gaye. Ye ruke: ' + fail.join(' | '); S.panel = { k: 'errmsg', id: '', fresh: true }; render(); }
+      else P.toast('\u2713 ' + done + (ok ? ' approve ho gaye' : ' reject / wapas ho gaye'));
     },
     selc: function (b) { if (b.checked) S.sel[b.dataset.id] = 1; else delete S.sel[b.dataset.id]; selUpd(); },
     selall: function (b) { candList().slice(0, 400).forEach(function (c) { if (b.checked) S.sel[c.id] = 1; else delete S.sel[c.id]; }); var rs = $('#candRes'); if (rs) rs.innerHTML = candTable(candList()); selUpd(); },

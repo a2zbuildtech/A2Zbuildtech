@@ -156,7 +156,7 @@
   }
   function aggTable(title, head, rows, extra) {
     var t = { n: 0, people: 0, value: 0, cost: 0, profit: 0 };
-    return '<h3>' + title + '</h3><div class="card scroll"><table><thead><tr><th>' + head + '</th>' + (extra ? '<th class="n">' + extra[0] + '</th>' : '') + '<th class="n">Entry</th><th class="n">Labour (din)</th><th class="n">Kaam ki keemat</th><th class="n">Labour kharch</th><th class="n">Munafa</th></tr></thead><tbody>' + rows.map(function (g) {
+    return '<div class="row between"><h3>' + title + '</h3><button class="btn sm sec" data-wact="wxs" data-s="' + title.split(' (')[0] + '">Excel</button></div><div class="card scroll"><table><thead><tr><th>' + head + '</th>' + (extra ? '<th class="n">' + extra[0] + '</th>' : '') + '<th class="n">Entry</th><th class="n">Labour (din)</th><th class="n">Kaam ki keemat</th><th class="n">Labour kharch</th><th class="n">Munafa</th></tr></thead><tbody>' + rows.map(function (g) {
       t.n += g.n; t.people += g.people; t.value += g.value; t.cost += g.cost; t.profit += g.profit;
       return '<tr><td>' + g.label + '</td>' + (extra ? '<td class="n">' + extra[1](g) + '</td>' : '') + '<td class="n">' + g.n + '</td><td class="n">' + g.people + '</td><td class="n">' + inr(g.value) + '</td><td class="n">' + inr(g.cost) + '</td><td class="n ' + (g.profit >= 0 ? 'good' : 'bad') + '">' + inr(g.profit) + '</td></tr>';
     }).join('') + '<tr class="tot"><td>Kul</td>' + (extra ? '<td></td>' : '') + '<td class="n">' + t.n + '</td><td class="n">' + t.people + '</td><td class="n">' + inr(t.value) + '</td><td class="n">' + inr(t.cost) + '</td><td class="n">' + inr(t.profit) + '</td></tr></tbody></table></div>';
@@ -173,9 +173,27 @@
       g('Jagah-wise', 'Party / Jagah', agg(logs, function (l) { return l.partyId + '|' + l.site; }, function (l) { return pName(c, l.partyId) + ' / ' + l.site; })),
       g('Team-wise', 'Party / Jagah / Team', agg(logs, function (l) { return l.partyId + '|' + l.site + '|' + l.team; }, function (l) { return pName(c, l.partyId) + ' / ' + l.site + ' / ' + l.team; }), [44, 10, 14, 16, 16, 16]),
       { name: 'Party-Din hisaab', rows: (function () { var r = [['Tarikh', 'Party', 'Kaam ki keemat', 'Labour kharch', 'Antar (munafa / -ghata)']], seen = {}, days = {}; logs.forEach(function (l) { days[l.date] = 1; }); Object.keys(days).sort().forEach(function (dy) { W.dayRows(logs, dy).forEach(function (g) { r.push([dy, pName(c, g.id), g.v, g.c, g.d]); }); }); return r; })(), widths: [12, 30, 16, 16, 20] },
-      g('Din-wise', 'Tarikh', agg(logs, function (l) { return l.date; }, function (l) { return l.date; }).sort(function (a, b) { return a.label.localeCompare(b.label); }))];
+      g('Din-wise', 'Tarikh', agg(logs, function (l) { return l.date; }, function (l) { return l.date; }).sort(function (a, b) { return a.label.localeCompare(b.label); })),
+      W.kaamSheet(logs, c), W.naapSheet(logs, c)];
   };
 
+  /* Kaam-wise: har party ka har kaam: kul naap x rate = keemat (invoice / bill ka aadhar) */
+  W.kaamSheet = function (logs, c) {
+    var g = {}, ord = [];
+    logs.forEach(function (l) { if (l.status === 'sudhar') return; var k = l.partyId + '|' + (l.workId || l.workName) + '|' + (l.rate || 0); if (!g[k]) { g[k] = { p: pName(c, l.partyId), w: l.workName, u: l.unit, r: l.rate || 0, q: 0, v: 0 }; ord.push(k); } g[k].q += l.qty || 0; g[k].v += l.value || 0; });
+    var r = [['Party', 'Kaam', 'Ikai', 'Kul naap', 'Rate (per ikai)', 'Kaam ki keemat']]; ord.sort().forEach(function (k) { var x = g[k]; r.push([x.p, x.w, x.u, r2(x.q), x.r, r2(x.v)]); });
+    return { name: 'Kaam-wise', rows: r, widths: [26, 28, 8, 12, 14, 16], title: 'Kaam-wise kul naap x rate (Sudhar wali entry nahi judi)', total: false };
+  };
+  /* Naap vivaran: har entry / har jagah ka L x B x H x Sankhya */
+  W.naapSheet = function (logs, c) {
+    var r = [['Tarikh', 'Party', 'Jagah', 'Kaam', 'Ikai', 'Naap ka tarika', 'Jagah / hissa', 'Lambai', 'Chaudai', 'Unchai', 'Sankhya', 'Naap', 'Aaj ka kaam']];
+    logs.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (l) {
+      var md = l.mode === 'direct' ? 'Aaj ka naap' : 'Aaj tak ka kul', base = [l.date, pName(c, l.partyId), l.site, l.workName, l.unit, md];
+      if (l.parts && l.parts.length) l.parts.forEach(function (x, i) { r.push(base.concat([x.name || ('Jagah ' + (i + 1)), x.l, x.b, x.h, x.n, x.total, i ? '' : l.qty])); });
+      else r.push(base.concat(['', l.l, l.b, l.h, l.n, l.mode === 'cum' ? l.cumTotal : l.qty, l.qty]));
+    });
+    return { name: 'Naap vivaran', rows: r, widths: [12, 22, 18, 24, 8, 14, 16, 9, 9, 9, 9, 11, 12], title: 'Naap ka vivaran (L x B x H x Sankhya)', total: false };
+  };
   /* ---------- admin ki poori screen ---------- */
   W.adminView = function (d, month) {
     var st = W.st, c = W.ctx(), logs = W.filtered(d.worklogs || []), h = '<div class="row between"><h2>Daily Kaam – ' + P.monthName(month) + '</h2><div class="row"><button class="btn sec" data-wact="wmailopen">Party ko bhejein</button><button class="btn sec" data-wact="wxl">Excel</button></div></div>';
@@ -187,17 +205,40 @@
     if (t.nr) h += '<div class="note warn">' + t.nr + ' entry me kaam ya labour ka rate tay nahi tha (0). Neeche "Kaam / labour ki list" me rate bharein, phir us entry ko "Dekhein / badlein" me "Aaj ke rate lagayein" tick karke save karein.</div>';
     if (st.mail) h += W.mailBox(c);
     if (st.open || st.rev) h += W.adminPanel(c, logs);
+    h += W.reviewQueue(c, logs);
     if (!logs.length) h += '<div class="note">Is mahine / filter me koi kaam darj nahi hai.</div>';
     else {
       h += aggTable('Party-wise', 'Party', agg(logs, function (l) { return l.partyId; }, function (l) { return esc(pName(c, l.partyId)); }));
       h += aggTable('Jagah-wise (kaun si party ki kaun si jagah)', 'Party / Jagah', agg(logs, function (l) { return l.partyId + '|' + l.site; }, function (l) { return esc(pName(c, l.partyId)) + ' / ' + esc(l.site); }), ['Team', function (g) { return g.nteams; }]);
       h += aggTable('Team-wise (kaun si team ne kahan kitna kaam kiya)', 'Party / Jagah / Team', agg(logs, function (l) { return l.partyId + '|' + l.site + '|' + l.team; }, function (l) { return esc(pName(c, l.partyId)) + ' / ' + esc(l.site) + ' / ' + esc(l.team); }), ['Din', function (g) { return g.days; }]);
       h += aggTable('Din-wise', 'Tarikh', agg(logs, function (l) { return l.date; }, function (l) { return P.dd(l.date); }).reverse(), null);
-      h += '<h3>Poori entry (' + logs.length + ')</h3><div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Party / jagah</th><th>Team</th><th>Kaam</th><th class="n">Naap</th><th class="n">Labour</th><th class="n">Keemat</th><th class="n">Kharch</th><th class="n">Munafa</th><th>Staff / halat</th><th></th></tr></thead><tbody>' + logs.map(function (l) {
+      h += '<div class="row between"><h3>Poori entry (' + logs.length + ')</h3><button class="btn sm sec" data-wact="wxs" data-s="Daily Kaam">Excel</button></div><div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Party / jagah</th><th>Team</th><th>Kaam</th><th class="n">Naap</th><th class="n">Labour</th><th class="n">Keemat</th><th class="n">Kharch</th><th class="n">Munafa</th><th>Staff / halat</th><th></th></tr></thead><tbody>' + logs.map(function (l) {
         return '<tr><td>' + P.dd(l.date) + '</td><td>' + esc(pName(c, l.partyId)) + '<div class="xs mu">' + esc(l.site) + '</div></td><td>' + esc(l.team) + '</td><td>' + esc(l.workName) + '<div class="xs mu">' + esc(CAT[l.category] || l.category) + '</div></td><td class="n">' + nf(l.qty) + ' ' + esc(l.unit) + '<div class="xs mu">kul ' + nf(l.cumTotal) + '</div>' + partsTxt(l) + '</td><td class="n">' + labCell(l) + '</td><td class="n">' + inr(l.value) + '<div class="xs mu">@ ' + inr(l.rate) + '</div></td><td class="n">' + inr(l.cost) + '</td><td class="n ' + (l.profit >= 0 ? 'good' : 'bad') + '">' + inr(l.profit) + '</td><td>' + esc(sName(c, l.staffId)) + '<div>' + sp(l) + '</div>' + (l.remark ? '<div class="xs">' + esc(l.remark) + '</div>' : '') + '</td><td><button class="btn sec sm" data-wact="wrev" data-id="' + esc(l.id) + '">Dekhein / badlein</button></td></tr>';
       }).join('') + '</tbody></table></div>';
     }
     return h + W.catalogView(d);
+  };
+  /* Review baaki: party -> din -> jagah/team ke hisaab se group; ek click me "Theek hai", ya wahin likhkar "Sudhar" (scroll nahi) */
+  function wtkCount() { var n = document.querySelectorAll('[data-wact=wtk]:checked').length, e = document.getElementById('wtkc'); if (e) e.textContent = n + ' group chune'; }
+  W.reviewQueue = function (c, logs) {
+    var pend = logs.filter(function (l) { return !l.status; }); W._rq = {};
+    if (!pend.length) return '<div class="note good">\u2713 Review ke liye koi entry baaki nahi hai.</div>';
+    var G = {}, ord = [];
+    pend.slice().sort(function (a, b) { return (pName(c, a.partyId) + a.date + a.site + a.team).localeCompare(pName(c, b.partyId) + b.date + b.site + b.team); }).forEach(function (l) {
+      var k = l.partyId + '|' + l.date + '|' + l.site + '|' + l.team; if (!G[k]) { G[k] = { k: k, p: l.partyId, d: l.date, site: l.site, team: l.team, rows: [], v: 0, c: 0, ppl: 0 }; ord.push(k); }
+      var g = G[k]; g.rows.push(l); g.v += l.value || 0; g.c += l.cost || 0; g.ppl += l.people || 0;
+    });
+    var h = '<h3>Review baaki (' + pend.length + ' entry, ' + ord.length + ' group)</h3><div class="note xs">Har group = ek party ka ek din ka (jagah / team ka) saara kaam. "Theek hai" dabate hi us group ki saari entry approve. Kuch galat ho to wahin neeche likhkar "Sudhar bhejein". Detail me badlav karna ho tab hi "Dekhein / badlein" dabayein.</div>';
+    h += '<div class="row between tkbar"><label class="row"><input type="checkbox" data-wact="wtkall" aria-label="Sab chunein"> <b>Sab chunein</b></label><span class="mu" id="wtkc">0 group chune</span><span class="row"><button class="btn sm" data-wact="wokSel">Chune hue sab Theek hai</button><button class="btn sm sec" data-wact="wokAll" data-n="' + pend.length + '">Sabhi ' + pend.length + ' entry Theek hai</button></span></div>';
+    ord.forEach(function (k, gi) {
+      var g = G[k], ids = g.rows.map(function (x) { return x.id; }), d = r2(g.v - g.c); W._rq[gi] = ids;
+      h += '<div class="card rqg"><div class="row between"><label class="row"><input type="checkbox" data-wact="wtk" data-gi="' + gi + '" aria-label="Chunein"> <b>' + esc(pName(c, g.p)) + '</b> <span class="mu">\u00b7 ' + P.dd(g.d) + ' \u00b7 ' + esc(g.site) + ' \u00b7 ' + esc(g.team) + '</span></label><span class="xs mu">' + esc(sName(c, g.rows[0].staffId)) + '</span></div>' +
+        '<div class="scroll"><table class="rqt"><thead><tr><th>Kaam</th><th class="n">Aaj ka naap</th><th class="n">Kul naap</th><th class="n">Keemat</th><th></th></tr></thead><tbody>' + g.rows.map(function (l) {
+          return '<tr><td>' + esc(l.workName) + partsTxt(l) + '</td><td class="n">' + nf(l.qty) + ' ' + esc(l.unit) + '</td><td class="n mu">' + nf(l.cumTotal) + '</td><td class="n">' + inr(l.value) + '</td><td><button class="btn sec sm" data-wact="wrev" data-id="' + esc(l.id) + '">Dekhein / badlein</button></td></tr>';
+        }).join('') + '<tr class="tot"><td>Kul (labour ' + g.ppl + ' log)</td><td></td><td></td><td class="n">' + inr(r2(g.v)) + '</td><td class="n ' + (d >= 0 ? 'good' : 'bad') + '">' + (d >= 0 ? 'munafa ' : 'GHATA ') + inr(Math.abs(d)) + '</td></tr></tbody></table></div>' +
+        '<div class="row"><button class="btn sm" data-wact="wok" data-gi="' + gi + '">\u2713 Theek hai (sab ' + ids.length + ')</button><input class="grow" data-wrem="' + gi + '" maxlength="300" placeholder="Sudhar chahiye to yahan likhein: kya galat hai"><button class="btn sec sm" data-wact="wsud" data-gi="' + gi + '">Sudhar bhejein</button></div></div>';
+    });
+    return h;
   };
   /* din ka hisaab: har party ka kaam ki keemat, labour ka kharch aur antar (ghata ho to saaf message) */
   W.dayRows = function (logs, day) {
@@ -208,7 +249,7 @@
   W.lossMsg = function (g, name) { return 'Aaj ' + name + ' me ' + inr(g.v) + ' ka kaam hua aur ' + inr(g.c) + ' ki labour lagi. Ghata ' + inr(Math.abs(g.d)) + '.'; };
   W.dayBox = function (c, logs) {
     var st = W.st, day = st.day || c.today, rows = W.dayRows(logs, day), tv = 0, tc = 0;
-    var h = '<h3>Din ka hisaab (kaam ki keemat − labour ka kharch)</h3><div class="card"><div class="grid"><label>Tarikh<input type="date" data-wday="1" value="' + esc(day) + '" max="' + esc(c.today) + '"></label></div>';
+    var h = '<div class="row between"><h3>Din ka hisaab (kaam ki keemat − labour ka kharch)</h3><button class="btn sm sec" data-wact="wxday">Excel</button></div><div class="card"><div class="grid"><label>Tarikh<input type="date" data-wday="1" value="' + esc(day) + '" max="' + esc(c.today) + '"></label></div>';
     if (!rows.length) return h + '<div class="note">' + (day === c.today ? 'Aaj' : 'Is din') + ' kisi party ka kaam darj nahi hua (ya ye tarikh upar chune hue mahine ki nahi hai).</div></div>';
     h += rows.map(function (g) { return g.d < 0 ? '<div class="note warn"><b class="bad">' + esc(W.lossMsg(g, pName(c, g.id))) + '</b></div>' : ''; }).join('');
     h += '<div class="scroll"><table><thead><tr><th>Party</th><th class="n">Entry</th><th class="n">Labour</th><th class="n">Kaam ki keemat</th><th class="n">Labour kharch</th><th class="n">Antar (munafa / ghata)</th></tr></thead><tbody>' + rows.map(function (g) {
@@ -228,8 +269,9 @@
       w.q += l.qty || 0; w.v += l.value || 0;
     });
     days.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
-    var nm = pName(c, partyId), h = '<h3>' + esc(nm) + ': Din ka hisaab (' + esc(month) + ')</h3>';
+    var nm = pName(c, partyId), h = '<div class="row between"><h3>' + esc(nm) + ': Din ka hisaab (' + esc(month) + ')</h3><button class="btn sm sec" data-wact="wxpd">Excel</button></div>';
     if (!days.length) return h + '<div class="note">Is mahine is party ka Daily Kaam darj nahi hua.</div><div class="row"><button class="btn sec" data-act="closepanel">Band karein</button></div>';
+    W._pd = { name: nm.replace(/[^A-Za-z0-9]+/g, '-'), days: days, kw: kw, kord: kord, c: c, month: month };
     var td = by[c.today];
     h += '<div class="cards"><div class="card"><span class="lbl">Aaj ka kaam ki keemat</span><span class="kpi">' + inr(r2(td ? td.v : 0)) + '</span></div><div class="card"><span class="lbl">Aaj labour (log)</span><span class="kpi">' + (td ? td.people : 0) + '</span></div><div class="card"><span class="lbl">Aaj labour ka kharch</span><span class="kpi">' + inr(r2(td ? td.c : 0)) + '</span></div><div class="card"><span class="lbl">Aaj ka antar</span><span class="kpi ' + (td && td.v < td.c ? 'bad' : 'good') + '">' + (td ? (td.v >= td.c ? '+' : '-') + inr(Math.abs(r2(td.v - td.c))) : '0') + '</span></div></div>';
     if (!td) h += '<div class="note xs">Aaj (' + esc(c.today) + ') is party ka kaam darj nahi hua, ya chuna hua mahina aaj ka nahi hai.</div>';
@@ -333,6 +375,41 @@
       b.disabled = true; try { await W.host.save(p, o); W.st.open = false; W.st.rev = null; W.st.editId = null; } catch (x) { b.disabled = false; msg(x.message); }
     },
     wdel: async function (b) { if (!window.confirm('Ye entry hata dein?')) return; try { await W.host.del(b.dataset.id); W.st.open = false; W.st.rev = null; W.st.editId = null; } catch (x) { P.toast(x.message); } },
+    wxs: function (b) {
+      var logs = W.filtered(W.host.logs()); if (!logs.length) { P.toast('Is mahine koi kaam darj nahi'); return; }
+      var nm = b.dataset.s, sh = W.sheets(logs, W.host.ctx()).filter(function (x) { return x.name === nm; });
+      if (sh.length) W.host.xlsx(sh, 'A2Z-daily-kaam-' + nm.replace(/[^A-Za-z0-9]+/g, '-'));
+    },
+    wxday: function () {
+      var c = W.host.ctx(), day = W.st.day || c.today, rows = W.dayRows(W.host.logs(), day); if (!rows.length) { P.toast('Is din koi kaam darj nahi'); return; }
+      var r = [['Party', 'Entry', 'Labour (din)', 'Kaam ki keemat', 'Labour kharch', 'Antar (munafa / -ghata)']]; rows.forEach(function (g) { r.push([pName(c, g.id), g.n, g.people, g.v, g.c, g.d]); });
+      W.host.xlsx([{ name: 'Din ka hisaab', rows: r, widths: [30, 10, 14, 16, 16, 20], title: 'Din ka hisaab ' + day, total: false }], 'A2Z-din-ka-hisaab-' + day);
+    },
+    wxpd: function () {
+      var d = W._pd; if (!d) return; var c = d.c;
+      var a = [['Tarikh', 'Kaam', 'Labour (log)', 'Kaam ki keemat', 'Labour kharch', 'Antar']]; d.days.forEach(function (g) { a.push([g.d, Object.keys(g.works).join(', '), g.people, r2(g.v), r2(g.c), r2(g.v - g.c)]); });
+      var k = [['Kaam', 'Ikai', 'Kul naap', 'Rate (per ikai)', 'Keemat']]; d.kord.forEach(function (x) { var w = d.kw[x]; k.push([w.name, w.unit, r2(w.q), w.rate, r2(w.v)]); });
+      W.host.xlsx([{ name: 'Din-wise', rows: a, widths: [12, 36, 14, 16, 16, 16], title: d.name + ' Din-wise', total: false }, { name: 'Kaam-wise', rows: k, widths: [30, 8, 14, 16, 16], title: d.name + ' Kaam-wise', total: false }], 'A2Z-' + d.name + '-din-hisaab');
+    },
+    wtk: function () { wtkCount(); },
+    wtkall: function (b) { document.querySelectorAll('[data-wact=wtk]').forEach(function (x) { x.checked = b.checked; }); wtkCount(); },
+    wok: async function (b) { var ids = W._rq && W._rq[b.dataset.gi]; if (!ids) return; await W.host.review({ ids: ids, status: 'ok', remark: '' }, ids.length + ' entry Theek hai'); },
+    wsud: async function (b) {
+      var ids = W._rq && W._rq[b.dataset.gi], inp = document.querySelector('[data-wrem="' + b.dataset.gi + '"]'), rm = inp ? inp.value.trim() : '';
+      if (!ids) return; if (!rm) { P.toast('Pehle likhein ki kya sudharna hai'); if (inp) inp.focus(); return; }
+      await W.host.review({ ids: ids, status: 'sudhar', remark: rm }, ids.length + ' entry staff ko sudhar ke liye bhej di');
+    },
+    wokSel: async function () {
+      var ids = []; document.querySelectorAll('[data-wact=wtk]:checked').forEach(function (x) { ids = ids.concat(W._rq[x.dataset.gi] || []); });
+      if (!ids.length) { P.toast('Pehle group par tick karein'); return; }
+      if (!window.confirm(ids.length + ' entry ek saath "Theek hai" karein?')) return;
+      await W.host.review({ ids: ids, status: 'ok', remark: '' }, ids.length + ' entry Theek hai');
+    },
+    wokAll: async function (b) {
+      var ids = []; Object.keys(W._rq || {}).forEach(function (k) { ids = ids.concat(W._rq[k]); });
+      if (!ids.length) return; if (!window.confirm('Dikh rahi sabhi ' + ids.length + ' entry "Theek hai" karein? (Party / category ka filter laga ho to sirf wahi)')) return;
+      await W.host.review({ ids: ids, status: 'ok', remark: '' }, ids.length + ' entry Theek hai');
+    },
     wxl: function () { W.host.excel(W.filtered(W.host.logs())); },
     wmailopen: function () { var m = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); W.st.mail = { partyId: W.st.af.party || '', from: m.slice(0, 7) + '-01', to: m }; W.host.render(); },
     wmailclose: function () { W.st.mail = null; W.host.render(); },

@@ -9,7 +9,9 @@
   function tset(v) { try { if (v) { localStorage.setItem(SKEY, v); } else { localStorage.removeItem(SKEY); sessionStorage.removeItem(SKEY); } } catch (e) { try { if (v) sessionStorage.setItem(SKEY, v); else sessionStorage.removeItem(SKEY); } catch (x) { /* ignore */ } } }
   var LINK = /^[0-9a-f]{32}$/.test(HASH);                 // purana seedha link bhi chalta hai
   var TOKEN = LINK ? HASH : tget();
-  var S = { month: P.thisMonth(), tab: 'home', view: null, screen: '', f: {}, form: null, hz: null, duty: {}, adv: null, af: {}, hzParty: '', tm: null, tmDate: '', q: '', photos: {}, rq: null, pw: false, msg: '' };
+  function tabGetS() { try { return localStorage.getItem('a2z_tab_staff') || 'home'; } catch (e) { return 'home'; } }
+  function tabPutS(t) { try { localStorage.setItem('a2z_tab_staff', t); } catch (e) { /* koi baat nahi */ } }
+  var S = { month: P.thisMonth(), tab: tabGetS(), view: null, screen: '', f: {}, form: null, hz: null, duty: {}, adv: null, af: {}, hzParty: '', tm: null, tmDate: '', q: '', photos: {}, rq: null, pw: false, msg: '' };
   var TYPE = { agent: 'Staff', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var OFFICE_TABS = ['home', 'duty', 'hisaab', 'ids', 'help'];
   function tabs() { return S.view && S.view.staff && S.view.staff.type === 'office' ? TABS.filter(function (t) { return OFFICE_TABS.indexOf(t[0]) >= 0; }) : TABS; }
@@ -113,7 +115,7 @@
   }
   function startBg() {
     if (bgOn) return; bgOn = true;
-    setInterval(function () { if (!document.hidden && navigator.onLine !== false && S.view) bgLoad(); }, 120000);
+    setInterval(function () { if (!document.hidden && navigator.onLine !== false && S.view) bgLoad(); }, 30000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && S.view) bgLoad(); });
     window.addEventListener('online', function () { if (S.view) bgLoad(); });
     window.addEventListener('offline', function () { if (S.view && S.screen === 'app') P.sync('offline', S.snapAt); });
@@ -135,6 +137,7 @@
     if (S.screen !== 'app') return;
     var sx = ($('#hzs') || {}).scrollLeft;
     if (tabs().every(function (t) { return t[0] !== S.tab; })) S.tab = 'home';
+    tabPutS(S.tab);
     $('#tabs').innerHTML = tabs().map(function (t) { return '<button data-act="tab" data-id="' + t[0] + '" aria-current="' + (t[0] === S.tab) + '">' + t[1] + (t[0] === 'cands' && pendingCands() ? ' (' + pendingCands() + ')' : '') + '</button>'; }).join('');
     showPage(({ home: homeView, cands: candsView, hazri: hazriView, work: workView, mach: machView, duty: dutyView, hisaab: hisaabView, ids: idsView, agr: agrView, help: helpView })[S.tab]());
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'staff', { ai: function (q, kb, hist) { return api('POST', '/api/staff/ai', { q: q, kb: kb, hist: hist }); }, quick: ['s-register', 's-cand-add', 's-hazri', 's-hisaab', 's-profile', 's-search', 's-rate'], hello: 'Staff panel ke saare kaam: login, registration, ID card, candidate admission form, hazri, hisaab. Apna sawal likhein, jaise "admission form kahan se milega?"' });
