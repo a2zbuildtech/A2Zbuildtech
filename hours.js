@@ -7,14 +7,14 @@
   function hm(v) { var m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(v == null ? '' : v).trim()); return m ? (+m[1]) * 60 + (+m[2]) : null; }
   function mk(duty) {
     if (!duty) return null; var s = hm(duty.from), e = hm(duty.to); if (s === null || e === null || s === e) return null;
-    if (e <= s) e += 1440; return { startM: s, endM: e, hours: (e - s) / 60 };
+    if (e <= s) e += 1440; return { startM: s, endM: e, hours: (e - s) / 60, otMin: duty.otMin != null ? duty.otMin : MIN_OT };
   }
   function calc(duty, inT, outT) {
     var d = mk(duty), i = hm(inT), o = hm(outT), r = { worked: 0, late: 0, ot: 0 }, base = d ? d.startM - 360 : 0;
     if (i !== null && d && i < base) i += 1440; if (o !== null && d && o < base) o += 1440;
     if (i !== null && o !== null) { if (o <= i) o += 1440; r.worked = o - i; }
     if (d && i !== null) { var lt = i - d.startM; if (lt > GRACE_LATE) r.late = lt; }
-    if (d && o !== null) { var ot = o - d.endM; if (ot >= MIN_OT) r.ot = ot; }
+    if (d && o !== null) { var ot = o - d.endM; if (ot > 0 && ot >= d.otMin) r.ot = ot; }
     return r;
   }
   function dur(min) { min = Math.round(min || 0); if (min <= 0) return '0'; var h = Math.floor(min / 60), m = min % 60; return (h ? h + ' ghanta ' : '') + (m ? m + ' min' : '') ; }
