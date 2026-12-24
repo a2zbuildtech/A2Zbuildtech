@@ -6,7 +6,7 @@
   function tabGet() { try { return localStorage.getItem('a2z_tab_admin') || 'dash'; } catch (e) { return 'dash'; } }
   function tabPut(t) { try { localStorage.setItem('a2z_tab_admin', t); } catch (e) { /* koi baat nahi */ } }
   var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: tabGet(), panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, mach: { party: '', f: null }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, resume: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['gst', 'GST / Sarkari Tax'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['help', 'Madad (Help)']];
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['gst', 'GST / Sarkari Tax'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['efund', 'Emergency Fund (30% net profit)'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -194,7 +194,7 @@
   V.dash = function () {
     var d = S.data, r = d.report, f = r.firm, act = d.candidates.filter(function (c) { return c.status !== 'left'; }).length, h = '';
     h += '<div class="cards">' +
-      kpi('Candidates (active)', act) + kpi('Company ka bill', inr(f.bill)) + kpi('Candidates ko wage', inr(f.pay)) + kpi('Pool (margin + company %)', inr(f.pool)) + kpi('Teeno owners ko bacha', inr(f.distributable)) + '</div>';
+      kpi('Candidates (active)', act) + kpi('Company ka bill', inr(f.bill)) + kpi('Candidates ko wage', inr(f.pay)) + kpi('Pool (margin + company %)', inr(f.pool)) + kpi('Net profit (kharch ke baad)', inr(f.distributable)) + kpi('Emergency fund (' + f.emergencyPct + '%)', inr(f.emergency)) + kpi('Teeno owners ko bacha', inr(f.ownersNet)) + '</div>';
     h += todayCard();
     h += '<div class="row"><button class="btn sec" data-act="xall">Sab kuch ek Excel me (is mahine ka)</button></div>';
     if (d.pendingCount) h += '<div class="note warn row between"><span><b>' + d.pendingCount + '</b> cheezein aapke approval ke intezaar me hain (staff registration, candidate, hazri, rate request).</span><button class="btn sm" data-act="tab" data-id="appr">Approvals kholein</button></div>';
@@ -224,7 +224,7 @@
     h += '<div class="note">Website khud paisa nahi bhejti. UPI me har labour ke liye apne phone ka UPI app khulta hai (PIN aap khud daalte ho). NEFT me website ek file banati hai jo aap SBI net banking me upload karte ho. Paisa jaane ke baad yahan "Chukaya" likhna hai, tabhi hisaab me jayega.</div>';
     h += '<div class="cards">' + kpi('Abhi dena baaki (candidates)', inr(tot(rows))) + kpi('Dena wale', String(rows.length)) + kpi('UPI se de sakte', String(rows.filter(function (r) { return r.upiOk; }).length)) + kpi('NEFT se de sakte', String(rows.filter(function (r) { return r.bankOk; }).length)) + kpi('Detail adhoori', String(rows.filter(function (r) { return !r.upiOk && !r.bankOk; }).length), rows.some(function (r) { return !r.upiOk && !r.bankOk; }) ? 'bad' : '') + '</div>';
     if (!rows.length) return h + '<div class="note">Is mahine kisi candidate ka paisa baaki nahi hai (ya hisaab abhi bana nahi).</div>';
-    h += '<div class="row"><button class="btn sec" data-act="olall">Sab chunein</button><button class="btn sec" data-act="olnone">Chunav hatayein</button><button class="btn sec" data-act="olneftsel">Jinke bank detail theek hain unhe chunein</button></div>';
+    h += '<div class="row"><button class="btn sec" data-act="xonline">Excel (poori list)</button><button class="btn sec" data-act="olall">Sab chunein</button><button class="btn sec" data-act="olnone">Chunav hatayein</button><button class="btn sec" data-act="olneftsel">Jinke bank detail theek hain unhe chunein</button></div>';
     h += '<div class="card scroll"><table><thead><tr><th></th><th>Candidate</th><th class="n">Dena baaki</th><th>UPI ID</th><th>Bank khata / IFSC</th><th>UPI se</th></tr></thead><tbody>' + rows.map(function (r) {
       var bk = r.bank ? 'XXXX' + esc(String(r.bank).replace(/\s/g, '').slice(-4)) + ' / ' + esc(r.ifsc) + (r.bankOk ? '' : ' <span class="pill warn">galat?</span>') : '<span class="mu">nahi daala</span>';
       var up = r.upi ? esc(r.upi) + (r.upiOk ? '' : ' <span class="pill warn">galat?</span>') : '<span class="mu">nahi daala</span>';
@@ -468,6 +468,76 @@
     xbook([{ name: 'Partner advance', rows: rows, title: 'Partner advance - ' + S.ma.user, total: false }], 'A2Z-partner-advance');
   };
 
+
+
+  /* ---------- Excel: Online Payment / Hisaab (aaya-gaya) / Overtime-Bonus ---------- */
+  KA.xonline = function () {
+    var rows = olRows(), a = [['Candidate', 'Detail', 'Dena baaki', 'UPI ID', 'Bank khata', 'IFSC', 'UPI sahi?', 'Bank sahi?']];
+    rows.forEach(function (r) { a.push([r.name, r.sub, r.left, r.upi || '', r.bank ? String(r.bank) : '', r.ifsc || '', r.upiOk ? 'Haan' : 'Nahi', r.bankOk ? 'Haan' : 'Nahi']); });
+    xbook([{ name: 'Online payment', rows: a, title: 'Online Payment - dena baaki (' + P.monthName(S.month) + ')' }], 'A2Z-online-payment');
+  };
+  KA.xpaid = function () {
+    var a = [['Kisko', 'Detail', 'Dena tha (advance ke baad)', 'Chukaya', 'Baaki']]; payRows().forEach(function (x) { a.push([x.name, x.sub, x.due, x.paid, x.left]); });
+    var b = [['Tarikh', 'Kisko', 'Tareeka', 'Note', 'Rakam']]; (S.data.payments || []).forEach(function (p) { b.push([p.date, payName(p), MODE[p.mode] || p.mode, p.note || '', p.amount]); });
+    var c = [['Tarikh', 'Kisko', 'Note', 'Rakam']]; (S.data.advances || []).forEach(function (x) { c.push([x.date, payName(x), x.note || '', x.amount]); });
+    xbook([{ name: 'Kise kitna chukaya', rows: a, title: 'Kise kitna chukaya gaya (' + P.monthName(S.month) + ')' }, { name: 'Chukaye payments', rows: b, title: 'Chukaye gaye payments' }, { name: 'Advance', rows: c, title: 'Advance' }], 'A2Z-aaya-gaya-hisaab');
+  };
+  KA.xext = function () {
+    var d = S.data, by = {}; (d.candidates || []).forEach(function (c) { by[c.id] = c; });
+    var a = [['Naam', 'Serial', 'Kya', 'Ghante', 'Candidate ko', 'Party se', 'Note']];
+    (d.extras || []).forEach(function (x) { var c = by[x.candId] || {}; a.push([c.name || '-', c.serial || '', XKIND[x.kind] || x.kind, x.kind === 'ot' ? x.hours : '', x.amount, x.billAmt || 0, x.note || '']); });
+    xbook([{ name: 'Overtime Bonus', rows: a, title: 'Overtime / Bonus / Extra (' + P.monthName(S.month) + ')' }], 'A2Z-overtime-bonus');
+  };
+
+  /* ---------- Emergency Fund: net profit ka emergencyPct % (default 30) alag; transfer aur nikalne ka poora record ---------- */
+  S.ef = { data: null, busy: false, form: null, loaded: false };
+  function efLoad() {
+    if (S.ef.busy) return; S.ef.busy = true;
+    api('POST', '/api/admin/efund-list', {}).then(function (r) { S.ef.data = r; S.ef.busy = false; S.ef.loaded = true; if (S.tab === 'efund') render(); }, function (e) { S.ef.busy = false; S.ef.loaded = true; P.toast(e.message || 'Nahi khula'); });
+  }
+  V.efund = function () {
+    if (!S.ef.loaded && !S.ef.busy) efLoad();
+    var D = S.ef.data, h = '<div class="row between"><h2>Emergency Fund</h2>' + (D ? '<button class="btn sec" data-act="xefund">Excel</button>' : '') + '</div>';
+    if (myRole()) return h + '<div class="note warn">Ye tab sirf owner ke liye hai.</div>';
+    h += '<div class="note">Har mahine ka <b>net profit</b> (candidate wage, staff ka commission, sarkari GST, supervisor / office salary aur sab kharch kaatne ke baad jo owners ko bachta) usme se <b>' + esc(S.data.settings.emergencyPct) + '%</b> emergency fund ke liye alag hota hai. Baaki hissa teeno owners me baantta hai. Percent badalna ho to Settings tab me "Emergency fund %" badlein. Loss wale mahine me fund me kuch nahi jata.</div>';
+    if (!D) return h + '<div class="note">Dekh raha hoon...</div>';
+    var u = D.sum;
+    h += '<div class="cards">' + kpi('Fund me abhi bacha', inr(u.balance)) + kpi('Ab tak fund me daala', inr(u.moved)) + kpi('Ab tak nikala', inr(u.out)) + kpi('Fund me daalna baaki', inr(u.pending)) + '</div>';
+    var f = S.ef.form;
+    h += '<div class="row"><button class="btn ' + (f && f.kind === 'in' ? '' : 'sec') + '" data-act="efform" data-k="in">Fund me paisa transfer kiya</button><button class="btn ' + (f && f.kind === 'out' ? '' : 'sec') + '" data-act="efform" data-k="out">Fund se paisa nikalein</button></div>';
+    if (f) {
+      var md = function (k, v) { return '<option value="cash"' + (v === 'cash' ? ' selected' : '') + '>Cash</option><option value="upi"' + (v === 'upi' ? ' selected' : '') + '>UPI</option><option value="bank"' + (v === 'bank' ? ' selected' : '') + '>Bank transfer</option><option value="other"' + (v === 'other' ? ' selected' : '') + '>Anya</option>'; };
+      h += '<div class="card"><h3>' + (f.kind === 'in' ? 'Fund me paisa transfer kiya (record)' : 'Fund se paisa nikaala (karan zaroori)') + '</h3><div class="form-grid">' +
+        (f.kind === 'in' ? '<label>Kis mahine ke profit ka<select data-eff="forMonth">' + u.months.map(function (m) { return '<option value="' + esc(m.m) + '"' + (m.m === f.forMonth ? ' selected' : '') + '>' + esc(P.monthName(m.m)) + ' (baaki ' + inr(m.pending) + ')</option>'; }).join('') + '</select></label>' : '') +
+        '<label>Rakam (Rs)<input type="number" min="0.01" step="0.01" inputmode="decimal" data-eff="amount" value="' + esc(f.amount || '') + '"></label>' +
+        '<label>Tarikh<input type="date" data-eff="date" max="' + vsToday() + '" value="' + esc(f.date) + '"></label>' +
+        '<label>Kaise<select data-eff="mode">' + md('', f.mode) + '</select></label>' +
+        '<label>' + (f.kind === 'in' ? 'Note (jaise Emergency account me bheja)' : 'Karan * (kis kaam ke liye, kisne tay kiya)') + '<input data-eff="note" maxlength="200" value="' + esc(f.note || '') + '"></label></div>' +
+        (f.kind === 'out' ? '<div class="sm mu">Zyada se zyada ' + inr(Math.max(u.balance, 0)) + ' (jitna fund me bacha hai).</div>' : '') +
+        '<div class="msg" id="efmsg" role="alert"></div><div class="row"><button class="btn" data-act="efsave">Save karein</button><button class="btn sec" data-act="efform" data-k="">Band karein</button></div></div>';
+    }
+    h += '<div class="card scroll"><h3>Mahine-wise (kitna fund me jana chahiye)</h3><table><thead><tr><th>Mahina</th><th class="n">Net profit</th><th class="n">%</th><th class="n">Fund ka hissa</th><th class="n">Transfer hua</th><th class="n">Baaki</th><th></th></tr></thead><tbody>' +
+      (u.months.map(function (m) { return '<tr><td>' + esc(P.monthName(m.m)) + '</td><td class="n ' + (m.profit < 0 ? 'bad' : '') + '">' + inr(m.profit) + '</td><td class="n">' + nf(m.pct) + '%</td><td class="n">' + inr(m.due) + '</td><td class="n">' + inr(m.moved) + '</td><td class="n"><b>' + inr(m.pending) + '</b></td><td>' + (m.pending > 0.004 ? '<button class="btn sm sec" data-act="efform" data-k="in" data-m="' + esc(m.m) + '" data-amt="' + m.pending + '">Transfer likhein</button>' : '') + '</td></tr>'; }).join('') || '<tr><td colspan="7" class="mu">Abhi koi mahina nahi.</td></tr>') + '</tbody></table></div>';
+    h += '<div class="card scroll"><h3>Fund ka poora record (naya upar)</h3><table><thead><tr><th>Tarikh</th><th>Kya hua</th><th>Kaise</th><th>Note / karan</th><th class="n">Rakam</th><th></th></tr></thead><tbody>' +
+      (D.entries.map(function (x) { return '<tr><td>' + esc(P.dd(x.date)) + '</td><td>' + (x.kind === 'in' ? 'Fund me jama (' + esc(P.monthName(x.forMonth)) + ' ka profit)' : 'Fund se nikaala') + '</td><td>' + esc(x.mode) + '</td><td>' + esc(x.note) + '</td><td class="n ' + (x.kind === 'in' ? 'good' : 'bad') + '">' + (x.kind === 'in' ? '+ ' : '− ') + inr(x.amount) + '</td><td><button class="link danger" data-act="efdel" data-id="' + esc(x.id) + '">Hatayein</button></td></tr>'; }).join('') || '<tr><td colspan="6" class="mu">Abhi koi entry nahi.</td></tr>') + '</tbody></table></div>';
+    h += '<div class="note xs">Paisa kaise transfer karein: (1) company ke bank me ek alag "Emergency Fund" khata / FD rakhein, (2) mahine ka hisaab final hone par upar ki table ka "Fund ka hissa" us khate me bhejein, (3) yahan "Transfer likhein" dabakar record kar dein. Fund se paisa nikalna ho to "Fund se paisa nikalein" me karan ke saath likhein, taki baad me poora hisaab dikhe.</div>';
+    return h;
+  };
+  KA.efform = function (b) { var k = b.dataset.k, u = S.ef.data && S.ef.data.sum; S.ef.form = k ? { kind: k, amount: b.dataset.amt || '', date: vsToday(), mode: 'bank', forMonth: b.dataset.m || (u && u.months[0] ? (u.months.filter(function (m) { return m.pending > 0.004; })[0] || u.months[0]).m : ''), note: '' } : null; if (k === 'in' && !b.dataset.amt && u) { var mm = u.months.filter(function (m) { return m.m === S.ef.form.forMonth; })[0]; if (mm && mm.pending > 0) S.ef.form.amount = mm.pending; } render(); };
+  KA.efsave = async function (b) {
+    var f = S.ef.form, m = $('#efmsg'); if (!f) return; if (!(+f.amount > 0)) { m.textContent = 'Rakam likhein'; return; } if (f.kind === 'out' && !String(f.note || '').trim()) { m.textContent = 'Karan likhna zaroori hai'; return; }
+    b.disabled = true;
+    try { var r = await api('POST', '/api/admin/efund-save', { kind: f.kind, amount: f.amount, date: f.date, mode: f.mode, note: f.note, forMonth: f.kind === 'in' ? f.forMonth : '' }); S.ef.form = null; S.ef.loaded = false; S.ef.data = null; P.toast('\u2713 Save ho gaya. Fund me ab: ' + inr(r.sum.balance)); render(); }
+    catch (e) { b.disabled = false; m.textContent = e.message || String(e); }
+  };
+  KA.efdel = async function (b) { if (!window.confirm('Ye entry hata dein? Fund ka balance dobara ginega.')) return; await api('POST', '/api/admin/efund-del', { id: b.dataset.id }); S.ef.loaded = false; S.ef.data = null; P.toast('Entry hata di'); render(); };
+  KA.xefund = function () {
+    var D = S.ef.data; if (!D) return; var u = D.sum;
+    var a = [['Mahina', 'Net profit', 'Fund %', 'Fund ka hissa', 'Transfer hua', 'Baaki']]; u.months.forEach(function (m) { a.push([m.m, m.profit, m.pct, m.due, m.moved, m.pending]); });
+    var b = [['Tarikh', 'Kya hua', 'Kis mahine ka profit', 'Kaise', 'Note / karan', 'Rakam (+ jama / - nikala)']]; D.entries.slice().reverse().forEach(function (x) { b.push([x.date, x.kind === 'in' ? 'Fund me jama' : 'Fund se nikaala', x.forMonth || '', x.mode, x.note, x.kind === 'in' ? x.amount : -x.amount]); });
+    xbook([{ name: 'Fund mahine-wise', rows: a, title: 'Emergency Fund - mahine-wise', total: false }, { name: 'Fund record', rows: b, title: 'Emergency Fund - record (bacha ' + u.balance + ')', total: false }], 'A2Z-emergency-fund');
+  };
+
   /* ---------- Marketing Diary: kis se mile, kya baat hui, kharcha (bill ke saath), natija, agli mulakat ---------- */
   var VRES = { interested: 'Interested (dilchaspi hai)', quote: 'Rate / quotation bheja', follow: 'Dobara milna hai', won: 'Kaam mil gaya', lost: 'Kaam nahi mila', pending: 'Abhi kuch tay nahi' };
   var VPUR = { newlead: 'Naya client / party', followup: 'Purani party se follow-up', payment: 'Payment / bill ki baat', agreement: 'Agreement / rate ki baat', site: 'Site dekhna', other: 'Anya' };
@@ -593,10 +663,11 @@
     var r = await api('POST', '/api/admin/mach-save', body); S.mach.f = { id: '', partyId: x.partyId, ruleId: x.ruleId, date: x.date, inT: '', outT: '', qty: '', vehNo: x.vehNo, note: '' };
     await load(); P.toast('Entry save: ' + inr(r.entry.amount));
   };
-  document.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; } if (t.dataset && t.dataset.vs && t.tagName !== 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (/^(travel|breakfast|lunch|dinner|other)$/.test(t.dataset.vs)) { var vt = document.getElementById('vTot'); if (vt) vt.textContent = inr(vsTotal(S.vs.f)); } return; } if (t.dataset && t.dataset.vsq === 'q') { return; } });
+  document.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.eff) { if (S.ef.form) S.ef.form[t.dataset.eff] = t.value; return; } if (t.dataset && t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; } if (t.dataset && t.dataset.vs && t.tagName !== 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (/^(travel|breakfast|lunch|dinner|other)$/.test(t.dataset.vs)) { var vt = document.getElementById('vTot'); if (vt) vt.textContent = inr(vsTotal(S.vs.f)); } return; } if (t.dataset && t.dataset.vsq === 'q') { return; } });
   document.addEventListener('change', function (e) { var t = e.target; if (!t.dataset) return;
     if (t.dataset.gstm !== undefined) { S.gstM = t.value; render(); return; }
     if (t.dataset.ma === 'user') { S.ma.data = null; S.ma.form = null; S.ma.loaded = false; maLoad(t.value); render(); return; }
+    if (t.dataset.eff) { if (S.ef.form) S.ef.form[t.dataset.eff] = t.value; return; }
     if (t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; }
     if (t.dataset.vs && t.tagName === 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (t.dataset.vs === 'partyId') render(); return; }
     if (t.dataset.vs) { S.vs.f[t.dataset.vs] = t.type === 'checkbox' ? t.checked : t.value; return; }
@@ -1059,7 +1130,7 @@
     var h = '<h2>Overtime / Bonus / Extra payment</h2><div class="note">Yahan candidate ko is mahine ka overtime, bonus, chhutti ka paisa ya koi extra likhein. Overtime ki rakam apne-aap banti hai: ghante x (pay rate / mahine ke din / 8) x ' + esc((d.settings && d.settings.otMult) || 2) + ' (Settings me guna badal sakte hain). Ye rakam Wage Register aur Wage Slip me judti hai. "Party se bhi lein" me wo rakam likhein jo party se alag se maangni hai, wo us party ke GST invoice me judegi.</div>';
     h += '<div class="card"><form data-form="extra" class="grid">' + sel('candId', 'Candidate', cs.map(function (c) { return [c.id, c.serial + ' - ' + c.name + ' (' + c.trade + ')']; }), '') + sel('kind', 'Kis cheez ka', Object.keys(XKIND).map(function (k) { return [k, XKIND[k]]; }), 'ot') + fld('hours', 'Overtime ghante (sirf overtime me)', '', { type: 'number', step: 'any', min: 0 }) + fld('amount', 'Rakam ₹ (overtime me khali chhodein)', '', { type: 'number', step: 'any', min: 0 }) + fld('billAmt', 'Party se bhi lein ₹ (overtime me khali chhodein to party ke tarike se apne-aap)', '', { type: 'number', step: 'any', min: 0 }) + fld('note', 'Note', '', {}) + '<div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Jodein (' + esc(P.monthName(S.month)) + ')</button></form></div>';
     var rows = (d.extras || []).map(function (x) { var c = by[x.candId] || {}; return '<tr><td>' + esc(c.name || '-') + '</td><td>' + esc(XKIND[x.kind] || x.kind) + (x.kind === 'ot' ? ' (' + esc(x.hours) + ' ghante)' : '') + '</td><td class="n">' + inr(x.amount) + '</td><td class="n">' + (x.billAmt ? inr(x.billAmt) : '-') + '</td><td>' + esc(x.note) + '</td><td><button class="btn sec sm" data-act="exdel" data-id="' + esc(x.id) + '">Hatayein</button></td></tr>'; }).join('');
-    return h + '<div class="card"><b>' + esc(P.monthName(S.month)) + ' ki entries</b><div class="tw"><table><thead><tr><th>Naam</th><th>Kya</th><th class="n">Candidate ko</th><th class="n">Party se</th><th>Note</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="6" class="mu">Abhi koi entry nahi</td></tr>') + '</tbody></table></div></div>';
+    return h + '<div class="row"><button class="btn sec" data-act="xext">Excel (is mahine ki entries)</button></div><div class="card"><b>' + esc(P.monthName(S.month)) + ' ki entries</b><div class="tw"><table><thead><tr><th>Naam</th><th>Kya</th><th class="n">Candidate ko</th><th class="n">Party se</th><th>Note</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="6" class="mu">Abhi koi entry nahi</td></tr>') + '</tbody></table></div></div>';
   };
 
   /* ---------- Registers: muster roll / wage register / wage slip ---------- */
@@ -1112,7 +1183,7 @@
     });
     h += '</tbody></table></div>';
     var pr = payRows();
-    h += '<div class="row between"><h3>Kise kitna chukaya gaya (' + P.monthName(S.month) + ')</h3></div><div class="note">Advance pehle hi ghat chuka hai. Yahan wo rakam hai jo asli me di gayi (cash / UPI / bank). Rakam dene par "Chukaya" dabayein.</div><div class="card scroll"><table><thead><tr><th>Kisko</th><th class="n">Dena tha (advance ke baad)</th><th class="n">Chukaya</th><th class="n">Baaki</th><th></th></tr></thead><tbody>' +
+    h += '<div class="row between"><h3>Kise kitna chukaya gaya (' + P.monthName(S.month) + ')</h3><button class="btn sec" data-act="xpaid">Excel</button></div><div class="note">Advance pehle hi ghat chuka hai. Yahan wo rakam hai jo asli me di gayi (cash / UPI / bank). Rakam dene par "Chukaya" dabayein.</div><div class="card scroll"><table><thead><tr><th>Kisko</th><th class="n">Dena tha (advance ke baad)</th><th class="n">Chukaya</th><th class="n">Baaki</th><th></th></tr></thead><tbody>' +
       (pr.map(function (x) { return '<tr><td><b>' + esc(x.name) + '</b><div class="xs mu">' + esc(x.sub) + '</div></td><td class="n">' + inr(x.due) + '</td><td class="n">' + inr(x.paid) + '</td><td class="n">' + (x.left > 0.004 ? '<b>' + inr(x.left) + '</b>' : x.left < -0.004 ? '<span class="bad">' + inr(x.left) + ' (zyada)</span>' : '<span class="pill good">Poora chukaya</span>') + '</td><td>' + (x.left > 0.004 ? '<button class="btn sm" data-act="panel" data-k="pay" data-id="' + esc(x.key) + '">Chukaya</button>' : '') + '</td></tr>'; }).join('') || '<tr><td colspan="5" class="mu">Is mahine abhi kisi ko kuch dena nahi bana. Hazri approve karein.</td></tr>') + '</tbody></table></div>' +
       '<h3>Chukaye gaye payments (' + P.monthName(S.month) + ')</h3><div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Kisko</th><th>Tareeka</th><th>Note</th><th class="n">Rakam</th><th></th></tr></thead><tbody>' +
       (S.data.payments.map(function (p) { return '<tr><td>' + P.dd(p.date) + '</td><td>' + esc(payName(p)) + '</td><td>' + esc(MODE[p.mode] || p.mode) + '</td><td>' + esc(p.note) + '</td><td class="n">' + inr(p.amount) + '</td><td><button class="link danger" data-act="del" data-col="payments" data-id="' + p.id + '">Hatayein</button></td></tr>'; }).join('') || '<tr><td colspan="6" class="mu">Is mahine koi payment record nahi.</td></tr>') + '</tbody></table></div>';
@@ -1180,7 +1251,7 @@
     var h = '<div class="cards">';
     h += '<div class="card"><span class="lbl">Pehle: Candidates ko wage</span><span class="kpi">' + inr(f.pay) + '</span><div class="sm mu">' + r.byParty.map(function (p) { return esc(p.name) + ' ' + inr(p.pay); }).join(' · ') + '</div></div>';
     h += '<div class="card"><span class="lbl">Phir: Staff / Supplier ko (GST ke baad)</span><span class="kpi">' + inr(net + fixed) + '</span><div class="sm mu">' + (st.map(function (x) { return esc(x.name) + ' ' + inr(x.net + x.fixed); }).join(' · ') || 'Koi nahi') + '</div></div>';
-    h += '<div class="card"><span class="lbl">Aakhir: Teeno owners me barabar</span><span class="kpi">' + inr(f.distributable) + '</span><div class="sm mu">' + r.owners.map(function (o) { return esc(o.name) + ' ' + inr(o.amount); }).join(' · ') + '</div></div>';
+    h += '<div class="card"><span class="lbl">Aakhir: Teeno owners me barabar</span><span class="kpi">' + inr(f.ownersNet) + '</span><div class="sm mu">(Net profit ' + inr(f.distributable) + ' − Emergency fund ' + inr(f.emergency) + ')</div><div class="sm mu">' + r.owners.map(function (o) { return esc(o.name) + ' ' + inr(o.amount); }).join(' · ') + '</div></div>';
     return h + '</div>';
   }
 
@@ -1207,7 +1278,7 @@
       row('Company ka kul bill', inr(f.bill)) + row('− Candidates ko wage', inr(f.pay)) + row('= Margin', inr(f.margin), 'tot') + row('+ Company ka commission (' + r.settings.billPct + '% of bill)', inr(f.bonus)) + row('= Pool', inr(f.pool), 'tot') +
       row('− Staff / supplier ka commission', inr(f.staffCommission)) + row('= Firm ka hissa', inr(f.firmShare), 'tot') + row('− GST firm ke hisse par (' + r.settings.gstFirmPct + '%)', inr(f.gstOnFirm)) +
       row('− Site supervisor ki fixed payment', inr(f.fixedPay)) + row('− Office staff ki salary', inr(f.officeSalaries)) + row('− Anya kharch', inr(f.otherExpenses)) + ((f.machineCharges || 0) ? row('− Party ki machine / gaadi ka charge', inr(f.machineCharges)) : '') +
-      row('= Teeno me baantne ke liye bacha', inr(f.distributable), 'tot') + '</tbody></table></div>' +
+      row('= Net profit (owners ka)', inr(f.distributable), 'tot') + row('− Emergency fund (' + f.emergencyPct + '% of net profit)', inr(f.emergency)) + row('= Teeno me baantne ke liye bacha', inr(f.ownersNet), 'tot') + '</tbody></table></div>' +
       '<p class="sm mu">Staff ke commission par kata GST (' + inr(f.gstOnStaff) + ') + firm ke hisse par GST (' + inr(f.gstOnFirm) + ') = kul GST ' + inr(f.gstTotal) + ' (pool ka ' + r.settings.gstPct + '%). Sarkar ko jama karne se pehle CA se jaanch lein.</p></div>';
     h += '<div class="card"><h3>Hissa (barabar = sabke liye 1)</h3><form data-form="partners" class="grid">' + d.partners.map(function (p, i) { return '<input type="hidden" name="id' + i + '" value="' + esc(p.id) + '">' + fld('name' + i, 'Naam', p.name) + fld('role' + i, 'Pad', p.role) + fld('phone' + i, 'Mobile', p.phone, { type: 'tel' }) + fld('share' + i, 'Hissa', p.share, { type: 'number', step: 'any', min: 0 }); }).join('') + '<button class="btn" type="submit">Save</button></form></div>';
     h += '<div class="card"><div class="row between"><h3>Is mahine ke kharch</h3><button class="btn sm" data-act="panel" data-k="expense">+ Kharch</button></div><div class="scroll"><table><tbody>' +
@@ -1234,7 +1305,7 @@
     return '<h2>Settings</h2><div class="card"><h3>Hisaab ke default (party ya staff ke andar alag bhi rakh sakte hain)</h3><form data-form="settings" class="grid">' +
       fld('commissionPct', 'Default commission % (sirf "Percent" option wale staff ke liye)', s.commissionPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('gstPct', 'Staff ke commission par GST % (kata jata hai)', s.gstPct, { type: 'number', step: 'any', min: 0, max: 100 }) +
       fld('billPct', 'Company jo commission deti hai (% of bill)', s.billPct, { type: 'number', step: 'any', min: 0, max: 100 }) + sel('perDay', 'Rate kaise tay hote hain', [['1', 'Per-din rate (\u20b9/din) - mistri 1000/din jaise'], ['0', 'Mahine ka rate (\u00f7 mahine ke din)']], s.perDay ? '1' : '0') + fld('basisDays', 'Ek mahine ke din (rate ka hisaab)', s.basisDays, { type: 'number', min: 1, max: 31 }) +
-      fld('gstFirmPct', 'Firm ke hisse par GST %', s.gstFirmPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('payDays', 'Company ko payment ke din (mahine ke ant se)', s.payDays, { type: 'number', min: 0, max: 180 }) + fld('minWageDay', 'Minimum mazdoori Rs/din (0 = jaanch band; isse kam rate par chetavani aayegi)', s.minWageDay || 0, { type: 'number', min: 0, max: 100000 }) + fld('staffPastDays', 'Staff pichle kitne din ki hazri likh sakta hai (0 = sirf aaj; purani tarikh ginti me nahi aayegi)', s.staffPastDays || 0, { type: 'number', min: 0, max: 366 }) + fld('otMult', 'Overtime guna (2 = double rate)', s.otMult || 2, { type: 'number', step: 'any', min: 1, max: 5 }) + '<button class="btn" type="submit">Save</button></form></div>' +
+      fld('gstFirmPct', 'Firm ke hisse par GST %', s.gstFirmPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('emergencyPct', 'Emergency fund % (net profit ka, kharch aur GST ke baad)', s.emergencyPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('payDays', 'Company ko payment ke din (mahine ke ant se)', s.payDays, { type: 'number', min: 0, max: 180 }) + fld('minWageDay', 'Minimum mazdoori Rs/din (0 = jaanch band; isse kam rate par chetavani aayegi)', s.minWageDay || 0, { type: 'number', min: 0, max: 100000 }) + fld('staffPastDays', 'Staff pichle kitne din ki hazri likh sakta hai (0 = sirf aaj; purani tarikh ginti me nahi aayegi)', s.staffPastDays || 0, { type: 'number', min: 0, max: 366 }) + fld('otMult', 'Overtime guna (2 = double rate)', s.otMult || 2, { type: 'number', step: 'any', min: 1, max: 5 }) + '<button class="btn" type="submit">Save</button></form></div>' +
       '<div class="card"><h3>OTP ki email badlein</h3><form data-form="contact" class="grid">' + fld('email', 'Nayi email', '', { type: 'email', req: 1 }) + '<label>Abhi ka password<input name="pass" type="password" required autocomplete="current-password"></label><button class="btn" type="submit">Badlein</button></form></div>' +
       '<div class="card"><h3>Password badlein</h3><form data-form="password" class="grid"><label>Purana password<input name="old" type="password" required autocomplete="current-password"></label><label>Naya password (10+ akshar, akshar + ank)<input name="pass" type="password" required autocomplete="new-password"></label><button class="btn" type="submit">Badlein</button></form><div class="msg" id="msg" role="alert"></div></div>' +
       '<div class="card"><h3>Backup</h3><p class="sm mu">Poora data ek file me. Har hafte download karke surakshit rakhein.</p><div><button class="btn sec" data-act="backup">Backup download</button></div></div>' +
@@ -1590,7 +1661,7 @@
     var pt = [['Party', 'Candidates', 'Din', 'Bill', 'Wage', 'Margin', 'Company %', 'Pool', 'Milna chahiye', 'Mil chuka', 'Baaki']].concat(r.byParty.map(function (p) { return [p.name, p.headcount, p.days, p.bill, p.pay, p.margin, p.bonus, p.pool, p.receivable, p.received, p.due]; }));
     var ord = [['Kram', 'Kisko', 'Rakam']].concat([[1, 'Candidates ko wage (kul)', f.pay]], r.byParty.map(function (p) { return ['', '   ' + p.name, p.pay]; }),
       [[2, 'Staff / Supplier ko (GST ke baad + fixed)', r.byStaff.reduce(function (a, x) { return a + x.net + x.fixed; }, 0)]], r.byStaff.map(function (x) { return ['', '   ' + x.name, x.net + x.fixed]; }),
-      [[3, 'Teeno owners me barabar', f.distributable]], r.owners.map(function (o) { return ['', '   ' + o.name, o.amount]; }));
+      [[3, 'Emergency fund (' + f.emergencyPct + '% net profit)', f.emergency], [4, 'Teeno owners me barabar', f.ownersNet]], r.owners.map(function (o) { return ['', '   ' + o.name, o.amount]; }));
     return [
       { name: 'Hazri (roz)', rows: hz.rows, widths: hz.w },
       { name: 'Party din-wise ginti', rows: hz.cnt, widths: [22].concat(dayHead(n).map(function () { return 4; }), [18]) },
@@ -1630,7 +1701,7 @@
   function ownersRows() {
     var r = S.data.report, f = r.firm;
     return [['Hisaab', 'Rakam'], ['Company ka kul bill', f.bill], ['Candidates ko wage', f.pay], ['Margin', f.margin], ['Company ka commission', f.bonus], ['Pool', f.pool], ['Staff / supplier ka commission', f.staffCommission], ['Firm ka hissa', f.firmShare],
-      ['GST firm ke hisse par', f.gstOnFirm], ['Site supervisor fixed', f.fixedPay], ['Office salary', f.officeSalaries], ['Anya kharch', f.otherExpenses], ['Teeno me baantne ke liye bacha', f.distributable]]
+      ['GST firm ke hisse par', f.gstOnFirm], ['Site supervisor fixed', f.fixedPay], ['Office salary', f.officeSalaries], ['Anya kharch', f.otherExpenses], ['Net profit', f.distributable], ['Emergency fund (' + f.emergencyPct + '%)', f.emergency], ['Teeno me baantne ke liye bacha', f.ownersNet]]
       .concat(r.owners.map(function (o) { return [o.name + ' (' + o.role + ')', o.amount]; }));
   }
   /* Standard company format: har sheet par company naam, heading, period, total aur signature */
@@ -1682,6 +1753,7 @@
     olneftxls: function () { var f = olFile(); if (!f.list.length) { P.toast('Koi sahi bank detail wala candidate nahi chuna'); return; } xbook([{ name: 'NEFT file', rows: f.rows, widths: [8, 30, 24, 14, 14, 14, 22], title: 'NEFT Bulk Payment (' + S.month + ')', total: false }], 'neft-bulk'); },
     olneftpaid: async function () { var rows = olChosen(true); if (!rows.length) return; if (!confirm(rows.length + ' candidate ka paisa bank se chala gaya hai? Tabhi OK dabayein. Ye sabke saamne "Chukaya" likh dega.')) return; await olMark(rows, 'bank', 'NEFT ' + S.data.today); },
     khrefresh: async function () { await khataLoad(); P.toast('Taza ho gaya'); },
+    xkh: function (b) { var d = S.khata.d; if (!d) return; window.A2ZKhata.sheets(d); var sh = window.A2ZKhata.parts[b.dataset.k]; if (sh) xbook([sh], 'khata-' + b.dataset.k); },
     xkhata: function () { if (!S.khata.d) { P.toast('Pehle khata khulne dein'); return; } xbook(window.A2ZKhata.sheets(S.khata.d), 'khata'); },
     mrefresh: async function () { await masterLoad(); P.toast('Taza ho gaya'); },
     mtype: function (b) { S.master.st.type = b.dataset.id; S.master.st.page = 0; render(); },

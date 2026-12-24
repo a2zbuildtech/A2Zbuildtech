@@ -23,7 +23,8 @@
  *   GST on firm share = firm share x firm GST %
  *   owners' profit    = firm share - firm GST - supervisor fixed pay
  *                       - office salaries - other expenses
- *   each owner        = owners' profit x share weight / total weights
+ *   emergency fund    = owners' profit x emergencyPct % (default 30, only when profit > 0)
+ *   each owner        = (owners' profit - emergency fund) x share weight / total weights
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) { module.exports = factory(); }
@@ -31,7 +32,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var DEFAULTS = { commissionPct: 40, gstPct: 18, billPct: 5, basisDays: 26, gstFirmPct: 18, payDays: 15, perDay: 0 };
+  var DEFAULTS = { commissionPct: 40, gstPct: 18, billPct: 5, basisDays: 26, gstFirmPct: 18, payDays: 15, perDay: 0, emergencyPct: 30 };
 
   function num(x, d) { x = parseFloat(x); return isFinite(x) ? x : (d == null ? 0 : d); }
   function nn(x, d) { x = num(x, d); return x < 0 ? 0 : x; }
@@ -84,7 +85,7 @@
     var month = inp.month;
     if (!validMonth(month)) throw new Error('month must look like 2026-11');
     var S = Object.assign({}, DEFAULTS, inp.settings || {});
-    ['commissionPct', 'gstPct', 'billPct', 'gstFirmPct'].forEach(function (k) { S[k] = Math.min(nn(S[k], DEFAULTS[k]), 100); });
+    ['commissionPct', 'gstPct', 'billPct', 'gstFirmPct', 'emergencyPct'].forEach(function (k) { S[k] = Math.min(nn(S[k], DEFAULTS[k]), 100); });
     S.basisDays = nn(S.basisDays, 26) > 0 ? nn(S.basisDays, 26) : 26;
     S.payDays = Math.floor(nn(S.payDays, 15));
     var parties = inp.parties || [], staff = inp.staff || [], cands = inp.candidates || [];
@@ -221,13 +222,15 @@
     var other = sum(mex.filter(function (e) { return e.category !== 'office'; }), function (e) { return nn(e.amount); });
     var machineTotal = sum(byParty, function (p) { return p.machine; });   // party ki machine / gaadi ka kharcha hamare hisse se jata hai (staff ka commission nahi ghatta)
     var distributable = r2(firmShare - gstFirm - fixedPay - office - other - machineTotal);
-    var shares = splitByWeight(distributable, partners.map(function (p) { return has(p.share) ? p.share : 1; }));
+    /* emergency fund: net profit (sab kharch + GST ke baad) ka emergencyPct %. Ghata ho to fund me kuch nahi jata. */
+    var emergency = distributable > 0 ? r2(distributable * S.emergencyPct / 100) : 0, ownersNet = r2(distributable - emergency);
+    var shares = splitByWeight(ownersNet, partners.map(function (p) { return has(p.share) ? p.share : 1; }));
     var firm = {
       bill: sum(lines, function (l) { return l.bill; }), pay: sum(lines, function (l) { return l.pay; }),
       margin: sum(lines, function (l) { return l.margin; }), bonus: sum(lines, function (l) { return l.bonus; }),
       pool: pool, staffCommission: staffComm, gstOnStaff: gstStaff, staffNet: sum(lines, function (l) { return l.net; }),
       firmShare: firmShare, gstOnFirm: gstFirm, gstTotal: r2(gstStaff + gstFirm),
-      fixedPay: fixedPay, officeSalaries: office, otherExpenses: other, machineCharges: machineTotal, distributable: distributable
+      fixedPay: fixedPay, officeSalaries: office, otherExpenses: other, machineCharges: machineTotal, distributable: distributable, emergencyPct: S.emergencyPct, emergency: emergency, ownersNet: ownersNet
     };
     var owners = partners.map(function (p, i) {
       return { id: p.id, name: p.name, role: p.role || '', phone: p.phone || '', share: has(p.share) ? nn(p.share) : 1, amount: shares[i] };
