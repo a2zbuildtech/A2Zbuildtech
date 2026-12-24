@@ -200,6 +200,8 @@
     h += '<div class="note">Staff roz ka kaam yahan likhta hai. Aap dekh sakte hain, badal sakte hain aur "Jawab" likh sakte hain (staff ko dikhega). Rate aur munafa sirf aapko dikhte hain.</div>';
     h += '<div class="grid"><label>Party<select data-wf="party">' + opts(c.parties.map(function (p) { return [p.id, p.name]; }), st.af.party, 'Sabhi party') + '</select></label><label>Kaam ka prakar<select data-wf="cat">' + opts(catOpts(), st.af.cat, 'Sabhi') + '</select></label></div>';
     var t = logs.reduce(function (a, l) { a.v += l.value; a.c += l.cost; a.p += l.profit; a.n += l.people; if (!l.status) a.w++; if (!l.rate || (l.labour || []).some(function (x) { return !x.rate; })) a.nr++; return a; }, { v: 0, c: 0, p: 0, n: 0, w: 0, nr: 0 });
+    var z0 = W.host.fixlab ? logs.filter(function (l) { return (l.labour || []).some(function (x) { return !(Number(x.rate) > 0); }); }).length : 0;
+    if (z0) h += '<div class="note warn">' + z0 + ' entry me labour ka rate <b>0</b> save ho gaya hai, isliye unka labour kharch \u20b90 dikh raha hai. <button class="btn sm" data-wact="fixlab">Rate theek karein</button></div>';
     h += '<div class="grid"><div class="card"><span class="xs mu">Kaam ki keemat</span><b>' + inr(t.v) + '</b></div><div class="card"><span class="xs mu">Labour kharch</span><b>' + inr(t.c) + '</b></div><div class="card"><span class="xs mu">Munafa</span><b class="' + (t.p >= 0 ? 'good' : 'bad') + '">' + inr(t.p) + '</b></div><div class="card"><span class="xs mu">Labour (kul din)</span><b>' + t.n + '</b></div><div class="card"><span class="xs mu">Aapke dekhne baaki</span><b>' + t.w + '</b></div></div>';
     h += W.dayBox(c, d.worklogs || []);
     if (t.nr) h += '<div class="note warn">' + t.nr + ' entry me kaam ya labour ka rate tay nahi tha (0). Neeche "Kaam / labour ki list" me rate bharein, phir us entry ko "Dekhein / badlein" me "Aaj ke rate lagayein" tick karke save karein.</div>';
@@ -393,6 +395,7 @@
     },
     wtk: function () { wtkCount(); },
     wtkall: function (b) { document.querySelectorAll('[data-wact=wtk]').forEach(function (x) { x.checked = b.checked; }); wtkCount(); },
+    fixlab: async function () { await W.host.fixlab(); },
     wok: async function (b) { var ids = W._rq && W._rq[b.dataset.gi]; if (!ids) return; await W.host.review({ ids: ids, status: 'ok', remark: '' }, ids.length + ' entry Theek hai'); },
     wsud: async function (b) {
       var ids = W._rq && W._rq[b.dataset.gi], inp = document.querySelector('[data-wrem="' + b.dataset.gi + '"]'), rm = inp ? inp.value.trim() : '';

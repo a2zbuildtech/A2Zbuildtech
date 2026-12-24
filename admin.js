@@ -711,7 +711,7 @@
         var d = S.data, cat = d.catalog || [], sites = [], seen = {}, teams = {};
         (d.worklogs || []).forEach(function (l) { var k = (l.partyId + '|' + l.site).toLowerCase(); if (!seen[k]) { seen[k] = 1; sites.push({ partyId: l.partyId, site: l.site }); } if (!teams[String(l.team).toLowerCase()]) teams[String(l.team).toLowerCase()] = l.team; });
         return { cats: d.workcats || [], parties: d.parties.filter(function (p) { return p.model !== 'labour'; }), works: cat.filter(function (x) { return x.kind === 'work'; }), labour: cat.filter(function (x) { return x.kind === 'labour'; }), sites: sites, teams: Object.keys(teams).map(function (k) { return teams[k]; }), today: d.today, catalog: cat, staff: d.staff,
-          rateOf: function (wid, pid) { var p = d.parties.filter(function (x) { return x.id === pid; })[0], o = (p && p.workRates || []).filter(function (r) { return r.workId === wid; })[0], w = cat.filter(function (x) { return x.id === wid; })[0]; return o ? +o.rate || 0 : (w ? +w.rate || 0 : 0); },
+          rateOf: function (wid, pid) { var p = d.parties.filter(function (x) { return x.id === pid; })[0], o = (p && p.workRates || []).filter(function (r) { return r.workId === wid; })[0], w = cat.filter(function (x) { return x.id === wid; })[0]; return o && +o.rate > 0 ? +o.rate : (w ? +w.rate || 0 : 0); },
           preset: function () { return null; },
           lrate: function (id, pid) { var p = d.parties.filter(function (x) { return x.id === pid; })[0], o = (p && p.labourRates || []).filter(function (r) { return r.labourId === id; })[0], w = cat.filter(function (x) { return x.id === id; })[0]; return o ? +o.rate || 0 : (w ? +w.rate || 0 : 0); } };
       },
@@ -720,6 +720,7 @@
       call: function (path, body) { return api('POST', '/api/admin/' + path, body); },
       save: async function (p) { await api('POST', '/api/admin/work-save', p); await load(); P.toast('\u2713 Save ho gaya'); },
       del: async function (id) { await api('POST', '/api/admin/work-del', { id: id }); await load(); P.toast('Entry hata di'); },
+      fixlab: async function () { var r = await api('POST', '/api/admin/work-fixlab', {}); await load(); P.toast(r.fixed ? '\u2713 ' + r.fixed + ' entry ka labour rate theek hua' : 'Koi entry theek karne layak nahi mili'); },
       review: async function (o, msg) { await api('POST', '/api/admin/work-review', o); await load(); P.toast('\u2713 ' + msg); },
       xlsx: function (sheets, name) { xbook(sheets, name); },
       excel: function (logs) { if (!logs.length) { P.toast('Is mahine koi kaam darj nahi'); return; } xbook(window.A2ZWork.sheets(logs, window.A2ZWork.host.ctx()), 'A2Z-daily-kaam'); },
