@@ -154,3 +154,6 @@ body.busy{cursor:progress}
 .agr-note{margin-top:12px}
 .msg.ok{color:var(--ok)}
 .inv-cx{border:2px solid #c0392b;color:#c0392b;padding:6px 10px;margin-bottom:8px;text-align:center}
+
+.tagline{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-family:'Barlow Condensed',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;font-size:15px;color:var(--ac,#f47b3d)}
+.tagline span{font-family:inherit;text-transform:none;letter-spacing:0;color:var(--mu)}

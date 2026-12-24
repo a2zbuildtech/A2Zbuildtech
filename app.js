@@ -114,7 +114,7 @@ function head(t,hi,sub){return '<div style="display:grid;gap:8px"><h2>'+esc(t)+(
 function contactCell(){var s=DB.settings;return (s.phone||s.email)?esc([s.phone,s.email].filter(Boolean).join(' · ')):'Add in Admin → Account'}
 
 V.home=function(){
-  return '<section class="hero"><div style="display:grid;gap:14px"><h1>Civil and mechanical work, with manpower, priced before the first brick.</h1>'+
+  return '<section class="hero"><div style="display:grid;gap:14px"><div class="tagline"><b>Right Hands. Right Work.</b><span lang="hi">हर काम को सही हाथ, हर हाथ को काम</span></div><h1>Civil and mechanical work, with manpower, priced before the first brick.</h1>'+
   '<p>सिविल व मैकेनिकल कार्य और मैनपावर सप्लाई। पहले हिसाब, फिर काम। Estimate your quantities, check labour rates and see our terms before you call us.</p>'+
   '<div class="row"><a class="btn" href="#calculators">Estimate your work</a><a class="btn sec" href="#contact">Request a quote</a></div></div>'+
   '<div class="tb"><div><small>Firm</small>A2Z Build Tech</div><div><small>Business</small>All type manpower supplier, civil and mechanical works</div><div><small>Address</small>Vivek Nagar, Ward No. 19, Maihar, MP – 485771</div><div><small>Contact</small>'+contactCell()+'</div></div></section>'+
