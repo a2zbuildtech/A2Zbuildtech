@@ -1281,7 +1281,7 @@
       row('= Net profit (owners ka)', inr(f.distributable), 'tot') + row('− Emergency fund (' + f.emergencyPct + '% of net profit)', inr(f.emergency)) + row('= Teeno me baantne ke liye bacha', inr(f.ownersNet), 'tot') + '</tbody></table></div>' +
       '<p class="sm mu">Staff ke commission par kata GST (' + inr(f.gstOnStaff) + ') + firm ke hisse par GST (' + inr(f.gstOnFirm) + ') = kul GST ' + inr(f.gstTotal) + ' (pool ka ' + r.settings.gstPct + '%). Sarkar ko jama karne se pehle CA se jaanch lein.</p></div>';
     h += '<div class="card"><h3>Hissa (barabar = sabke liye 1)</h3><form data-form="partners" class="grid">' + d.partners.map(function (p, i) { return '<input type="hidden" name="id' + i + '" value="' + esc(p.id) + '">' + fld('name' + i, 'Naam', p.name) + fld('role' + i, 'Pad', p.role) + fld('phone' + i, 'Mobile', p.phone, { type: 'tel' }) + fld('share' + i, 'Hissa', p.share, { type: 'number', step: 'any', min: 0 }); }).join('') + '<button class="btn" type="submit">Save</button></form></div>';
-    h += '<div class="card"><div class="row between"><h3>Is mahine ke kharch</h3><button class="btn sm" data-act="panel" data-k="expense">+ Kharch</button></div><div class="scroll"><table><tbody>' +
+    h += '<div class="card"><div class="row between"><h3>Is mahine ke kharch</h3><div class="row"><button class="btn sm sec" data-act="xexp">Excel</button><button class="btn sm" data-act="panel" data-k="expense">+ Kharch</button></div></div><div class="scroll"><table><tbody>' +
       (d.expenses.map(function (e) { return '<tr><td>' + (e.category === 'office' ? 'Office salary' : 'Anya') + '</td><td>' + esc(e.label) + '</td><td class="n">' + inr(e.amount) + '</td><td><button class="link danger" data-act="del" data-col="expenses" data-id="' + e.id + '">Hatayein</button></td></tr>'; }).join('') || '<tr><td class="mu">Koi kharch nahi daala</td></tr>') + '</tbody></table></div></div>';
     return h;
   };
@@ -1632,7 +1632,42 @@
     if (S.panel) { var el = $('#panel'); if (el && S.panel.fresh) { el.scrollIntoView({ block: 'start' }); S.panel.fresh = false; } }
     if (S.hzKeep != null) { var hs = $('#hzs'); if (hs) hs.scrollLeft = S.hzKeep; S.hzKeep = null; }
     if (keep !== null) { var q = $('#' + keepId); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
+    tblXl();
   }
+
+
+  /* ---------- Har table ke upar Excel button (Duty, Payouts, Owners, Reminder, Emergency Fund): jo table screen par dikhti hai wahi Excel me ---------- */
+  var XL_TABS = { duty: 1, pay: 1, owners: 1, remind: 1, efund: 1 };
+  function tblHead(t) {
+    var card = t.closest('.card'), e = card ? card.querySelector('h2,h3,h4,b') : null, n = t.closest('.scroll') || t;
+    if (!e || (card && card.querySelectorAll('table').length > 1)) { var x = n.previousElementSibling; while (x && !/^H[2-4]$/.test(x.tagName)) x = x.previousElementSibling; if (x) return x.textContent; var y = (card || n).previousElementSibling; while (y && !/^H[2-4]$/.test(y.tagName)) y = y.previousElementSibling; if (y) return y.textContent; }
+    return e ? e.textContent : 'Table';
+  }
+  function tblXl() {
+    if (!XL_TABS[S.tab]) return;
+    var app = $('#app'); if (!app) return; var i = 0;
+    Array.prototype.forEach.call(app.querySelectorAll('table'), function (t) {
+      if (t.closest('#panel') || t.querySelector('input,select')) return;
+      var card = t.closest('.card') || t.parentNode; t.setAttribute('data-xi', i);
+      if (card.querySelector('[data-act^="x"]') && card.querySelectorAll('table').length === 1) { i++; return; }
+      var w = t.closest('.scroll') || t, b = document.createElement('div'); b.className = 'row';
+      b.innerHTML = '<button class="btn sm sec" data-act="xtbl" data-i="' + i + '">Excel (ye table)</button>'; w.parentNode.insertBefore(b, w); i++;
+    });
+  }
+  KA.xexp = function () {
+    var a = [['Prakar', 'Vivaran', 'Rakam']]; (S.data.expenses || []).forEach(function (e) { a.push([e.category === 'office' ? 'Office salary' : 'Anya', e.label, e.amount]); });
+    xbook([{ name: 'Kharch', rows: a, title: 'Is mahine ke kharch (' + P.monthName(S.month) + ')' }], 'A2Z-kharch');
+  };
+  KA.xtbl = function (b) {
+    var t = $('#app table[data-xi="' + b.dataset.i + '"]'); if (!t) return;
+    var num = function (v) { var c = String(v).replace(/[\u20b9,\s]/g, '').replace(/^\u2212/, '-'); return /^-?\d+(\.\d+)?$/.test(c) && c !== '' ? Number(c) : v; };
+    var cols = [], hs = t.querySelectorAll('thead th'); Array.prototype.forEach.call(hs, function (th, k) { if (th.textContent.trim() || !t.querySelector('tbody button')) cols.push(k); });
+    var cleanBtn = function (td) { var c = td.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('button,.link-box'), function (x) { x.remove(); }); return c.textContent.replace(/\s+/g, ' ').trim(); };
+    var rows = hs.length ? [Array.prototype.map.call(hs, function (th, k) { return th.textContent.trim(); }).filter(function (v, k) { return cols.indexOf(k) >= 0; })] : [];
+    Array.prototype.forEach.call(t.querySelectorAll('tbody tr, tfoot tr'), function (tr) { var tds = tr.children, r = [], k = 0; Array.prototype.forEach.call(tds, function (td) { var span = +td.colSpan || 1, v = num(cleanBtn(td)); if (cols.indexOf(k) >= 0 || !hs.length) r.push(v); for (var j = 1; j < span; j++) { k++; if (cols.indexOf(k) >= 0) r.push(''); } k++; }); if (r.some(function (v) { return v !== ''; })) rows.push(r); });
+    var title = tblHead(t).replace(/\s+/g, ' ').trim(), nm = title.replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 28) || 'Table';
+    xbook([{ name: nm, rows: rows, title: title, total: false }], 'A2Z-' + (S.tab) + '-' + nm.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20));
+  };
 
   /* ---------- exports ---------- */
   function exportRows(lines, withPool) {
