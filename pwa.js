@@ -92,8 +92,9 @@
   })();
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   if (standalone) return;
-  function skipped() { try { return localStorage.getItem('a2z_pwa_skip') === '1'; } catch (e) { return false; } }
-  function remember() { try { localStorage.setItem('a2z_pwa_skip', '1'); } catch (e) {} }
+  /* '×' dabane par sirf 1 din ke liye chhupta hai (pehle hamesha ke liye chhup jata tha, isliye uninstall ke baad install patti nahi aati thi) */
+  function skipped() { try { var t = Number(localStorage.getItem('a2z_pwa_skip2')) || 0; return Date.now() - t < 86400000; } catch (e) { return false; } }
+  function remember() { try { localStorage.setItem('a2z_pwa_skip2', String(Date.now())); localStorage.removeItem('a2z_pwa_skip'); } catch (e) {} }
   function bar(text, btnText, onBtn) {
     if (skipped() || document.getElementById('pwabar')) return;
     var d = document.createElement('div'); d.id = 'pwabar'; d.className = 'pwa-bar'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'App install');
@@ -107,7 +108,7 @@
     e.preventDefault(); deferred = e;
     bar('A2Z ko apne phone me app ki tarah rakhein', 'App install karein', function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.then(function () { deferred = null; var b = document.getElementById('pwabar'); if (b) b.remove(); }); });
   });
-  window.addEventListener('appinstalled', function () { var b = document.getElementById('pwabar'); if (b) b.remove(); remember(); });
+  window.addEventListener('appinstalled', function () { var b = document.getElementById('pwabar'); if (b) b.remove(); });
   var ua = navigator.userAgent || '';
   if (/iPhone|iPad|iPod/.test(ua) && /Safari/.test(ua) && !/CriOS|FxiOS/.test(ua)) setTimeout(function () { bar('iPhone me: neeche Share (↑) dabayein, phir "Add to Home Screen"', null); }, 1500);
 })();
