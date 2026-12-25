@@ -198,6 +198,7 @@
     h += todayCard();
     h += '<div class="row"><button class="btn sec" data-act="xall">Sab kuch ek Excel me (is mahine ka)</button></div>';
     if (d.pendingCount) h += '<div class="note warn row between"><span><b>' + d.pendingCount + '</b> cheezein aapke approval ke intezaar me hain (staff registration, candidate, hazri, rate request).</span><button class="btn sm" data-act="tab" data-id="appr">Approvals kholein</button></div>';
+    var z0 = (d.worklogs || []).filter(function (l) { return (l.labour || []).some(function (x) { return !(Number(x.rate) > 0); }); }).length; if (z0) h += '<div class="note warn row between"><span><b>' + z0 + '</b> Daily Kaam entry me labour ka rate 0 hai, isliye munafa galat (zyada) dikh sakta hai.</span><button class="btn sm" data-act="tab" data-id="work">Dekhein</button></div>';
     var pw = (d.worklogs || []).filter(function (l) { return !l.status; }).length; if (pw) h += '<div class="note warn row between"><span><b>' + pw + '</b> Daily Kaam entry aapke review ke intezaar me hain.</span><button class="btn sm" data-act="tab" data-id="work">Review karein</button></div>';
     if (d.pending) h += '<div class="note warn row between"><span><b>' + d.pending + '</b> candidate ki entry verify karna baaki hai (staff ne daali).</span><button class="btn sm" data-act="verifyAll">Sab verify karein</button></div>';
     r.warnings.slice(0, 8).forEach(function (w) { h += '<div class="note warn">' + esc(w.msg) + '</div>'; });
