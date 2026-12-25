@@ -198,6 +198,7 @@
     h += todayCard();
     h += '<div class="row"><button class="btn sec" data-act="xall">Sab kuch ek Excel me (is mahine ka)</button></div>';
     if (d.pendingCount) h += '<div class="note warn row between"><span><b>' + d.pendingCount + '</b> cheezein aapke approval ke intezaar me hain (staff registration, candidate, hazri, rate request).</span><button class="btn sm" data-act="tab" data-id="appr">Approvals kholein</button></div>';
+    h += checkupHtml();
     var z0 = (d.worklogs || []).filter(function (l) { return (l.labour || []).some(function (x) { return !(Number(x.rate) > 0); }); }).length; if (z0) h += '<div class="note warn row between"><span><b>' + z0 + '</b> Daily Kaam entry me labour ka rate 0 hai, isliye munafa galat (zyada) dikh sakta hai.</span><button class="btn sm" data-act="tab" data-id="work">Dekhein</button></div>';
     var pw = (d.worklogs || []).filter(function (l) { return !l.status; }).length; if (pw) h += '<div class="note warn row between"><span><b>' + pw + '</b> Daily Kaam entry aapke review ke intezaar me hain.</span><button class="btn sm" data-act="tab" data-id="work">Review karein</button></div>';
     if (d.pending) h += '<div class="note warn row between"><span><b>' + d.pending + '</b> candidate ki entry verify karna baaki hai (staff ne daali).</span><button class="btn sm" data-act="verifyAll">Sab verify karein</button></div>';
@@ -853,6 +854,14 @@
     if (!ps.some(function (p) { return p.id === S.hzParty; })) S.hzParty = ps[0].id;
     return S.hzParty;
   }
+  /* Taiyari jaanch: kya adhoora hai (0 rate, rate card khali...) */
+  function checkupHtml() {
+    var l = (S.data && S.data.checkup) || [];
+    if (!l.length) return '<div class="note good">\u2713 Taiyari jaanch: sab theek hai, koi rate / setting adhoori nahi mili.</div>';
+    var bad = l.filter(function (x) { return x.level === 'bad'; }), wa = l.filter(function (x) { return x.level !== 'bad'; });
+    var row = function (x) { return '<tr><td><span class="pill ' + (x.level === 'bad' ? 'bad' : 'warn') + '">' + (x.level === 'bad' ? 'Pehle karein' : 'Dhyan do') + '</span></td><td>' + esc(x.area) + '</td><td>' + esc(x.text) + '</td><td><button class="btn sm sec" data-act="tab" data-id="' + esc(x.tab) + '">Jaayein</button></td></tr>'; };
+    return '<div class="card scroll"><h4>Taiyari jaanch: ' + bad.length + ' zaroori, ' + wa.length + ' dhyan dene wali</h4><div class="note ' + (bad.length ? 'bad' : 'warn') + '">Ye cheezein adhoori hain. Inhe pehle theek karein, warna bill / labour kharch 0 ya galat aa sakta hai.</div><table><tbody>' + bad.concat(wa).slice(0, 40).map(row).join('') + '</tbody></table>' + (l.length > 40 ? '<div class="xs mu">Aur ' + (l.length - 40) + ' baatein hain...</div>' : '') + '</div>';
+  }
   function todayCard() {
     var d = S.data; if (S.month !== d.today.slice(0, 7)) return '';
     var di = +d.today.slice(8) - 1, h = d.hazri || {}, rows = [];
@@ -1421,14 +1430,14 @@
     var labs = (S.data.catalog || []).filter(function (x) { return x.kind === 'labour' && x.active !== false && (!(p.category) || x.category === p.category); });
     if (!labs.length) return '';
     var mine = {}; (p.labourRates || []).forEach(function (r) { mine[r.labourId] = r.rate; });
-    return '<div class="card span-all"><h4>Daily Kaam: is party ke labour grade aur unka rate</h4><div class="note">Jis grade (Supervisor, Carpenter, Barbender, Helper...) ka rate yahan likhoge (0 bhi chalega) sirf wahi is party ke staff ko dikhega, aur labour ka kharch isi rate se judega. Sab khali chhodne par list ke sabhi grade list wale rate par dikhenge.</div><div class="scroll"><table><thead><tr><th>Labour grade</th><th>List ka rate (per din)</th><th>Is party ka rate (₹ per din)</th></tr></thead><tbody>' +
+    return '<div class="card span-all"><h4>Daily Kaam: is party ke labour grade aur unka rate</h4><div class="note">Jis grade (Supervisor, Carpenter, Barbender, Helper...) ka rate yahan likhoge (0 nahi chalega, rate zaroor bharein) sirf wahi is party ke staff ko dikhega, aur labour ka kharch isi rate se judega. Sab khali chhodne par list ke sabhi grade list wale rate par dikhenge.</div><div class="scroll"><table><thead><tr><th>Labour grade</th><th>List ka rate (per din)</th><th>Is party ka rate (₹ per din)</th></tr></thead><tbody>' +
       labs.map(function (w) { return '<tr><td>' + esc(w.name) + ' <span class="xs mu">' + esc(catName(w.category)) + '</span></td><td class="n">' + (w.rate ? inr(w.rate) : 'tay nahi') + '</td><td><input class="lrt" data-id="' + esc(w.id) + '" type="number" min="0" step="any" value="' + (mine[w.id] == null ? '' : esc(mine[w.id])) + '"></td></tr>'; }).join('') + '</tbody></table></div></div>';
   }
   function partyWorkBox(p) {
     var works = (S.data.catalog || []).filter(function (x) { return x.kind === 'work' && x.active !== false && (!(p.category) || x.category === p.category); });
     if (!works.length) return '<div class="note span-all">Daily Kaam me is party ke kaam ka alag rate likhna ho to pehle "Daily Kaam" tab me kaam ki list bharein.</div>';
     var mine = {}; (p.workRates || []).forEach(function (r) { mine[r.workId] = r.rate; });
-    return '<div class="card span-all"><h4>Daily Kaam: is party ke kaam aur unke rate</h4><div class="note">Jis kaam ka rate yahan likhoge (0 bhi chalega) sirf wahi kaam is party ke staff ko dikhega. Sab khali chhodne par list ke sabhi kaam list wale rate par dikhenge.</div><div class="scroll"><table><thead><tr><th>Kaam</th><th>List ka rate</th><th>Is party ka rate (₹ per ikai)</th></tr></thead><tbody>' +
+    return '<div class="card span-all"><h4>Daily Kaam: is party ke kaam aur unke rate</h4><div class="note">Jis kaam ka rate yahan likhoge (0 nahi chalega, rate zaroor bharein) sirf wahi kaam is party ke staff ko dikhega. Sab khali chhodne par list ke sabhi kaam list wale rate par dikhenge.</div><div class="scroll"><table><thead><tr><th>Kaam</th><th>List ka rate</th><th>Is party ka rate (₹ per ikai)</th></tr></thead><tbody>' +
       works.map(function (w) { return '<tr><td>' + esc(w.name) + ' <span class="xs mu">' + esc(catName(w.category)) + ' · ' + esc(w.unit) + '</span></td><td class="n">' + (w.rate ? inr(w.rate) : 'tay nahi') + '</td><td><input class="wr" data-id="' + esc(w.id) + '" type="number" min="0" step="any" value="' + (mine[w.id] == null ? '' : esc(mine[w.id])) + '"></td></tr>'; }).join('') + '</tbody></table></div></div>';
   }
   var PANELS = {

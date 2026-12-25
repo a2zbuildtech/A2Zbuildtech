@@ -147,7 +147,7 @@
     if (!logs.length) return '<div class="note">Is mahine abhi koi kaam darj nahi hua. "+ Aaj ka kaam likhein" dabayein.</div>';
     return '<div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Party / jagah</th><th>Team</th><th>Kaam</th><th class="n">Aaj ka kaam</th><th class="n">Labour</th><th>Admin ka jawab</th><th></th></tr></thead><tbody>' + logs.map(function (l) {
       return '<tr><td>' + P.dd(l.date) + '</td><td>' + esc(l.partyName) + '<div class="xs mu">' + esc(l.site) + '</div></td><td>' + esc(l.team) + '</td><td>' + esc(l.workName) + '</td><td class="n">' + nf(l.qty) + ' ' + esc(l.unit) + '<div class="xs mu">kul ' + nf(l.cumTotal) + '</div>' + partsTxt(l) + '</td><td class="n">' + labCell(l) + '</td><td>' + sp(l) + (l.remark ? '<div class="sm">' + esc(l.remark) + '</div>' : '') + '</td><td>' +
-        (l.status === 'ok' ? '' : '<button class="btn sec sm" data-wact="wedit" data-id="' + esc(l.id) + '">Badlein</button> ') + (!l.status ? '<button class="btn sec sm" data-wact="wdel" data-id="' + esc(l.id) + '">Hatayein</button>' : '') + '</td></tr>';
+        (l.status === 'sudhar' ? '<span class="xs mu">Admin khud sudhaarega</span>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   };
 
