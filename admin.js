@@ -1173,7 +1173,7 @@
   };
   V.help = function () { return '<h2>Madad (Help) - A2Z Sahayak</h2><div class="note">Website me jo bhi kaam hote hain (form kahan milega, hazri kaise bharein, paisa kaise chukayein...) uska step-by-step tareeka poochhein. Gupt cheezein (password, OTP, SETUP_CODE) ye kabhi nahi batata.</div><div id="helpBox"></div>'; };
   V.money = function () {
-    var d = S.data, r = d.report, m = money(), h = '<div class="row between"><h2>Hisaab: kitna aaya, kitna jana hai (' + P.monthName(S.month) + ')</h2><div class="row"><button class="btn sec" data-act="xall">Sab kuch Excel me</button><button class="btn" data-act="panel" data-k="advance">+ Advance</button></div></div>';
+    var d = S.data, r = d.report, m = money(), h = '<div class="row between"><h2>Hisaab: kitna aaya, kitna jana hai (' + P.monthName(S.month) + ')</h2><div class="row"><button class="btn sec" data-act="xall">Sab kuch Excel me</button><button class="btn" data-act="panel" data-k="advance">+ Advance</button> <button class="btn sec" data-act="panel" data-k="bulkadv">Kai candidate ko ek saath advance</button></div></div>';
     h += '<div class="cards">' + kpi('Companies se aana (kul)', inr(m.recv)) + kpi('Aa chuka', inr(m.got)) + kpi('Abhi aana baaki', inr(r.byParty.reduce(function (a, p) { return a + p.due; }, 0))) + kpi('Advance de chuke', inr(m.advS + m.advC)) + kpi('Kharch likha (office + anya)', inr(m.kharch)) + kpi('Chukaya (kul)', inr(S.data.payments.reduce(function (a, p) { return a + p.amount; }, 0))) + kpi('Chukana baaki', inr(payRows().reduce(function (a, x) { return a + Math.max(0, x.left); }, 0))) + '</div>';
     h += '<h3>Jo paisa aayega wo kahan jayega</h3><div class="card scroll"><table><tbody>' + m.out.map(function (x, i) { return '<tr><td>' + (i + 1) + '. ' + esc(x[0]) + '</td><td class="n">' + inr(x[1]) + '</td></tr>'; }).join('') + '<tr class="tot"><td>Kul jana</td><td class="n">' + inr(m.total) + '</td></tr><tr><td>Kul aana (bill + company ka commission)</td><td class="n">' + inr(m.recv) + '</td></tr></tbody></table></div>' +
       (m.match ? '<div class="note">Aana = jana. Hisaab barabar hai.</div>' : '<div class="note warn">Aane aur jane me ' + inr(Math.abs(m.total - m.recv)) + ' ka farak hai. Kharch / fixed payment dobara dekhein.</div>');
@@ -1487,6 +1487,7 @@
       return '<h3>Advance diya (' + P.monthName(S.month) + ')</h3><div class="note">Jis mahine ke hisaab se kaatna hai wahi mahina upar chuna hai. Staff ke "Baaki milna" aur candidate ke "Dena baaki" me ye ghat jata hai.</div><form data-form="advance" class="grid">' + sel('who', 'Kisko', who, '') + fld('amount', 'Rakam', '', { type: 'number', min: 0, step: 'any', req: 1 }) + fld('date', 'Tarikh', S.data.today, { type: 'date' }) + fld('note', 'Note', '') +
         '<div class="msg" id="msg" role="alert"></div><div class="row"><button class="btn" type="submit">Save</button><button class="btn sec" type="button" data-act="closepanel">Band karein</button></div></form>';
     },
+    bulkadv: function () { return '<div id="bulkHost"></div>'; },
     pay: function (key) {
       var row = payRows().filter(function (x) { return x.key === key; })[0]; if (!row) return '<div class="note warn">Ye entry nahi mili.</div><button class="btn sec" data-act="closepanel">Band karein</button>';
       return '<h3>Payment chukaya: ' + esc(row.name) + '</h3><div class="note">' + esc(row.sub) + ' \u00b7 Dena tha ' + inr(row.due) + ' \u00b7 Chukaya ' + inr(row.paid) + ' \u00b7 <b>Baaki ' + inr(row.left) + '</b></div><form data-form="pay" class="grid"><input type="hidden" name="key" value="' + esc(key) + '">' +
@@ -1639,6 +1640,14 @@
     var vfb = S.tab === 'dash' && S.data.visitFollow && S.data.visitFollow.length && myTabs().some(function (t) { return t[0] === 'visit'; }) ? '<div class="note warn">Marketing follow-up baaki / aane wale: <b>' + S.data.visitFollow.length + '</b> &nbsp;<button class="btn sm" data-act="tab" data-id="visit">Diary kholein</button></div>' : '';
     $('#app').innerHTML = pn + vfb + (myRole() ? '<div class="note">Aap <b>' + esc(ROLE_NAME[myRole()]) + '</b> ke login se hain. Aapko sirf is kaam ke tab dikhte hain; aapki har entry ka log "Overview" me dikhta hai.</div>' : '') + secBanner() + V[S.tab]();
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'admin', { ai: function (q, kb, hist) { return api('POST', '/api/admin/ai', { q: q, kb: kb, hist: hist, month: S.month }); }, quick: ['a-setup', 'a-cand-admin', 'a-hazri', 'a-paid', 'a-money', 'a-staff-approve', 'a-excel'], hello: 'Admin ke saare kaam: staff / candidate approve karna, hazri, advance, kise kitna chukaya, owners ka hissa, Excel, backup. Apna sawal likhein ya chunein.' });
+    if (S.panel && S.panel.k === 'bulkadv' && window.A2ZBulkAdv && $('#bulkHost')) {
+      var pn2 = {}; S.data.parties.forEach(function (p) { pn2[p.id] = p.name; });
+      window.A2ZBulkAdv.mount($('#bulkHost'), { cands: S.data.candidates.filter(function (c) { return c.status !== 'left'; }).map(function (c) { return { id: c.id, name: c.name, trade: c.trade, serial: c.serial, partyId: c.partyId, partyName: pn2[c.partyId] || '' }; }),
+        state: (S.ba = S.ba || { sel: {}, amt: {}, common: '', q: '', party: '', date: S.data.today, note: '' }),
+        close: function () { S.panel = null; S.ba = null; render(); },
+        save: function (items, date, note) { return api('POST', '/api/admin/advance-bulk', { items: items, date: date, note: note }); },
+        done: async function (r) { S.panel = null; S.ba = null; await load(); P.toast('\u2713 ' + r.count + ' candidate ko advance (kul \u20b9' + r.total + ') darj hua' + (r.skipped.length ? '. ' + r.skipped.length + ' pehle se darj the, chhod diye' : '') + (r.warn.length ? '. Dhyan: ' + r.warn.length + ' ka advance kamai se zyada hai' : '')); } });
+    }
     if (S.panel && S.panel.k === 'party') { var pf = $('form[data-form=party]'); if (pf) rcAuto(pf); }
     if (S.panel) { var el = $('#panel'); if (el && S.panel.fresh) { el.scrollIntoView({ block: 'start' }); S.panel.fresh = false; } }
     if (S.hzKeep != null) { var hs = $('#hzs'); if (hs) hs.scrollLeft = S.hzKeep; S.hzKeep = null; }
@@ -1903,7 +1912,7 @@
       var o = party(b.dataset.id); if (!o) return; var to = o.category === 'mech' ? 'civil' : 'mech', base = o.company || String(o.name).replace(/\s*\((Civil|Mechanical)\)\s*$/i, '').replace(/\s+(Civil|Mechanical)$/i, '');
       S.pph = ''; S.pdocs = {}; S.panel = { k: 'party', id: '', fresh: true, preset: { name: base + (to === 'mech' ? ' Mechanical' : ' Civil'), contact: o.contact, phone: o.phone, email: o.email, gstin: o.gstin, address: o.address, billPct: '', basisDays: '', payDays: o.payDays == null ? '' : o.payDays, rates: [], active: true, category: to, company: base } }; render(); window.scrollTo(0, 0);
     },
-    panel: function (b) { S.pph = ''; S.pdocs = {}; S.panel = { k: b.dataset.k, id: b.dataset.id || '', fresh: true }; render(); },
+    panel: function (b) { S.pph = ''; if (b.dataset.k === 'bulkadv') S.ba = null; S.pdocs = {}; S.panel = { k: b.dataset.k, id: b.dataset.id || '', fresh: true }; render(); },
     staffid: async function (b) {
       var st = staff(b.dataset.id), ph = st.hasPhoto ? await adminPhoto('staff', st.id) : '';
       P.idCardShow({ kind: 'staff', serial: st.serial || 'ID baaki', name: st.name, role: TYPE[st.type] || 'Staff', mobile: st.phone, joined: P.dd((st.approvedAt || st.createdAt || '').slice(0, 10)), photo: ph });

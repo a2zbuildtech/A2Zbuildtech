@@ -142,6 +142,13 @@
     showPage(({ home: homeView, cands: candsView, hazri: hazriView, work: workView, mach: machView, duty: dutyView, hisaab: hisaabView, ids: idsView, agr: agrView, help: helpView })[S.tab]());
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'staff', { ai: function (q, kb, hist) { return api('POST', '/api/staff/ai', { q: q, kb: kb, hist: hist }); }, quick: ['s-register', 's-cand-add', 's-hazri', 's-hisaab', 's-profile', 's-search', 's-rate'], hello: 'Staff panel ke saare kaam: login, registration, ID card, candidate admission form, hazri, hisaab. Apna sawal likhein, jaise "admission form kahan se milega?"' });
     if (sx && $('#hzs')) $('#hzs').scrollLeft = sx;
+    if (S.tab === 'hisaab' && S.adv === 'bulk' && window.A2ZBulkAdv && $('#bulkHost')) {
+      var bc = S.view.candidates.filter(function (c) { return c.approval === 'approved' && c.status !== 'left'; });
+      window.A2ZBulkAdv.mount($('#bulkHost'), { cands: bc.map(function (c) { return { id: c.id, name: c.name, trade: c.trade, serial: c.serial, partyId: c.partyId, partyName: c.partyName }; }), date: S.af && S.af.date, state: (S.ba = S.ba || { sel: {}, amt: {}, common: '', q: '', party: '', date: (S.af && S.af.date) || '', note: '' }),
+        close: function () { S.adv = false; render(); },
+        save: function (items, date, note) { return api('POST', '/api/staff/advance-bulk', { items: items, date: date, note: note, month: S.month }); },
+        done: function (r) { S.view = r.view; S.adv = false; S.ba = null; render(); P.toast('\u2713 ' + r.count + ' candidate ko advance (kul \u20b9' + r.total + ') darj hua' + (r.skipped.length ? '. ' + r.skipped.length + ' pehle se darj the, chhod diye' : '') + (r.warn.length ? '. Dhyan: ' + r.warn.slice(0, 3).join(', ') + (r.warn.length > 3 ? ' aur ' + (r.warn.length - 3) : '') + ' ka advance kamai se zyada ho gaya' : '')); } });
+    }
   }
   /* ---------- Daily Kaam (staff sirf entry karta hai; rate / keemat / munafa ise dikhte hi nahi) ---------- */
   function workView() {
@@ -372,7 +379,8 @@
   /* ---------- labour ko advance (staff deta hai, mahine ke ant ki payment se kat jata hai) ---------- */
   function advBox(v) {
     var cs = v.candidates.filter(function (c) { return c.approval === 'approved' && c.status !== 'left'; });
-    if (!S.adv) return '<div class="row noprint"><button class="btn" data-act="advnew">+ Labour / candidate ko advance dein</button></div>';
+    if (!S.adv) return '<div class="row noprint"><button class="btn" data-act="advnew">+ Labour / candidate ko advance dein</button><button class="btn sec" data-act="advbulk">Kai candidate ko ek saath advance</button></div>';
+    if (S.adv === 'bulk') return '<div id="bulkHost" class="noprint"></div>';
     var f = S.af;
     return '<div class="card" id="advform"><h3>Advance dein</h3><div class="note">Jo advance aap apne candidate (mistri / labour) ko dete hain wo yahan likhein. Ye us mahine ke "Dena baaki" me se kat jayega, isliye mahine ke ant ki payment utni kam banegi.</div><div class="grid">' +
       '<label>Candidate *<select data-af="candId"><option value="">— chuniye —</option>' + cs.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === f.candId ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.trade) + ' · ' + esc(c.partyName) + ')</option>'; }).join('') + '</select></label>' +
@@ -420,6 +428,7 @@
     },
     machdel: async function (b) { var r = await api('POST', '/api/staff/mach-del', { id: b.dataset.id, month: S.month }); S.view = r.view; render(); P.toast('Entry hata di'); },
     advnew: function () { S.adv = true; S.af = { date: new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10) }; render(); var e = $('#advform'); if (e) e.scrollIntoView({ block: 'center' }); },
+    advbulk: function () { S.adv = 'bulk'; S.ba = null; S.af = { date: new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10) }; render(); var e = $('#bulkHost'); if (e) e.scrollIntoView({ block: 'start' }); },
     advcancel: function () { S.adv = false; render(); },
     advsave: async function (b) {
       var f = S.af, m = $('#advmsg'); if (!f.candId) { m.textContent = 'Candidate chuniye'; return; } if (!(Number(f.amount) > 0)) { m.textContent = 'Rakam likhein'; return; }
