@@ -171,3 +171,4 @@ body.busy{cursor:progress}
 .ai-start{align-items:flex-start}
 .g18{gap:18px}
 .grow{flex:1;min-width:0}
+@media print{header.top,nav.tabs,.noprint,.btn,button,fieldset.noprint,.install-bar,#nkMsg,#nkMMsg{display:none!important}body{background:#fff!important}.card{box-shadow:none!important;break-inside:avoid-page}table{font-size:11px}.nkdraw{break-inside:avoid}}
