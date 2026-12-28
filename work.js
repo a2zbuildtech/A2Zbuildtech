@@ -14,6 +14,30 @@
   function r3(x) { return Math.round(x * 1000) / 1000; }
   function r2(x) { return Math.round(x * 100) / 100; }
   W.total = function (f) { var t = 1, any = false; ['l', 'b', 'h', 'n'].forEach(function (k) { var x = num(f[k]); if (x !== null) { any = true; t *= x; } }); return any ? r3(t) : null; };
+  /* Steel ka vajan (kg): MS ka ghanatva 7.85 g/cm3. Mechanical ka kaam (fabrication / erection) aur civil ki saria (kg) dono ke liye.
+     plate: lambai, chaudai, motai (mm) x sankhya | round: vyas (mm), lambai (m) | pipe: bahar ka vyas, deewar ki motai (mm), lambai (m) |
+     rebar: vyas (mm), lambai (m) -> d2/162 kg/m | angle: bhuja a, b, motai t (mm), lambai (m) | flat/hollow-square: bhuja a (mm), motai t (mm), lambai (m) */
+  var STEEL = { plate: ['Plate / Flat (mm x mm x mm)', ['Lambai (mm)', 'Chaudai (mm)', 'Motai (mm)']], round: ['Round bar (solid)', ['Vyas (mm)', 'Lambai (m)']], pipe: ['Pipe (gol)', ['Bahar ka vyas (mm)', 'Deewar ki motai (mm)', 'Lambai (m)']], rebar: ['Saria (rebar)', ['Vyas (mm)', 'Lambai (m)']], angle: ['Angle (L)', ['Bhuja a (mm)', 'Bhuja b (mm)', 'Motai (mm)', 'Lambai (m)']], sqtube: ['Square / chor hollow pipe', ['Bhuja (mm)', 'Deewar ki motai (mm)', 'Lambai (m)']] };
+  W.STEEL = STEEL;
+  W.steelKg = function (shape, v, n) {
+    var x = (v || []).map(num), N = num(n); if (N === null) N = 1; if (!(N > 0) || !x.length || x.some(function (q) { return q === null || !(q > 0); })) return null;
+    var D = 7.85e-6, kg;   // kg per mm3
+    if (shape === 'plate') kg = x[0] * x[1] * x[2] * D;
+    else if (shape === 'round') kg = Math.PI / 4 * x[0] * x[0] * x[1] * 1000 * D;
+    else if (shape === 'pipe') { if (x[1] * 2 >= x[0]) return null; kg = Math.PI / 4 * (x[0] * x[0] - Math.pow(x[0] - 2 * x[1], 2)) * x[2] * 1000 * D; }
+    else if (shape === 'rebar') kg = x[0] * x[0] / 162 * x[1];
+    else if (shape === 'angle') { if (x[2] >= Math.min(x[0], x[1])) return null; kg = (x[0] + x[1] - x[2]) * x[2] * x[3] * 1000 * D; }
+    else if (shape === 'sqtube') { if (x[1] * 2 >= x[0]) return null; kg = (x[0] * x[0] - Math.pow(x[0] - 2 * x[1], 2)) * x[2] * 1000 * D; }
+    else return null;
+    return r3(kg * N);
+  };
+  function kgBox(w) {
+    var k = W.st.kg = W.st.kg || { shape: 'plate', v: [], n: '' }, S0 = STEEL[k.shape] || STEEL.plate;
+    var kg = W.steelKg(k.shape, k.v.slice(0, S0[1].length), k.n);
+    return '<fieldset class="card" id="wkg"><legend>Vajan (kg) nikalne me madad: ' + esc(w.name) + '</legend><div class="note sm">Is kaam ki ikai kg hai. Steel ka vajan (7.85 g/cm\u00b3) yahan se nikaal kar "Naap me bharein" dabayein; wo Lambai me aa jayega.</div><div class="grid"><label>Steel ka roop<select data-wk="shape">' + Object.keys(STEEL).map(function (q) { return '<option value="' + q + '"' + (q === k.shape ? ' selected' : '') + '>' + esc(STEEL[q][0]) + '</option>'; }).join('') + '</select></label>' +
+      S0[1].map(function (lb, i) { return '<label>' + esc(lb) + '<input data-wk="v' + i + '" type="text" inputmode="decimal" value="' + esc(k.v[i] == null ? '' : k.v[i]) + '" autocomplete="off"></label>'; }).join('') +
+      '<label>Kitne tukde (nos)<input data-wk="n" type="text" inputmode="decimal" value="' + esc(k.n) + '" autocomplete="off" placeholder="1"></label></div><div class="row"><b id="wkgout">' + (kg === null ? 'Naap bharein' : 'Vajan = ' + nf(kg) + ' kg') + '</b><button class="btn sec sm" data-wact="wkgfill">Naap me bharein</button></div></fieldset>';
+  }
   function labourOf(f, c) { return c.labour.filter(function (x) { return x.category === f.category; }).map(function (x) { return { id: x.id, name: x.name, count: parseInt(f['lab_' + x.id], 10) || 0 }; }).filter(function (x) { return x.count > 0; }); }
   function workOf(f, c) { return c.works.filter(function (x) { return x.id === f.workId; })[0] || null; }
   /* alag-alag jagah ka naap: pehli jagah (l,b,h,n) + baaki rows (pp). Sabka jod = aaj ka kaam */
@@ -132,7 +156,7 @@
       '<label class="row"><input type="radio" name="wmode" data-w="mode" value="direct"' + (f.mode === 'direct' ? ' checked' : '') + '> Aaj ka naap likhunga (alag-alag jagah ho to har jagah ka naap jodein; sabka jod = aaj ka kaam)</label>' +
       (f.mode === 'direct' ? '<div class="grid">' + inp('Jagah / hissa ka naam (zaruri nahi)', 'pname', { maxlen: 60 }) + '</div>' : '') + '<div class="grid">' + inp('Lambai', 'l', { num: 1 }) + inp('Chaudai', 'b', { num: 1 }) + inp('Unchai / gehrai', 'h', { num: 1 }) + inp('Sankhya / matra', 'n', { num: 1, hint: 'Nos, kg, ya kitni baar. Jo na ho use khali chhodein (1 maana jayega).' }) + '</div>' +
       partsHtml('m', 0, f) + '<span class="hint">Pehla tareeka: 15 m lamba × 1 × 1 = 15 m³. Kal tak ka kul 15 tha aur aaj tak ka kul 17 hai to aaj ka kaam 17 − 15 = 2 m³. Doosra tareeka (alag-alag jagah): jagah 1 ka 6 + jagah 2 ka 4 + jagah 3 ka 8 = aaj ka kaam 18 m³; kal tak ka kaam usme jodkar kul nikalta hai.</span></fieldset>' + extraHtml(c, f, works) +
-      (f._sec ? '<div class="note">Ye entry isi din ke pehle kaam ke saath likhi gayi thi, isliye labour wahin ginti hai. Yahan sirf naap badal sakte hain.</div>' : '<fieldset class="card"><legend>Aaj kitne labour lage (' + esc(CAT[f.category] || '') + ') · saare kaam milakar</legend>' + (labs.length ? '<div class="grid">' + labs.map(function (x) { return inp(x.name, 'lab_' + x.id, { type: 'number', num: 1 }).replace('step="any"', 'step="1"'); }).join('') + '</div>' : '<div class="note warn">Labour ki list khali hai. Admin ko "Daily Kaam" tab me "Kaam / labour ki list" bharni hogi.</div>') + (pr.labour.length ? '<span class="hint">Is party ke tay labour grade hi dikh rahe hain.</span>' : '') + '</fieldset>') +
+      (w && w.unit === 'kg' && !f._sec ? kgBox(w) : '') + (f._sec ? '<div class="note">Ye entry isi din ke pehle kaam ke saath likhi gayi thi, isliye labour wahin ginti hai. Yahan sirf naap badal sakte hain.</div>' : '<fieldset class="card"><legend>Aaj kitne labour lage (' + esc(CAT[f.category] || '') + ') · saare kaam milakar</legend>' + (labs.length ? '<div class="grid">' + labs.map(function (x) { return inp(x.name, 'lab_' + x.id, { type: 'number', num: 1 }).replace('step="any"', 'step="1"'); }).join('') + '</div>' : '<div class="note warn">Labour ki list khali hai. Admin ko "Daily Kaam" tab me "Kaam / labour ki list" bharni hogi.</div>') + (pr.labour.length ? '<span class="hint">Is party ke tay labour grade hi dikh rahe hain.</span>' : '') + '</fieldset>') +
       '<div class="note" id="wprev">' + previewHtml() + '</div>' + inp('Note (zaruri nahi)', 'note', { maxlen: 300 });
     if (W.host.admin && st.editId) h += '<label class="row"><input type="checkbox" data-w="reprice"' + (f.reprice ? ' checked' : '') + '> Aaj ke rate lagayein (nahi to is entry ke purane rate hi rahenge)</label>';
     h += '<div class="msg" id="wmsg" role="alert"></div><div class="row"><button class="btn" data-wact="wsave">' + (st.editId ? 'Badlav save karein' : 'Save karein') + '</button><button class="btn sec" data-wact="wcancel">Band karein</button></div></div>';
@@ -338,6 +362,7 @@
   }
   document.addEventListener('input', function (e) {
     var t = e.target, d = t.dataset || {};
+    if (d.wk) { var k = W.st.kg = W.st.kg || { shape: 'plate', v: [], n: '' }; if (d.wk === 'shape') return; if (d.wk === 'n') k.n = t.value; else k.v[+d.wk.slice(1)] = t.value; var S1 = STEEL[k.shape] || STEEL.plate, kk = W.steelKg(k.shape, k.v.slice(0, S1[1].length), k.n), o = $('#wkgout'); if (o) o.textContent = kk === null ? 'Naap bharein' : 'Vajan = ' + nf(kk) + ' kg'; return; }
     if (d.wp) { var mp = d.wp.split('.'), pr0 = (W.st.f.pp || [])[+mp[0]]; if (pr0) { pr0[mp[1]] = t.value; W.refresh(); } return; }
     if (d.wxp) { var mq = d.wxp.split('.'), xq = (W.st.f.x || [])[+mq[0]], pq = xq && (xq.pp || [])[+mq[1]]; if (pq) { pq[mq[2]] = t.value; W.refresh(); } return; }
     if (d.wx) { var m = d.wx.split('.'), xr = (W.st.f.x || [])[+m[0]]; if (xr && m[1] !== 'workId') { xr[m[1]] = t.value; W.refresh(); } return; }
@@ -346,6 +371,7 @@
   });
   document.addEventListener('change', function (e) {
     var t = e.target, d = t.dataset || {};
+    if (d.wk === 'shape') { var k2 = W.st.kg = W.st.kg || { v: [], n: '' }; k2.shape = t.value; k2.v = []; W.host.render(); return; }
     if (d.wx) { var m = d.wx.split('.'), xr = (W.st.f.x || [])[+m[0]]; if (xr && m[1] === 'workId') { xr.workId = t.value; W.host.render(); fetchPrevX(); } }
     else if (d.wday !== undefined) { W.st.day = t.value; W.host.render(); }
     else if (d.w === 'mode') { setF('mode', t.value); W.host.render(); }
@@ -363,6 +389,7 @@
     wnew: function () { var c = W.ctx(); W.st.f = { date: c.today, mode: 'cum', category: 'civil', x: [], pp: [], partyId: c.parties.length === 1 ? c.parties[0].id : '' }; W.st.px = []; W.st.editId = null; W.st.prev = null; W.st.snap = null; W.st.open = true; W.host.render(); window.scrollTo(0, 0); },
     wedit: function (b) { var l = W.host.logs().filter(function (x) { return x.id === b.dataset.id; })[0]; if (!l) return; W.st.f = formFromLog(l); W.st.editId = l.id; W.st.snap = null; W.st.open = true; W.st.rev = null; W.host.render(); fetchPrev(); window.scrollTo(0, 0); },
     wrev: function (b) { var l = W.host.logs().filter(function (x) { return x.id === b.dataset.id; })[0]; if (!l) return; W.st.f = formFromLog(l); W.st.editId = l.id; W.st.snap = { rate: l.rate, labour: {} }; (l.labour || []).forEach(function (x) { W.st.snap.labour[x.id] = x.rate; }); W.st.rev = l.id; W.st.open = false; W.host.render(); fetchPrev(); var p = $('#wform'); if (p) p.scrollIntoView({ block: 'center' }); },
+    wkgfill: function () { var k = W.st.kg || {}, S1 = STEEL[k.shape] || STEEL.plate, kg = W.steelKg(k.shape || 'plate', (k.v || []).slice(0, S1[1].length), k.n); if (kg === null) return P.toast('Pehle poora naap sahi bharein'); var f = W.st.f; f.l = String(kg); f.b = ''; f.h = ''; f.n = ''; W.host.render(); },
     wpadd: function () { var f = W.st.f; f.pp = f.pp || []; if (f.pp.length >= 19) return P.toast('20 se zyada jagah nahi'); f.pp.push({ name: '', l: '', b: '', h: '', n: '' }); W.host.render(); },
     wpdel: function (b) { (W.st.f.pp || []).splice(+b.dataset.i, 1); W.host.render(); },
     wxpadd: function (b) { var x = (W.st.f.x || [])[+b.dataset.xi]; if (!x) return; x.pp = x.pp || []; if (x.pp.length >= 19) return P.toast('20 se zyada jagah nahi'); x.pp.push({ name: '', l: '', b: '', h: '', n: '' }); W.host.render(); },

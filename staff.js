@@ -15,7 +15,7 @@
   var TYPE = { agent: 'Staff', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var OFFICE_TABS = ['home', 'duty', 'hisaab', 'ids', 'help'];
   function tabs() { return S.view && S.view.staff && S.view.staff.type === 'office' ? TABS.filter(function (t) { return OFFICE_TABS.indexOf(t[0]) >= 0; }) : TABS; }
-  var TABS = [['home', 'Meri profile / ID'], ['cands', 'Candidates'], ['duty', 'Duty (IN / OUT)'], ['hazri', 'Hazri (Daily)'], ['work', 'Daily Kaam'], ['mach', 'Machine / Gaadi'], ['hisaab', 'Mera hisaab'], ['ids', 'ID dekhein'], ['agr', 'Agreement / Forms'], ['help', 'Madad (Help)']];
+  var TABS = [['home', 'Meri profile / ID'], ['cands', 'Candidates'], ['duty', 'Duty (IN / OUT)'], ['scan', 'Scan IN / OUT'], ['hazri', 'Hazri (Daily)'], ['work', 'Daily Kaam'], ['mach', 'Machine / Gaadi'], ['hisaab', 'Mera hisaab'], ['ids', 'ID dekhein'], ['agr', 'Agreement / Forms'], ['naksha', 'Naksha (Drawing)'], ['help', 'Madad (Help)']];
 
   function api(method, url, body) { return P.api(method, url, body, { 'x-staff-token': TOKEN }); }
   function unit() { return S.view && S.view.perDay ? '/din' : '/mahina'; }
@@ -139,9 +139,12 @@
     if (tabs().every(function (t) { return t[0] !== S.tab; })) S.tab = 'home';
     tabPutS(S.tab);
     $('#tabs').innerHTML = tabs().map(function (t) { return '<button data-act="tab" data-id="' + t[0] + '" aria-current="' + (t[0] === S.tab) + '">' + t[1] + (t[0] === 'cands' && pendingCands() ? ' (' + pendingCands() + ')' : '') + '</button>'; }).join('');
-    showPage(({ home: homeView, cands: candsView, hazri: hazriView, work: workView, mach: machView, duty: dutyView, hisaab: hisaabView, ids: idsView, agr: agrView, help: helpView })[S.tab]());
+    showPage(({ home: homeView, cands: candsView, hazri: hazriView, work: workView, mach: machView, duty: dutyView, hisaab: hisaabView, naksha: function () { return '<div id="nkHost"></div>'; }, scan: function () { return '<div id="scHost"></div>'; }, ids: idsView, agr: agrView, help: helpView })[S.tab]());
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'staff', { ai: function (q, kb, hist) { return api('POST', '/api/staff/ai', { q: q, kb: kb, hist: hist }); }, quick: ['s-register', 's-cand-add', 's-hazri', 's-hisaab', 's-profile', 's-search', 's-rate'], hello: 'Staff panel ke saare kaam: login, registration, ID card, candidate admission form, hazri, hisaab. Apna sawal likhein, jaise "admission form kahan se milega?"' });
     if (sx && $('#hzs')) $('#hzs').scrollLeft = sx;
+    if (S.tab !== 'scan' && window.A2ZScan) window.A2ZScan.stop();
+    if (S.tab === 'scan' && window.A2ZScan && $('#scHost')) window.A2ZScan.mount($('#scHost'), { punch: function (code) { return api('POST', '/api/staff/scan-punch', { code: code }); }, photo: function (id) { return api('POST', '/api/staff/photo', { kind: 'cand', id: id }).then(function (r) { return r.photo || ''; }); }, faceList: function () { return api('POST', '/api/staff/face-list', {}); }, faceSave: function (code, d, consent) { return api('POST', '/api/staff/face-save', { code: code, d: d, consent: consent }); }, faceDel: function (code) { return api('POST', '/api/staff/face-del', { code: code }); } });
+    if (S.tab === 'naksha' && window.A2ZNaksha && $('#nkHost')) window.A2ZNaksha.mount($('#nkHost'), { read: function (b) { return api('POST', '/api/staff/naksha-read', b); } });
     if (S.tab === 'hisaab' && S.adv === 'bulk' && window.A2ZBulkAdv && $('#bulkHost')) {
       var bc = S.view.candidates.filter(function (c) { return c.approval === 'approved' && c.status !== 'left'; });
       window.A2ZBulkAdv.mount($('#bulkHost'), { cands: bc.map(function (c) { return { id: c.id, name: c.name, trade: c.trade, serial: c.serial, partyId: c.partyId, partyName: c.partyName }; }), date: S.af && S.af.date, state: (S.ba = S.ba || { sel: {}, amt: {}, common: '', q: '', party: '', date: (S.af && S.af.date) || '', note: '' }),
@@ -340,6 +343,8 @@
     var dr = hzDraft(pid), cs = hzList(pid), today = S.month === P.thisMonth() ? +new Date(Date.now() + 330 * 60000).toISOString().slice(8, 10) : 0, i;
     var partyOpts = {}; S.view.candidates.forEach(function (c) { if (c.approval === 'approved' && c.status !== 'left') partyOpts[c.partyId] = c.partyName; });
     h += '<div class="note">Din ke number par dabane se us din <b>sab</b> hazir. Candidate ke box par dabayein: <b>P</b> = poora din, <b>½</b> = aadha din, <b>·</b> = gair-hazir. Neeche wage aur aapka commission turant dikhta hai (andaza). <b>Save</b> ke baad admin approve karega tabhi final hoga.</div>';
+    var ap = (S.view.parties || []).filter(function (x) { return x.id === pid; })[0];
+    if (ap && ap.auto && ap.duty) h += '<div class="note good"><b>Auto hazri ON:</b> duty ' + esc(ap.duty.from) + ' baje shuru hote hi is party ke sab candidate <b>apne-aap present (IN)</b> lag jate hain aur ' + esc(ap.duty.to) + ' par <b>OUT</b>. Aapko sirf <b>jo aaj nahi aaye (absent)</b> unke box par dabakar \u00b7 (gair-hazir) karna hai aur Save dabana hai. Duty shuru hone ke baad hi absent lagayein.</div>';
     h += '<div class="grid"><label>Party<select data-f="hzp">' + Object.keys(partyOpts).map(function (id) { return '<option value="' + esc(id) + '"' + (id === pid ? ' selected' : '') + '>' + esc(partyOpts[id]) + '</option>'; }).join('') + '</select></label></div>';
     var head = '<th>Serial</th><th>Naam / trade</th>', foot = '<td colspan="2"><b>Roz kitne hazir</b></td>', tot = { days: 0, pay: 0, comm: 0, gst: 0, net: 0 }, grand = 0;
     for (i = 1; i <= n; i++) head += '<th class="hzh' + (i === today ? ' td' : '') + '"><button class="hzd" data-act="hzday" data-d="' + i + '">' + i + '</button></th>';

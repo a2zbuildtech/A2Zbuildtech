@@ -328,6 +328,7 @@
         x.font = '16px Arial, sans-serif'; x.fillStyle = '#222';
         var y = 275, lines = [].concat(o.mobile ? ['Mobile: ' + o.mobile] : [], o.joined ? ['Joining: ' + o.joined] : [], o.lines || []);
         lines.slice(0, 5).forEach(function (l) { x.fillText(String(l).slice(0, 44), 275, y); y += 26; });
+        if (!staff && window.A2ZQR && o.serial) { x.fillStyle = '#111'; x.font = '11px Arial, sans-serif'; if (window.A2ZQR.draw(x, o.serial, W - 190, 262, 140)) { x.textAlign = 'center'; x.fillText('Hazri scan', W - 120, 256); x.textAlign = 'left'; } }
         x.fillStyle = staff ? '#14365c' : '#1f5d3a'; x.fillRect(0, H - 62, W, 62);
         x.fillStyle = '#fff'; x.font = '14px Arial, sans-serif';
         x.fillText('Vivek Nagar, Ward no. 19, Maihar, MP - 485771', 28, H - 36); x.fillText('a2zbuildtech@gmail.com', 28, H - 14);
