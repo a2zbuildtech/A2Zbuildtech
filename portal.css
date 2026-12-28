@@ -252,3 +252,52 @@ input.w-pct{width:84px;min-width:0}
 
 .vs-row{padding:4px 0}
 .vs-talk{white-space:pre-wrap;margin:6px 0}
+
+/* A2Z Build Tech — refreshed admin/staff workspace */
+:root{--ac:#e97836;--acf:#241006;--st:#245b86;--radius:11px;--shadow:0 7px 22px rgba(18,32,43,.065)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ac:#f28a4b;--acf:#211006;--st:#8fc5ef;--shadow:0 7px 22px rgba(0,0,0,.22)}}
+:root[data-theme="dark"]{--ac:#f28a4b;--acf:#211006;--st:#8fc5ef;--shadow:0 7px 22px rgba(0,0,0,.22)}
+html{scroll-behavior:smooth;scroll-padding-top:120px}
+body{letter-spacing:-.01em}
+header.top{box-shadow:0 3px 16px rgba(20,32,43,.055);backdrop-filter:saturate(1.2)}
+.bar{padding:12px 0}
+.brand{gap:12px}
+.brand b{font-size:19px;letter-spacing:.025em}
+.logo{width:46px;height:46px}
+nav.tabs{gap:5px;padding:3px 0 9px}
+nav.tabs button{border:1px solid transparent;border-radius:8px;padding:9px 13px;transition:background .16s ease,color .16s ease,border-color .16s ease}
+nav.tabs button:hover{background:var(--soft);color:var(--fg)}
+nav.tabs button[aria-current="true"]{background:var(--soft);border-color:var(--ln);border-bottom:2px solid var(--ac)}
+main{gap:22px;padding-top:22px;padding-bottom:50px}
+.card,.sheet,.panel{border-radius:var(--radius);box-shadow:var(--shadow)}
+.card{padding:17px;border:1px solid var(--ln);transition:transform .16s ease,box-shadow .16s ease}
+.card:hover{transform:translateY(-1px);box-shadow:0 10px 25px rgba(18,32,43,.1)}
+.sheet{border:1px solid var(--ln);padding:clamp(14px,2vw,20px);gap:15px}
+.panel{border:1px solid var(--ac)}
+.btn{border-radius:8px;padding:10px 15px;transition:transform .12s ease,filter .12s ease,box-shadow .12s ease}
+.btn:hover{filter:brightness(1.04);box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.btn.sec{border-color:var(--ln);background:var(--sf)}
+input,select,textarea{border-radius:8px;padding:10px 11px;transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus,textarea:focus{border-color:var(--st);box-shadow:0 0 0 3px color-mix(in srgb,var(--st) 16%,transparent);outline:none}
+.scroll{border:1px solid var(--ln);border-radius:9px;background:var(--sf)}
+.scroll th{background:var(--soft);position:sticky;top:0;z-index:1}
+.scroll td,.scroll th{padding:9px 10px}
+.scroll tbody tr:hover{background:var(--soft)}
+tr.tot td{background:var(--soft)}
+.note{border-radius:0 8px 8px 0;padding:10px 13px}
+#toast{border-radius:9px;box-shadow:var(--shadow);padding:11px 16px}
+.login{margin-top:clamp(20px,5vh,52px)}
+@media(max-width:640px){
+ .wrap{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+ .bar{gap:8px;padding:9px 0}
+ .brand{gap:8px}
+ .logo{width:40px;height:40px}
+ nav.tabs{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}
+ nav.tabs button{font-size:12px;padding:8px 10px}
+ main{padding-top:15px;gap:16px}
+ .cards{grid-template-columns:1fr}
+ .sheet,.card,.panel{padding:13px}
+ .btn{min-height:40px}
+ .scroll td,.scroll th{padding:8px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card:hover{transform:none}}

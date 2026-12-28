@@ -325,186 +325,18 @@
     return { ok: true, svg: frame(inner, title, 'Naap mm me | Material: mild steel (vajan 7.85 g/cm3) | Welding / kharch alag'), html: html, total: n0(tot), rows: rows };
   }
 
-  /* ---------------- MATERIAL KA ANDAZA (BOQ): civil aur mechanical ---------------- */
-  /* Ye sab "thumb rule" (aam tay hisaab) se andaza hai, +-15-20% tak farak ho sakta hai. Bhav har shahar me alag: party ke saamne badal sakte hain. */
-  var FT3 = 0.0283168, FT2 = 0.092903;
-  var RATE = {
-    cement: ['Cement (50 kg bag)', 'bag', 400], sand: ['Ret (sand)', 'm3', 1600], agg: ['Gitti 20 mm', 'm3', 1500], brick: ['Eent (brick)', 'nos', 8], steel: ['Saria (TMT)', 'kg', 65], bwire: ['Binding wire', 'kg', 80], soil: ['Mitti bharai', 'm3', 400],
-    tileF: ['Floor tile (vitrified)', 'sq ft', 60], tileB: ['Bathroom floor tile', 'sq ft', 40], tileW: ['Wall tile (bath / kitchen)', 'sq ft', 45], skirt: ['Skirting', 'ft', 25],
-    putty: ['Wall putty', 'kg', 28], primer: ['Primer', 'L', 220], emul: ['Emulsion paint (andar)', 'L', 380], ext: ['Exterior paint', 'L', 450],
-    doorM: ['Main darwaza (chaukhat ke saath)', 'nos', 15000], doorR: ['Room ka darwaza', 'nos', 6000], doorB: ['Bathroom ka darwaza (PVC)', 'nos', 3000], win: ['Khidki (frame + glass)', 'sq ft', 600], grill: ['Khidki ki grill', 'sq ft', 180],
-    wire15: ['Wire 1.5 sq mm', 'm', 18], wire25: ['Wire 2.5 sq mm', 'm', 28], conduit: ['Conduit pipe (3 m)', 'nos', 90], fit: ['Switch / socket / fitting (per point)', 'nos', 300], db: ['DB box + MCB', 'nos', 3500],
-    wc: ['WC (commode) set', 'nos', 6000], basin: ['Wash basin', 'nos', 3500], shower: ['Shower + mixer set', 'nos', 2500], tap: ['Tap / bib cock', 'nos', 500], sink: ['Kitchen sink', 'nos', 4500], pipeW: ['Paani ka pipe 20 mm', 'm', 90], pipeD: ['Nikasi pipe 110 mm (4 inch)', 'm', 220], tank: ['Paani ki tanki', 'L', 8],
-    mplate: ['MS plate / sheet', 'kg', 62], mround: ['Round bar', 'kg', 70], mtube: ['MS tube / pipe', 'kg', 72], elec: ['Welding electrode', 'kg', 160], cdisc: ['Cutting disc', 'nos', 55], gdisc: ['Grinding disc', 'nos', 85],
-    mprimer: ['Primer (red oxide)', 'L', 250], menamel: ['Enamel paint', 'L', 380], thin: ['Thinner', 'L', 120], bolt: ['Bolt + nut + washer set', 'nos', 35], foot: ['Leveling foot', 'nos', 40], gasket: ['Gasket', 'nos', 150]
-  };
-  function qd(v, d) { var m = Math.pow(10, d == null ? 1 : d); return Math.round(v * m) / m; }
-  function mortar(wetM3, n) { var dry = wetM3 * 1.27; return { c: dry / (1 + n) * 28.8, s: dry * n / (1 + n) }; }   // 1 m3 cement = 1440 kg = 28.8 bags
-  function boqCivil(P, op, o) {
-    o = o || {};
-    var fl = Math.max(1, Math.min(3, Math.round(+o.floors || 1))), H = +o.ht > 0 ? +o.ht : 10, sl = +o.slab > 0 ? +o.slab : 5;
-    if (!(H >= 8 && H <= 14)) return { ok: false, error: 'Deewar ki unchai 8 se 14 feet ke beech likhein.' };
-    if (!(sl >= 4 && sl <= 8)) return { ok: false, error: 'Slab ki motai 4 se 8 inch ke beech likhein.' };
-    var pl = P.plot, A = pl.uw * pl.uh, rooms = op.rooms, per = rooms.reduce(function (s, r) { return s + 2 * (r.w + r.h); }, 0), outer = 2 * (pl.uw + pl.uh), inner = Math.max(0, (per - outer) / 2);
-    var roomOf = {}; rooms.forEach(function (r) { roomOf[r.id] = r; });
-    var aOO = 0, aIO = 0, nMain = 0, nRoom = 0, nBath = 0, winG = {}, winA = 0, nWin = 0, dLen = 0;
-    op.doors.forEach(function (d) { var rm = roomOf[d.room]; dLen += d.len; if (d.main) { aOO += d.len * 7; nMain++; } else { aIO += d.len * 7; if (rm && rm.kind === 'bath') nBath++; else nRoom++; } });
-    op.wins.forEach(function (w) { aOO += w.len * 4; winA += w.len * 4; nWin++; var k = f1(w.len); winG[k] = (winG[k] || 0) + 1; });
-    var U = [], rows = [], sec = function (t) { rows.push({ h: t }); }, add = function (n, q, u, k, note) { rows.push({ n: n, q: q, u: u, k: k, note: note || '' }); };
-    /* --- deewar (eent) --- */
-    var bw = ((outer * H - aOO) * 0.75 + (inner * H - aIO) * 0.375) * fl + outer * 3 * 0.375;      // ft3 (9 inch bahar, 4.5 inch andar, upar 3 ft parapet)
-    var bwM = bw * FT3, bricks = bwM * 500 * 1.05, mb = mortar(bwM * 0.25, 6);
-    U.push({ u: 'eent ka jod', c: mb.c, s: mb.s, g: 0 });
-    /* --- plaster --- */
-    var carpet = op.carpet, aIn = ((outer + 2 * inner) * H - aOO - 2 * aIO) * fl, aEx = (outer * H - aOO) * fl + outer * 3, aCe = carpet * fl;
-    var bathRooms = rooms.filter(function (r) { return r.kind === 'bath'; }), kit = rooms.filter(function (r) { return r.kind === 'kitchen'; }), dry = rooms.filter(function (r) { return r.kind !== 'bath'; });
-    var bathFloor = bathRooms.reduce(function (s, r) { return s + r.w * r.h; }, 0), dryFloor = dry.reduce(function (s, r) { return s + r.w * r.h; }, 0);
-    var bathWall = bathRooms.reduce(function (s, r) { return s + Math.max(0, 2 * (r.w + r.h) * 7 - 2.5 * 7); }, 0) * fl, kitDado = kit.reduce(function (s, r) { return s + 2 * (r.w + r.h) * 2 * 0.6; }, 0) * fl, wallTile = bathWall + kitDado;
-    var pIn = mortar(aIn * FT2 * 0.012, 6), pEx = mortar(aEx * FT2 * 0.015, 4), pCe = mortar(aCe * FT2 * 0.010, 4);
-    U.push({ u: 'andar ka plaster', c: pIn.c, s: pIn.s, g: 0 }); U.push({ u: 'bahar ka plaster', c: pEx.c, s: pEx.s, g: 0 }); U.push({ u: 'chhat ka plaster', c: pCe.c, s: pCe.s, g: 0 });
-    /* --- RCC --- */
-    var nCol = Math.max(4, Math.round(A / 100)), fs = fl < 3 ? 4 : 5, ft = fl < 3 ? 1 : 1.25, colH = 3 + fl * (H + 0.5), colA = fl < 3 ? 0.5625 : 0.75;
-    var vF = nCol * fs * fs * ft * FT3, vC = nCol * colA * colH * FT3, vB = (outer + inner) * 0.75 * (fl + 1) * FT3, vS = A * (sl / 12) * fl * FT3, vT = vF + vC + vB + vS;
-    U.push({ u: 'RCC (neev, khambha, beam, slab)', c: vT * 8.07, s: vT * 0.42, g: vT * 0.84 });
-    /* --- floor --- */
-    var fArea = (dryFloor + bathFloor) * fl, bed = mortar(fArea * FT2 * 0.025 + wallTile * FT2 * 0.012, 4);
-    U.push({ u: 'tile ki bedding', c: bed.c, s: bed.s, g: 0 });
-    var tc = 0, ts = 0, tg = 0; U.forEach(function (x) { tc += x.c; ts += x.s; tg += x.g; });
-    var cemT = Math.ceil(tc * 1.05), sandT = qd(ts * 1.05, 1), aggT = qd(tg * 1.05, 1), brk = U.map(function (x) { return x.u + ' ' + Math.round(x.c) + ' bag'; }).join(', ');
-    /* --- steel --- */
-    var st = { 8: 0, 10: 0, 12: 0, 16: 0 }, cm = fl < 3 ? 12 : 16;
-    st[8] += vS * 95 * 0.5; st[10] += vS * 95 * 0.5; st[12] += vB * 155 * 0.55; st[8] += vB * 155 * 0.45; st[cm] += vC * 190 * 0.65; st[8] += vC * 190 * 0.35; st[fl < 3 ? 10 : 12] += vF * 80;
-    var steelT = st[8] + st[10] + st[12] + st[16];
-    /* ---- tiyaar karo ---- */
-    sec('1. Neev aur mitti ka kaam');
-    add('Khudai (column ke gadde)', qd(nCol * Math.pow(fs + 1, 2) * 4.5 * FT3, 1), 'm3', '', nCol + ' gadde, har ek ' + (fs + 1) + ' x ' + (fs + 1) + ' ft, 4.5 ft gehra (majdoori me judta hai)');
-    add('Mitti bharai (plinth ke andar)', qd(A * 1.5 * FT3, 1), 'm3', 'soil', 'Plinth 1.5 ft ooncha');
-    add('Footing ki sankhya / size', nCol, 'nos', '', fs + ' x ' + fs + ' x ' + ft + ' ft footing; khambhe 9 x ' + (fl < 3 ? '9' : '12') + ' inch');
-    sec('2. Cement, ret, gitti (kul, 5% bachat mila kar)');
-    add('Cement', cemT, 'bag', 'cement', brk);
-    add('Ret (sand)', sandT, 'm3', 'sand', '1 m3 = lagbhag 35 cubic ft');
-    add('Gitti (20 mm)', aggT, 'm3', 'agg', 'Sirf RCC ke liye (M20 = 1 : 1.5 : 3)');
-    sec('3. Eent aur deewar');
-    add('Eent (9 x 4.5 x 3 inch)', Math.ceil(bricks), 'nos', 'brick', 'Deewar ' + qd(bwM, 1) + ' m3: bahar 9", andar 4.5", 5% tootan; ' + qd(outer, 1) + ' ft bahari + ' + qd(inner, 1) + ' ft andar ki deewar, unchai ' + H + ' ft');
-    sec('4. Concrete (RCC) ka maap');
-    add('Footing', qd(vF, 2), 'm3', '', 'M20'); add('Khambhe (column)', qd(vC, 2), 'm3', '', 'M20'); add('Beam (plinth + chhat)', qd(vB, 2), 'm3', '', '9 x 12 inch, sabhi deewaron par'); add('Slab ' + sl + ' inch', qd(vS, 2), 'm3', '', qd(A * fl, 0) + ' sq ft'); add('Kul concrete', qd(vT, 2), 'm3', '', '');
-    sec('5. Sariya (steel) - naap ke hisaab se');
-    [8, 10, 12, 16].forEach(function (d) { if (st[d] > 0) add('Saria ' + d + ' mm', Math.ceil(st[d] * 1.03), 'kg', 'steel', '~ ' + Math.ceil(st[d] * 1.03 / (d * d / 162 * 12)) + ' rod (12 m ki), 3% katai; ' + ({ 8: 'ring / slab ke chhote bar', 10: 'slab / footing', 12: 'khambhe / beam ke mote bar', 16: 'khambhe ke mote bar' })[d]); });
-    add('Kul saria', Math.ceil(steelT * 1.03), 'kg', '', qd(steelT * 1.03 / 1000, 2) + ' tonne; ~' + qd(steelT * 1.03 / (A * fl), 1) + ' kg / sq ft');
-    add('Binding wire', Math.ceil(steelT * 0.009), 'kg', 'bwire', 'saria ka lagbhag 0.9%');
-    sec('6. Flooring aur tiles');
-    add('Floor tile 2 x 2 ft (room, kitchen, passage)', Math.ceil(dryFloor * fl * 1.1), 'sq ft', 'tileF', '= ' + Math.ceil(dryFloor * fl * 1.1 / 4) + ' tile; 10% tootan');
-    add('Bathroom floor tile (anti-skid 1 x 1 ft)', Math.ceil(bathFloor * fl * 1.1), 'sq ft', 'tileB', '= ' + Math.ceil(bathFloor * fl * 1.1) + ' tile');
-    add('Wall tile (bathroom 7 ft + kitchen dado)', Math.ceil(wallTile * 1.1), 'sq ft', 'tileW', '1 x 1.5 ft ke ~' + Math.ceil(wallTile * 1.1 / 1.5) + ' tile; bath 7 ft, kitchen platform ke upar 2 ft');
-    add('Skirting (4 inch)', Math.ceil(dry.reduce(function (s, r) { return s + 2 * (r.w + r.h); }, 0) * fl - dLen * fl), 'ft', 'skirt', 'room ki deewar ke neeche');
-    sec('7. Rang (paint)');
-    var pI = Math.max(0, aIn + aCe - wallTile);
-    add('Wall putty (2 coat)', Math.ceil(pI / 18), 'kg', 'putty', '1 kg ~ 18 sq ft; andar ' + Math.round(pI) + ' sq ft');
-    add('Primer', qd((pI + aEx) / 100, 1), 'L', 'primer', '1 L ~ 100 sq ft (1 coat), andar + bahar');
-    add('Emulsion (andar, 2 coat)', qd(pI * 2 / 120, 1), 'L', 'emul', '1 L ~ 120 sq ft per coat');
-    add('Exterior paint (bahar, 2 coat)', qd(aEx * 2 / 90, 1), 'L', 'ext', 'bahar ' + Math.round(aEx) + ' sq ft; 1 L ~ 90 sq ft per coat');
-    sec('8. Darwaza aur khidki');
-    add('Main darwaza', nMain, 'nos', 'doorM', '3.5 ft x 7 ft');
-    add('Room ke darwaze (flush door)', nRoom * fl, 'nos', 'doorR', '3 ft x 7 ft');
-    add('Bathroom ke darwaze (PVC)', nBath * fl, 'nos', 'doorB', '2.5 ft x 7 ft');
-    Object.keys(winG).sort(function (a, b) { return a - b; }).forEach(function (k) { add('Khidki ' + k + ' x 4 ft', winG[k] * fl, 'nos', '', 'frame + glass + grill'); });
-    add('Khidki ka kul naap', qd(winA * fl, 1), 'sq ft', 'win', nWin * fl + ' khidki');
-    add('Khidki ki grill', qd(winA * fl, 1), 'sq ft', 'grill', 'steel grill');
-    /* --- bijli --- */
-    var E = { L: 0, F: 0, X: 0, S: 0, P: 0 }, E0 = { living: [3, 2, 0, 4, 0], dining: [2, 1, 0, 3, 0], bed: [2, 1, 0, 3, 1], kitchen: [2, 0, 1, 4, 1], bath: [1, 0, 1, 0, 1], pooja: [1, 0, 0, 1, 0], store: [1, 0, 0, 1, 0], passage: [1, 0, 0, 0, 0] };
-    rooms.forEach(function (r) { var e = E0[r.kind] || [1, 0, 0, 1, 0]; E.L += e[0]; E.F += e[1]; E.X += e[2]; E.S += e[3]; E.P += e[4]; });
-    E.L = E.L * fl + 2; E.F *= fl; E.X *= fl; E.S *= fl; E.P *= fl; var pts = E.L + E.F + E.X + E.S + E.P, w15 = (E.L + E.F + E.X) * 12, w25 = (E.S + E.P) * 15, conduitM = pts * 5.5;
-    sec('9. Bijli (electrical)');
-    add('Light point', E.L, 'nos', '', 'sab rooms + 2 bahar ki light'); add('Fan point', E.F, 'nos', '', ''); add('Exhaust fan point', E.X, 'nos', '', 'kitchen + bathroom'); add('Socket point', E.S, 'nos', '', 'TV / charger / plug'); add('Power point (AC / geyser / fridge)', E.P, 'nos', '', '15 amp');
-    add('Wire 1.5 sq mm', Math.ceil(w15), 'm', 'wire15', 'light, fan, exhaust: 12 m per point'); add('Wire 2.5 sq mm', Math.ceil(w25), 'm', 'wire25', 'socket, power: 15 m per point');
-    add('Conduit pipe (3 m ki)', Math.ceil(conduitM / 3), 'nos', 'conduit', '~' + Math.ceil(conduitM) + ' m');
-    add('Switch / socket / fitting', pts, 'nos', 'fit', 'har point par ek'); add('DB box + MCB', fl, 'nos', 'db', 'har manzil par ek');
-    /* --- plumbing --- */
-    var nb = bathRooms.length * fl, nk = kit.length * fl, people = (+o.bed || rooms.filter(function (r) { return r.kind === 'bed'; }).length) * 2 + 2, tankL = Math.max(500, Math.ceil(people * 135 / 500) * 500);
-    sec('10. Plumbing (paani aur nikasi)');
-    add('WC (commode) set', nb, 'nos', 'wc', 'har bathroom me ek'); add('Wash basin', nb, 'nos', 'basin', ''); add('Shower + mixer', nb, 'nos', 'shower', ''); add('Tap / bib cock / health faucet', nb * 2 + nk + 1, 'nos', 'tap', 'bath 2, kitchen 1, bahar 1');
-    add('Kitchen sink', nk, 'nos', 'sink', 'steel');
-    add('Paani ka pipe 20 mm (CPVC / uPVC)', Math.ceil(nb * 12 + nk * 8 + 10), 'm', 'pipeW', 'bath 12 m, kitchen 8 m, baaki 10 m');
-    add('Nikasi pipe 110 mm', Math.ceil(nb * 8 + nk * 5 + 6), 'm', 'pipeD', 'bath 8 m, kitchen 5 m, septic tak 6 m');
-    add('Paani ki tanki (chhat par)', tankL, 'L', 'tank', people + ' log x 135 L');
-    add('Septic tank', qd(Math.max(1.5, people * 0.3), 1), 'm3', '', 'sirf andaza (kam se kam 1.5 m3); site ke hisaab se alag design');
-    var notes = ['Ye hisaab seedhi thumb-rule se bana andaza hai (+-15-20% farak ho sakta hai). Final order se pehle structural engineer se drawing ke hisaab se maap zaroor milayein.'];
-    if (fl > 1) notes.push('Seedhi (staircase) aur uski jagah, upar ki manzil ke liye alag se jodein: is hisaab me nahi hai.');
-    notes.push('Bhav aam andaza hain, apne shahar ke hisaab se neeche badalein. Kul rakam me JAMIN, naksha pass, bijli connection, furniture, boundary wall aur majdoori ke alawa kharch nahi hain.');
-    return { ok: true, kind: 'civil', rows: rows, notes: notes, sum: { floors: fl, A: A, built: A * fl, outer: outer, inner: inner, bricks: Math.ceil(bricks), cement: cemT, sand: sandT, agg: aggT, steel: Math.ceil(steelT * 1.03), concrete: vT, cols: nCol, points: pts, tank: tankL, wallVol: bwM } };
-  }
-  function boqMech(kind, o, R) {
-    if (!R || !R.ok) return { ok: false, error: 'Pehle drawing banayein.' };
-    var v = function (k, d) { var x = +o[k]; return isFinite(x) && x > 0 ? x : d; }, rows = [], net = R.total, area = 0, order = 0, welded = false, sec = function (t) { rows.push({ h: t }); }, add = function (n, q, u, k, note) { rows.push({ n: n, q: q, u: u, k: k, note: note || '' }); };
-    sec('1. Kaccha maal (order karne ka vajan)');
-    if (kind === 'plate') {
-      var L = v('L', 0), Wd = v('W', 0), t = v('t', 0), d = v('d', 0), nx = Math.round(v('nx', 2)), ny = Math.round(v('ny', 2)); order = net * 1.05; area = (2 * L * Wd + 2 * (L + Wd) * t) / 1e6;
-      add('MS plate ' + L + ' x ' + Wd + ' x ' + t + ' mm', qd(order, 1), 'kg', 'mplate', 'tayyar vajan ' + qd(net, 1) + ' kg + 5% katai; 8 x 4 ft sheet ka ~' + qd(L * Wd / (2440 * 1220) / 0.85 * 100, 1) + '% hissa');
-      if (d) { add('Bolt + nut + washer set (M' + Math.max(6, Math.round(d - 2)) + ')', nx * ny, 'nos', 'bolt', 'har hole ke liye ek'); add('Drill bit ' + d + ' mm', 1, 'nos', '', 'holes: ' + nx * ny); }
-    } else if (kind === 'shaft') {
-      var secs = []; for (var i = 1; i <= 4; i++) { var dd = +o['d' + i], ll = +o['l' + i]; if (dd > 0 && ll > 0) secs.push({ d: dd, l: ll }); }
-      var TL = secs.reduce(function (a, x) { return a + x.l; }, 0), MD = Math.max.apply(null, secs.map(function (x) { return x.d; }));
-      order = Math.PI / 4 * (MD + 3) * (MD + 3) * (TL + 10) * RHO; area = secs.reduce(function (a, x) { return a + Math.PI * x.d * x.l; }, 0) / 1e6;
-      add('Round bar dia ' + (MD + 3) + ' mm x ' + (TL + 10) + ' mm', qd(order, 1), 'kg', 'mround', 'turning ke liye 3 mm dia + 10 mm lambai zyada; tayyar vajan ' + qd(net, 1) + ' kg');
-      add('Turning me nikla scrap', qd(order - net, 1), 'kg', '', 'chips / katai ka vajan (scrap bechne se kuch rakam wapas)'); add('Turning ke step', secs.length, 'nos', '', 'lathe par alag dia ke hisse');
-    } else if (kind === 'flange') {
-      var OD = v('od', 0), ID = v('id', 0), nb = Math.round(v('nb', 0)), bd = v('bd', 0), ft = v('ft', 0); order = (OD + 10) * (OD + 10) * ft * RHO; area = (Math.PI / 2 * (OD * OD - ID * ID) + Math.PI * (OD + ID) * ft) / 1e6;
-      add('MS plate ' + (OD + 10) + ' x ' + (OD + 10) + ' x ' + ft + ' mm (flange ka blank)', qd(order, 1), 'kg', 'mplate', 'tayyar vajan ' + qd(net, 1) + ' kg; baaki katai / scrap');
-      if (nb) add('Bolt + nut + washer set (M' + Math.max(6, Math.round(bd - 2)) + ')', nb, 'nos', 'bolt', 'har hole ke liye ek'); add('Gasket', 1, 'nos', 'gasket', 'OD ' + OD + ' / ID ' + ID);
-    } else if (kind === 'frame') {
-      var FL = v('L', 0), FW = v('W', 0), FH = v('H', 0), ts = v('s', 0), tt = v('tt', 0), low = Math.round(v('low', 0)), top = v('top', 0), kgm = (ts * ts - (ts - 2 * tt) * (ts - 2 * tt)) * RHO;
-      var tubeLen = 4 * FH + 2 * (FL - 2 * ts) + 2 * (FW - 2 * ts) + (low ? 2 * (FL - 2 * ts) + 2 * (FW - 2 * ts) : 0), tubeKg = kgm * tubeLen, sheetKg = top ? FL * FW * top * RHO : 0; welded = true; order = tubeKg * 1.05;
-      var joints = 8 + (low ? 8 : 0); area = tubeLen * 4 * ts / 1e6 + (top ? 2 * FL * FW / 1e6 : 0);
-      add('MS tube ' + ts + ' x ' + ts + ' x ' + tt + ' mm', qd(order, 1), 'kg', 'mtube', qd(tubeLen / 1000, 1) + ' m kul lambai = ' + Math.ceil(tubeLen / (6000 * 0.95)) + ' tube (6 m ki); 5% katai');
-      if (top) { add('MS sheet ' + FL + ' x ' + FW + ' x ' + top + ' mm (upar ka top)', qd(sheetKg * 1.05, 1), 'kg', 'mplate', '5% katai'); order += sheetKg * 1.05; }
-      add('Leveling foot', 4, 'nos', 'foot', 'chaaron pair ke neeche'); add('Welding joints', joints, 'nos', '', 'har joint ~' + Math.round(4 * ts) + ' mm; kul weld ~' + qd(joints * 4 * ts / 1000, 1) + ' m');
-    } else return { ok: false, error: 'Template chuniye.' };
-    sec('2. Welding, katai aur finishing ka saman');
-    if (welded) add('Welding electrode', qd(Math.max(0.5, net * 0.04), 1), 'kg', 'elec', 'tayyar vajan ka ~4%');
-    add('Cutting disc', Math.max(1, Math.ceil(order / 40)), 'nos', 'cdisc', '~1 disc per 40 kg'); add('Grinding disc', Math.max(1, Math.ceil(order / 25)), 'nos', 'gdisc', '~1 disc per 25 kg');
-    if (kind === 'shaft') { add('Rust preventive oil / grease', 0.2, 'L', '', 'machined shaft par paint nahi lagta'); }
-    else { var pr = qd(area / 8, 2), en = qd(area * 2 / 12, 2); add('Red oxide primer', Math.max(0.25, pr), 'L', 'mprimer', 'rangne ka kshetra ' + qd(area, 2) + ' m2; 1 L ~ 8 m2'); add('Enamel paint (2 coat)', Math.max(0.25, en), 'L', 'menamel', '1 L ~ 12 m2 per coat'); add('Thinner', Math.max(0.25, qd((pr + en) * 0.2, 2)), 'L', 'thin', 'paint ka ~20%'); }
-    return { ok: true, kind: 'mech', rows: rows, notes: ['Ye andaza hai: material ki grade (MS / EN8 / SS) drawing ke hisaab se alag ho sakti hai. Katai ka nuksaan 5% mana gaya hai.', 'Bhav aam andaza hain, apne supplier ke hisaab se neeche badalein. Machining / welding ki majdoori alag se, neeche % me judti hai.'], sum: { net: net, order: order, area: area } };
-  }
-  /* bhav + rakam: rows ke saath. rates = {key: value}, lab = majdoori % */
-  function boqCost(B, rates, lab) {
-    var tot = 0, out = B.rows.map(function (r) {
-      if (r.h) return r; var k = r.k, rt = null, amt = null;
-      if (k && RATE[k]) { rt = rates && rates[k] !== undefined && rates[k] !== '' && isFinite(+rates[k]) ? +rates[k] : RATE[k][2]; amt = Math.round(r.q * rt); tot += amt; }
-      return { n: r.n, q: r.q, u: r.u, k: k, note: r.note, rt: rt, amt: amt };
-    });
-    var lp = isFinite(+lab) && lab !== '' && lab !== null && lab !== undefined ? Math.max(0, +lab) : (B.kind === 'civil' ? 40 : 40), lc = Math.round(tot * lp / 100);
-    return { rows: out, material: tot, labour: lc, labourPct: lp, total: tot + lc };
-  }
-  function inr(n) { return Number(n).toLocaleString('en-IN'); }
-  function boqHtml(B, rates, lab, host) {
-    var C = boqCost(B, rates, lab), keys = [], seen = {};
-    C.rows.forEach(function (r) { if (r.k && !seen[r.k]) { seen[r.k] = 1; keys.push(r.k); } });
-    var body = C.rows.map(function (r) { return r.h ? '<tr><th colspan="6">' + esc(r.h) + '</th></tr>' : '<tr><td>' + esc(r.n) + '</td><td class="n">' + inr(r.q) + '</td><td>' + esc(r.u) + '</td><td class="n">' + (r.rt == null ? '' : inr(r.rt)) + '</td><td class="n">' + (r.amt == null ? '' : inr(r.amt)) + '</td><td class="sm">' + esc(r.note) + '</td></tr>'; }).join('');
-    var rt = keys.map(function (k) { var cur = rates && rates[k] !== undefined && rates[k] !== '' ? rates[k] : RATE[k][2]; return '<label>' + esc(RATE[k][0]) + ' (Rs / ' + esc(RATE[k][1]) + ')<input data-nr="' + k + '" type="number" min="0" step="any" inputmode="decimal" value="' + esc(cur) + '"></label>'; }).join('');
-    return '<h3>Material ka andaza (BOQ)</h3><div class="note">' + B.notes.map(esc).join('<br>') + '</div><table><thead><tr><th>Samaan</th><th class="n">Matra</th><th>Ikai</th><th class="n">Bhav (Rs)</th><th class="n">Rakam (Rs)</th><th>Hisaab ka aadhaar</th></tr></thead><tbody>' + body + '</tbody></table>' +
-      '<div class="row"><b>Material ki kul rakam: Rs ' + inr(C.material) + '</b></div><div class="row"><label>Majdoori (labour) % <input data-nr="lab" type="number" min="0" max="200" step="any" value="' + esc(C.labourPct) + '"></label><b>Majdoori: Rs ' + inr(C.labour) + '</b></div><div class="row"><b class="big-serial">Kul andaza: Rs ' + inr(C.total) + '</b></div>' +
-      '<fieldset class="card noprint"><legend>Bhav (rate) badlein</legend><div class="grid">' + rt + '</div></fieldset><div class="row noprint"><button class="btn sec" data-nb="' + host + '">Excel (CSV) me download</button><button class="btn sec" data-nb="print">Print</button></div>';
-  }
-  function boqCsv(B, rates, lab) {
-    var C = boqCost(B, rates, lab), q = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }, L = ['Samaan,Matra,Ikai,Bhav,Rakam,Aadhaar'];
-    C.rows.forEach(function (r) { L.push(r.h ? q(r.h) + ',,,,,' : [q(r.n), r.q, q(r.u), r.rt == null ? '' : r.rt, r.amt == null ? '' : r.amt, q(r.note)].join(',')); });
-    L.push(q('Material kul') + ',,,,' + C.material + ','); L.push(q('Majdoori ' + C.labourPct + '%') + ',,,,' + C.labour + ','); L.push(q('Kul andaza') + ',,,,' + C.total + ',');
-    return L.join('\r\n');
-  }
-
   /* ---------------- screen (admin aur staff dono) ---------------- */
   var NKS = null;
   function mount(el, host) {
     if (!el) return;
-    var S = NKS = NKS || { m: { tpl: 'plate', R: null, v: { L: 500, W: 300, t: 10, d: 16, nx: 2, ny: 2, e: 40, d1: 40, l1: 100, d2: 30, l2: 200, d3: 25, l3: 50, d4: '', l4: '', od: 200, id: 100, pcd: 150, nb: 6, bd: 18, ft: 16, tt: 2, H: 800, s: 40, low: 1, top: 0 } }, kind: '', rates: {}, lab: '', P: null, sel: 0, img: '', read: '', busy: false, f: { W: 30, L: 25, road: 'S', bed: 2, bath: 2, kitchen: 1, dining: 0, front: 'none', pooja: 0, store: 0, passage: 'auto', setF: 0, setB: 0, setS: 0, floors: 1, ht: 10, slab: 5 } };
+    var S = NKS = NKS || { m: { tpl: 'plate', R: null, v: { L: 500, W: 300, t: 10, d: 16, nx: 2, ny: 2, e: 40, d1: 40, l1: 100, d2: 30, l2: 200, d3: 25, l3: 50, d4: '', l4: '', od: 200, id: 100, pcd: 150, nb: 6, bd: 18, ft: 16, tt: 2, H: 800, s: 40, low: 1, top: 0 } }, kind: '', P: null, sel: 0, img: '', read: '', busy: false, f: { W: 30, L: 25, road: 'S', bed: 2, bath: 2, kitchen: 1, dining: 0, front: 'none', pooja: 0, store: 0, passage: 'auto', setF: 0, setB: 0, setS: 0 } };
     function nf(k, label, o) { o = o || {}; return '<label>' + label + '<input data-nk="' + k + '" type="number" min="' + (o.min == null ? 0 : o.min) + '" max="' + (o.max || 200) + '" step="' + (o.step || 'any') + '" inputmode="decimal" value="' + esc(S.f[k]) + '"></label>'; }
     function sl(k, label, opts) { return '<label>' + label + '<select data-nk="' + k + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (String(S.f[k]) === String(x[0]) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>'; }
     var yn = [[0, 'Nahi'], [1, 'Haan']];
-    el.innerHTML = '<h2>Naksha (Drawing) - Civil aur Mechanical</h2><div class="note">Yahan teen kaam hain (naksha / drawing ke saath <b>material ka andaza bhi milta hai</b>: cement, ret, gitti, eent, saria, tiles, paint, bijli, plumbing, aur kharch): <b>1) Civil: naya naksha</b> (plot ka naap likhein, room batayein, 3 option), <b>2) Mechanical: naya drawing</b> (plate, shaft, flange, steel frame: naap ke saath cutting list aur vajan), <b>3) Drawing ki photo padhwayein</b> (civil ya mechanical, AutoCAD ya hath ki drawing, AI detail me samjhayega). Ye <b>shuruaati (concept)</b> drawing hain, banane se pehle engineer / architect se jaanch zaruri hai.</div>' +
+    el.innerHTML = '<h2>Naksha (Drawing) - Civil aur Mechanical</h2><div class="note">Yahan teen kaam hain: <b>1) Civil: naya naksha</b> (plot ka naap likhein, room batayein, 3 option), <b>2) Mechanical: naya drawing</b> (plate, shaft, flange, steel frame: naap ke saath cutting list aur vajan), <b>3) Drawing ki photo padhwayein</b> (civil ya mechanical, AutoCAD ya hath ki drawing, AI detail me samjhayega). Ye <b>shuruaati (concept)</b> drawing hain, banane se pehle engineer / architect se jaanch zaruri hai.</div>' +
       '<div class="card"><h3>1) Civil: naya naksha banayein (ghar ka plan)</h3><div class="grid">' + nf('W', 'Plot ki chaudai (ft) - road ki taraf', { min: 15 }) + nf('L', 'Plot ki lambai (ft) - road se andar', { min: 15 }) +
       sl('road', 'Road kis taraf hai', [['S', 'Dakshin (South)'], ['N', 'Uttar (North)'], ['E', 'Poorv (East)'], ['W', 'Paschim (West)']]) + sl('bed', 'Bedroom', [1, 2, 3, 4, 5].map(function (n) { return [n, n]; })) + sl('bath', 'Bathroom', [1, 2, 3, 4, 5, 6].map(function (n) { return [n, n]; })) + sl('kitchen', 'Kitchen', [[1, '1'], [2, '2']]) +
-      sl('dining', 'Dining', yn) + sl('front', 'Saamne', [['none', 'Kuch nahi'], ['ver', 'Verandah (5 ft)'], ['park', 'Parking (10 ft)']]) + sl('pooja', 'Pooja room', yn) + sl('store', 'Store room', yn) + sl('passage', 'Passage (galiyara)', [['auto', 'Apne-aap'], ['yes', 'Haan'], ['no', 'Nahi']]) + sl('floors', 'Kitni manzil (material ke hisaab ke liye)', [[1, '1 (Ground)'], [2, '2 (G + 1)'], [3, '3 (G + 2)']]) + nf('ht', 'Deewar ki unchai (ft)', { min: 8, max: 14 }) + nf('slab', 'Slab ki motai (inch)', { min: 4, max: 8 }) +
+      sl('dining', 'Dining', yn) + sl('front', 'Saamne', [['none', 'Kuch nahi'], ['ver', 'Verandah (5 ft)'], ['park', 'Parking (10 ft)']]) + sl('pooja', 'Pooja room', yn) + sl('store', 'Store room', yn) + sl('passage', 'Passage (galiyara)', [['auto', 'Apne-aap'], ['yes', 'Haan'], ['no', 'Nahi']]) +
       nf('setF', 'Saamne chhodi jagah (ft)', { max: 30 }) + nf('setB', 'Peeche chhodi jagah (ft)', { max: 30 }) + nf('setS', 'Dono side chhodi jagah (ft)', { max: 15 }) + '</div><div class="row"><button class="btn" data-nb="make">Naksha banayein</button></div><div class="msg" id="nkMsg" role="alert"></div><div id="nkOut"></div></div>' +
       '<div class="card"><h3>2) Mechanical: naya drawing banayein</h3><div class="grid"><label>Kya banana hai<select data-nm="tpl">' + [['plate', 'Plate (base plate, holes ke saath)'], ['shaft', 'Shaft (alag-alag motai ke hisse)'], ['flange', 'Flange (bolt holes ke saath)'], ['frame', 'Steel frame / table stand (tube se)']].map(function (x) { return '<option value="' + x[0] + '"' + (S.m.tpl === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' + mfields() + '</div><div class="row"><button class="btn" data-nb="mmake">Drawing banayein</button></div><div class="msg" id="nkMMsg" role="alert"></div><div id="nkMOut"></div></div>' +
       '<div class="card"><h3>3) Drawing padhwayein (photo se, civil ya mechanical)</h3><div class="note">Drawing ki saaf photo dalein (seedhi, roshni me). AI batata hai ki ye kaunsi drawing hai, kaun sa room kitna bada hai, kya likha hai, aur kya jaanchna chahiye. AI kabhi galat bhi padh sakta hai: naap hamesha khud milayein.</div>' +
@@ -513,19 +345,15 @@
       var F = { plate: [['L', 'Lambai (mm)'], ['W', 'Chaudai (mm)'], ['t', 'Motai (mm)'], ['d', 'Hole ka dia (mm, 0 = koi nahi)'], ['nx', 'Holes lambai me'], ['ny', 'Holes chaudai me'], ['e', 'Hole kinare se (mm)']], shaft: [['d1', 'Hissa 1 dia'], ['l1', 'Hissa 1 lambai'], ['d2', 'Hissa 2 dia'], ['l2', 'Hissa 2 lambai'], ['d3', 'Hissa 3 dia'], ['l3', 'Hissa 3 lambai'], ['d4', 'Hissa 4 dia'], ['l4', 'Hissa 4 lambai']], flange: [['od', 'Bahari dia OD (mm)'], ['id', 'Andar dia ID (mm)'], ['ft', 'Flange motai (mm)'], ['pcd', 'Bolt circle PCD (mm)'], ['nb', 'Bolt ginti'], ['bd', 'Bolt hole dia (mm)']], frame: [['L', 'Lambai (mm)'], ['W', 'Chaudai (mm)'], ['H', 'Unchai (mm)'], ['s', 'Square tube size (mm)'], ['tt', 'Tube ki motai (mm)'], ['low', 'Neeche ki rail (1 = haan, 0 = nahi)'], ['top', 'Upar sheet motai (mm, 0 = nahi)']] };
       return F[S.m.tpl].map(function (f) { return '<label>' + f[1] + '<input data-nm="' + f[0] + '" type="number" min="0" step="any" inputmode="decimal" value="' + esc(S.m.v[f[0]]) + '"></label>'; }).join('');
     }
-    function mpaint() { var o = el.querySelector('#nkMOut'); if (!o) return; var R = S.m.R; o.innerHTML = R ? '<div class="nkdraw" id="nkMSvg">' + R.svg + '</div><div class="row noprint"><button class="btn sec" data-nb="mdsvg">SVG download</button><button class="btn sec" data-nb="mdpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + R.html + '</div><div class="note">Vajan sirf steel ka hai (7850 kg/m3), welding / kharch / machining alag. Naap production se pehle engineer se jaanch lein.</div>' + mboqBlock() : ''; }
+    function mpaint() { var o = el.querySelector('#nkMOut'); if (!o) return; var R = S.m.R; o.innerHTML = R ? '<div class="nkdraw" id="nkMSvg">' + R.svg + '</div><div class="row noprint"><button class="btn sec" data-nb="mdsvg">SVG download</button><button class="btn sec" data-nb="mdpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + R.html + '</div><div class="note">Vajan sirf steel ka hai (7850 kg/m3), welding / kharch / machining alag. Naap production se pehle engineer se jaanch lein.</div>' : ''; }
     paint(); mpaint();
     function msg(t) { var m = el.querySelector('#nkMsg'); if (m) m.textContent = t || ''; }
-    function boqOf(op) { var f = S.f; return boqCivil(S.P, op, { floors: +f.floors, ht: +f.ht, slab: +f.slab, bed: +f.bed }); }
-    function boqBlock(op) { var B = boqOf(op); if (!B.ok) return '<div class="note warn">' + esc(B.error) + '</div>'; S.B = B; return '<div class="card scroll" id="nkBoq">' + boqHtml(B, S.rates, S.lab, 'boqcsv') + '</div>'; }
-    function mboqBlock() { var B = S.m.R && S.m.R.ok ? boqMech(S.m.tpl, S.m.v, S.m.R) : null; if (!B || !B.ok) return ''; S.MB = B; return '<div class="card scroll" id="nkMBoq">' + boqHtml(B, S.rates, S.lab, 'mboqcsv') + '</div>'; }
-    function boqRepaint() { var c = el.querySelector('#nkBoq'), m = el.querySelector('#nkMBoq'); if (c && S.B) c.innerHTML = boqHtml(S.B, S.rates, S.lab, 'boqcsv'); if (m && S.MB) m.innerHTML = boqHtml(S.MB, S.rates, S.lab, 'mboqcsv'); }
     function paint() {
       var out = el.querySelector('#nkOut'); if (!out) return;
       if (!S.P) { out.innerHTML = ''; return; }
       var P = S.P, op = P.options[S.sel] || P.options[0]; P.opt = op;
       out.innerHTML = '<div class="row">' + P.options.map(function (o, i) { return '<button class="btn ' + (i === S.sel ? '' : 'sec') + ' sm" data-nb="opt" data-i="' + i + '">' + esc(o.name) + '</button>'; }).join('') + '</div>' + (P.warn.length ? '<div class="note warn">' + P.warn.map(esc).join('<br>') + '</div>' : '') +
-        '<div class="nkdraw" id="nkSvg">' + svg(P) + '</div><div class="row noprint"><button class="btn sec" data-nb="dsvg">SVG download</button><button class="btn sec" data-nb="dpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + table(P) + '</div>' + boqBlock(op) + (op.rooms.some(function (r) { return r.noWin; }) ? '<div class="note warn">Laal "khidki nahi" wale room ko hawa / roshni ke liye dusra option dekhein ya naap badlein.</div>' : '') +
+        '<div class="nkdraw" id="nkSvg">' + svg(P) + '</div><div class="row noprint"><button class="btn sec" data-nb="dsvg">SVG download</button><button class="btn sec" data-nb="dpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + table(P) + '</div>' + (op.rooms.some(function (r) { return r.noWin; }) ? '<div class="note warn">Laal "khidki nahi" wale room ko hawa / roshni ke liye dusra option dekhein ya naap badlein.</div>' : '') +
         '<div class="note">Neeli patti = khidki, bhoori chaap = darwaza. Side me setback na ho to side ki khidki nahi lagayi gayi. Beam / column / neev ka design isme nahi hai, wo structural engineer se karwayein.</div>';
     }
     function dl(name, href) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -536,13 +364,11 @@
       var vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(s); img.width = Math.round(+vb[1]); img.height = Math.round(+vb[2]);
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace('width="100%"', 'width="' + vb[1] + '" height="' + vb[2] + '"'));
     }
-    el.oninput = function (e) { var rk = e.target.getAttribute && e.target.getAttribute('data-nr'); if (rk) { if (rk === 'lab') S.lab = e.target.value; else S.rates[rk] = e.target.value; return; } var mk = e.target.getAttribute && e.target.getAttribute('data-nm'); if (mk && mk !== 'tpl') { S.m.v[mk] = e.target.value; return; } var k = e.target.getAttribute && e.target.getAttribute('data-nk'); if (k && k !== 'file' && k !== 'q') S.f[k] = e.target.value; if (k === 'q') S.q = e.target.value; };
+    el.oninput = function (e) { var mk = e.target.getAttribute && e.target.getAttribute('data-nm'); if (mk && mk !== 'tpl') { S.m.v[mk] = e.target.value; return; } var k = e.target.getAttribute && e.target.getAttribute('data-nk'); if (k && k !== 'file' && k !== 'q') S.f[k] = e.target.value; if (k === 'q') S.q = e.target.value; };
     el.onchange = function (e) {
-      if (e.target.getAttribute && e.target.getAttribute('data-nr')) { boqRepaint(); return; }
       if (e.target.getAttribute && e.target.getAttribute('data-nm') === 'tpl') { S.m.tpl = e.target.value; S.m.R = null; mount(el, host); return; }
       var k = e.target.getAttribute && e.target.getAttribute('data-nk'); if (k && k !== 'file' && k !== 'q' && k !== 'kind') S.f[k] = e.target.value;
       if (k === 'kind') S.kind = e.target.value;
-      if (S.P && (k === 'floors' || k === 'ht' || k === 'slab')) paint();
       if (k === 'file' && e.target.files && e.target.files[0]) {
         var fr = new FileReader(); fr.onload = function () {
           var im = new Image(); im.onload = function () { var m = 1500, sc = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); S.img = c.toDataURL('image/jpeg', 0.78); for (var qq = 0.65; S.img.length > 2400000 && qq > 0.25; qq -= 0.15) S.img = c.toDataURL('image/jpeg', qq); var pv = el.querySelector('#nkPrev'); if (pv) pv.innerHTML = '<img class="nkprev" src="' + S.img + '" alt="Drawing ki photo">'; };
@@ -561,8 +387,6 @@
       else if (w === 'mmake') { var mr = mech(S.m.tpl, S.m.v), mm2 = el.querySelector('#nkMMsg'); if (!mr.ok) { S.m.R = null; mpaint(); mm2.textContent = mr.error; return; } mm2.textContent = ''; S.m.R = mr; mpaint(); }
       else if (w === 'mdsvg') dl('mech-' + S.m.tpl + '.svg', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(el.querySelector('#nkMSvg svg').outerHTML.replace('width="100%"', 'width="1400"')));
       else if (w === 'mdpng') pngOf(function (u) { dl('mech-' + S.m.tpl + '.png', u); }, '#nkMSvg svg');
-      else if (w === 'boqcsv' && S.B) dl('material-andaza.csv', 'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + boqCsv(S.B, S.rates, S.lab)));
-      else if (w === 'mboqcsv' && S.MB) dl('mech-material-andaza.csv', 'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + boqCsv(S.MB, S.rates, S.lab)));
       else if (w === 'print') window.print();
       else if (w === 'read') {
         var rm = el.querySelector('#nkRMsg'), ro = el.querySelector('#nkRead');
@@ -574,6 +398,6 @@
       }
     };
   }
-  var api = { DBG: DBG, mech: mech, plan: plan, svg: svg, table: table, mount: mount, boqCivil: boqCivil, boqMech: boqMech, boqCost: boqCost, boqHtml: boqHtml, boqCsv: boqCsv, RATE: RATE };
+  var api = { DBG: DBG, mech: mech, plan: plan, svg: svg, table: table, mount: mount };
   root.A2ZNaksha = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
