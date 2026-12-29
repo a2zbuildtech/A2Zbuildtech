@@ -172,3 +172,7 @@ body.busy{cursor:progress}
 .g18{gap:18px}
 .grow{flex:1;min-width:0}
 @media print{header.top,nav.tabs,.noprint,.btn,button,fieldset.noprint,.install-bar,#nkMsg,#nkMMsg{display:none!important}body{background:#fff!important}.card{box-shadow:none!important;break-inside:avoid-page}table{font-size:11px}.nkdraw{break-inside:avoid}}
+.nk3d{display:block;width:100%;max-width:900px;height:auto;aspect-ratio:900/560;touch-action:none;cursor:grab;border:1px solid var(--line,#ccc);border-radius:8px;background:#cfe3f3;margin:8px 0}
+.nk3d:active{cursor:grabbing}
+.nkpt{min-width:560px}.nkpt input,.nkpt select{width:100%;min-width:62px;box-sizing:border-box}.nkpt td:first-child input{min-width:120px}
+@media print{#nk3d .nk3d,#nkM3 .nk3d{max-width:100%;break-inside:avoid-page}}

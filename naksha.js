@@ -336,7 +336,7 @@
     wire15: ['Wire 1.5 sq mm', 'm', 18], wire25: ['Wire 2.5 sq mm', 'm', 28], conduit: ['Conduit pipe (3 m)', 'nos', 90], fit: ['Switch / socket / fitting (per point)', 'nos', 300], db: ['DB box + MCB', 'nos', 3500],
     wc: ['WC (commode) set', 'nos', 6000], basin: ['Wash basin', 'nos', 3500], shower: ['Shower + mixer set', 'nos', 2500], tap: ['Tap / bib cock', 'nos', 500], sink: ['Kitchen sink', 'nos', 4500], pipeW: ['Paani ka pipe 20 mm', 'm', 90], pipeD: ['Nikasi pipe 110 mm (4 inch)', 'm', 220], tank: ['Paani ki tanki', 'L', 8],
     mplate: ['MS plate / sheet', 'kg', 62], mround: ['Round bar', 'kg', 70], mtube: ['MS tube / pipe', 'kg', 72], elec: ['Welding electrode', 'kg', 160], cdisc: ['Cutting disc', 'nos', 55], gdisc: ['Grinding disc', 'nos', 85],
-    mprimer: ['Primer (red oxide)', 'L', 250], menamel: ['Enamel paint', 'L', 380], thin: ['Thinner', 'L', 120], bolt: ['Bolt + nut + washer set', 'nos', 35], foot: ['Leveling foot', 'nos', 40], gasket: ['Gasket', 'nos', 150]
+    gate: ['MS gate (bana hua, paint ke saath)', 'sq ft', 650], gatefit: ['Gate ka lock / kunda / roller set', 'nos', 2500], mprimer: ['Primer (red oxide)', 'L', 250], menamel: ['Enamel paint', 'L', 380], thin: ['Thinner', 'L', 120], bolt: ['Bolt + nut + washer set', 'nos', 35], foot: ['Leveling foot', 'nos', 40], gasket: ['Gasket', 'nos', 150]
   };
   function qd(v, d) { var m = Math.pow(10, d == null ? 1 : d); return Math.round(v * m) / m; }
   function mortar(wetM3, n) { var dry = wetM3 * 1.27; return { c: dry / (1 + n) * 28.8, s: dry * n / (1 + n) }; }   // 1 m3 cement = 1440 kg = 28.8 bags
@@ -433,6 +433,23 @@
     notes.push('Bhav aam andaza hain, apne shahar ke hisaab se neeche badalein. Kul rakam me JAMIN, naksha pass, bijli connection, furniture, boundary wall aur majdoori ke alawa kharch nahi hain.');
     return { ok: true, kind: 'civil', rows: rows, notes: notes, sum: { floors: fl, A: A, built: A * fl, outer: outer, inner: inner, bricks: Math.ceil(bricks), cement: cemT, sand: sandT, agg: aggT, steel: Math.ceil(steelT * 1.03), concrete: vT, cols: nCol, points: pts, tank: tankL, wallVol: bwM } };
   }
+  /* boundary wall + gate ka alag andaza (3D me jo dikhti hai wahi). Ghar ke BOQ ke total me nahi judta. */
+  function boqBoundary(P, o) {
+    o = o || {}; if (!P || !P.plot || o.boundary === false) return { ok: false, error: '' };
+    var pl = P.plot, W = P.W, Ln = P.L, sF = P.setF || 0, gapL = pl.ux, gapR = W - (pl.ux + pl.uw), gapB = Ln - (pl.uy + pl.uh), gw = Math.min(10, Math.max(8, W * 0.3)), len = 0, front = sF >= 2;
+    if (front) len += Math.max(0, W - gw); if (gapL >= 1.5) len += Ln; if (gapR >= 1.5) len += Ln; if (gapB >= 1.5) len += W;
+    if (len < 3) return { ok: false, error: '' };
+    var H = 5, T = 0.75, pil = Math.ceil(len / 10) + (front ? 2 : 0), wallV = len * H * T + len * 1.0 * 1.5, pilV = pil * 1.5 * 1.5 * 6.5, vol = (wallV + pilV) * FT3, bricks = vol * 500 * 1.05;
+    var mb = mortar(vol * 0.25, 6), plA = len * H * 2 + pil * 4 * 1.5 * 6.5 * 0.5, pm = mortar(plA * FT2 * 0.012, 4), cem = Math.ceil(mb.c + pm.c), snd = qd(mb.s + pm.s, 1), rows = [], sec = function (t) { rows.push({ h: t }); }, add = function (n, q, u, k, note) { rows.push({ n: n, q: q, u: u, k: k, note: note || '' }); };
+    var gA = front ? gw * 5.5 : 0;
+    sec('1. Boundary wall (' + qd(len, 1) + ' ft lambai, ' + H + ' ft unchi, 9 inch moti)');
+    add('Eent (neev ke saath)', Math.ceil(bricks), 'nos', 'brick', 'deewar + 1 ft gehri neev + ' + pil + ' khambhe (1.5 x 1.5 ft); 5% tootan');
+    add('Cement', cem, 'bag', 'cement', 'jod (1:6) + dono taraf plaster 12 mm (1:4)');
+    add('Ret (sand)', snd, 'm3', 'sand', '');
+    add('Exterior paint (2 coat)', qd(plA * 2 / 90, 1), 'L', 'ext', 'plaster ka kshetra ' + Math.round(plA) + ' sq ft');
+    if (front) { sec('2. Gate (' + qd(gw, 1) + ' ft chaudai x 5.5 ft unchai)'); add('MS gate (frame + jaali / patti, paint ke saath)', qd(gA, 1), 'sq ft', 'gate', 'bana-banaya / fabricate karwa kar'); add('Lock / kunda / roller set', 1, 'nos', 'gatefit', ''); }
+    return { ok: true, kind: 'civil', title: 'Boundary wall + gate ka alag andaza', rows: rows, notes: ['Ye ghar ke BOQ ke kul me nahi judta, alag se dekhein. Khodai, PCC, khambho ka saria aur ghar ke saamne ka floor (parking / raasta) isme nahi hain.'], sum: { len: len, bricks: Math.ceil(bricks), cement: cem, sand: snd, pillars: pil, gate: gA } };
+  }
   function boqMech(kind, o, R) {
     if (!R || !R.ok) return { ok: false, error: 'Pehle drawing banayein.' };
     var v = function (k, d) { var x = +o[k]; return isFinite(x) && x > 0 ? x : d; }, rows = [], net = R.total, area = 0, order = 0, welded = false, sec = function (t) { rows.push({ h: t }); }, add = function (n, q, u, k, note) { rows.push({ n: n, q: q, u: u, k: k, note: note || '' }); };
@@ -477,14 +494,14 @@
     return { rows: out, material: tot, labour: lc, labourPct: lp, total: tot + lc };
   }
   function inr(n) { return Number(n).toLocaleString('en-IN'); }
-  function boqHtml(B, rates, lab, host) {
-    var C = boqCost(B, rates, lab), keys = [], seen = {};
-    C.rows.forEach(function (r) { if (r.k && !seen[r.k]) { seen[r.k] = 1; keys.push(r.k); } });
+  function boqHtml(B, rates, lab, host, skip) {
+    skip = skip || {}; var C = boqCost(B, rates, lab), keys = [], seen = {};
+    C.rows.forEach(function (r) { if (r.k && !seen[r.k]) { seen[r.k] = 1; if (!skip[r.k]) keys.push(r.k); } });
     var body = C.rows.map(function (r) { return r.h ? '<tr><th colspan="6">' + esc(r.h) + '</th></tr>' : '<tr><td>' + esc(r.n) + '</td><td class="n">' + inr(r.q) + '</td><td>' + esc(r.u) + '</td><td class="n">' + (r.rt == null ? '' : inr(r.rt)) + '</td><td class="n">' + (r.amt == null ? '' : inr(r.amt)) + '</td><td class="sm">' + esc(r.note) + '</td></tr>'; }).join('');
     var rt = keys.map(function (k) { var cur = rates && rates[k] !== undefined && rates[k] !== '' ? rates[k] : RATE[k][2]; return '<label>' + esc(RATE[k][0]) + ' (Rs / ' + esc(RATE[k][1]) + ')<input data-nr="' + k + '" type="number" min="0" step="any" inputmode="decimal" value="' + esc(cur) + '"></label>'; }).join('');
-    return '<h3>Material ka andaza (BOQ)</h3><div class="note">' + B.notes.map(esc).join('<br>') + '</div><table><thead><tr><th>Samaan</th><th class="n">Matra</th><th>Ikai</th><th class="n">Bhav (Rs)</th><th class="n">Rakam (Rs)</th><th>Hisaab ka aadhaar</th></tr></thead><tbody>' + body + '</tbody></table>' +
-      '<div class="row"><b>Material ki kul rakam: Rs ' + inr(C.material) + '</b></div><div class="row"><label>Majdoori (labour) % <input data-nr="lab" type="number" min="0" max="200" step="any" value="' + esc(C.labourPct) + '"></label><b>Majdoori: Rs ' + inr(C.labour) + '</b></div><div class="row"><b class="big-serial">Kul andaza: Rs ' + inr(C.total) + '</b></div>' +
-      '<fieldset class="card noprint"><legend>Bhav (rate) badlein</legend><div class="grid">' + rt + '</div></fieldset><div class="row noprint"><button class="btn sec" data-nb="' + host + '">Excel (CSV) me download</button><button class="btn sec" data-nb="print">Print</button></div>';
+    return '<h3>' + esc(B.title || 'Material ka andaza (BOQ)') + '</h3><div class="note">' + B.notes.map(esc).join('<br>') + '</div><table><thead><tr><th>Samaan</th><th class="n">Matra</th><th>Ikai</th><th class="n">Bhav (Rs)</th><th class="n">Rakam (Rs)</th><th>Hisaab ka aadhaar</th></tr></thead><tbody>' + body + '</tbody></table>' +
+      '<div class="row"><b>Material ki kul rakam: Rs ' + inr(C.material) + '</b></div><div class="row">' + (B.title ? '' : '<label>Majdoori (labour) % <input data-nr="lab" type="number" min="0" max="200" step="any" value="' + esc(C.labourPct) + '"></label>') + '<b>Majdoori' + (B.title ? ' (' + esc(C.labourPct) + '%)' : '') + ': Rs ' + inr(C.labour) + '</b></div><div class="row"><b class="big-serial">Kul andaza: Rs ' + inr(C.total) + '</b></div>' +
+      (rt ? '<fieldset class="card noprint"><legend>Bhav (rate) badlein</legend><div class="grid">' + rt + '</div></fieldset>' : '') + '<div class="row noprint"><button class="btn sec" data-nb="' + host + '">Excel (CSV) me download</button><button class="btn sec" data-nb="print">Print</button></div>';
   }
   function boqCsv(B, rates, lab) {
     var C = boqCost(B, rates, lab), q = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }, L = ['Samaan,Matra,Ikai,Bhav,Rakam,Aadhaar'];
@@ -493,14 +510,92 @@
     return L.join('\r\n');
   }
 
+  /* ---------------- PARTY KA NAKSHA: party ne naksha diya ho to uske room ke naap se wahi drawing / material / 3D ---------------- */
+  var KINDS = { living: 'Living / Drawing', dining: 'Dining', bed: 'Bedroom', kitchen: 'Kitchen', bath: 'Bathroom', pooja: 'Pooja', store: 'Store', passage: 'Passage' };
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function kindOf(k, nm) {
+    k = String(k || '').toLowerCase().trim(); if (KINDS[k]) return k;
+    var t = (k + ' ' + String(nm || '')).toLowerCase();
+    if (/bath|toilet|wc|washroom|latrine|shauch/.test(t)) return 'bath'; if (/kitchen|rasoi/.test(t)) return 'kitchen'; if (/pooja|puja|mandir|temple/.test(t)) return 'pooja';
+    if (/store|godown|storage/.test(t)) return 'store'; if (/passage|gali|corridor|lobby|galiyara|lobby/.test(t)) return 'passage'; if (/dining|dinner/.test(t)) return 'dining';
+    if (/living|hall|drawing|lounge|baithak/.test(t)) return 'living'; if (/bed|sleep|master|kid|guest/.test(t)) return 'bed'; return 'store';
+  }
+  function partyPlan(o) {
+    o = o || {}; var W = +o.W, L = +o.L, rs = o.rooms || [], i, j, warn = [];
+    if (!(W >= 10 && W <= 200 && L >= 10 && L <= 200)) return { ok: false, error: 'Plot ki chaudai aur lambai 10 se 200 ft ke beech likhein.' };
+    if (!rs.length) return { ok: false, error: 'Kam se kam ek room jodein.' };
+    if (rs.length > 24) return { ok: false, error: 'Ek baar me 24 se zyada room nahi ban sakte.' };
+    var rooms = [];
+    for (i = 0; i < rs.length; i++) {
+      var q = rs[i], x = r2(+q.x), y = r2(+q.y), w = r2(+q.w), h = r2(+q.h), nm = String(q.name || '').trim().slice(0, 40) || KINDS[q.kind] || ('Room ' + (i + 1)), lab = '"' + nm + '" (room ' + (i + 1) + ')';
+      if (!KINDS[q.kind]) return { ok: false, error: lab + ' ka type (kind) chuniye.' };
+      if (![x, y, w, h].every(isFinite) || q.x === '' || q.y === '' || q.w === '' || q.h === '') return { ok: false, error: lab + ' ke naap (x, y, chaudai, lambai) poore likhein.' };
+      if (w < 2 || h < 2) return { ok: false, error: lab + ' ki chaudai / lambai kam se kam 2 ft honi chahiye.' };
+      if (x < -0.01 || y < -0.01 || x + w > W + 0.01 || y + h > L + 0.01) return { ok: false, error: lab + ' plot (' + W + ' x ' + L + ' ft) se bahar ja raha hai. x + chaudai <= ' + W + ' aur y + lambai <= ' + L + ' hona chahiye.' };
+      rooms.push({ id: 'p' + i, kind: q.kind, name: nm, x: Math.max(0, x), y: Math.max(0, y), w: w, h: h, hub: q.kind === 'living' || q.kind === 'passage' || q.kind === 'dining', of: '' });
+    }
+    for (i = 0; i < rooms.length; i++) for (j = i + 1; j < rooms.length; j++) {
+      var a = rooms[i], b = rooms[j], ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ox > 0.05 && oy > 0.05) return { ok: false, error: '"' + a.name + '" aur "' + b.name + '" ek doosre par chadh rahe hain. Unke x, y ya naap sudharein.' };
+    }
+    var ux = Infinity, uy = Infinity, mx = 0, my = 0; rooms.forEach(function (r) { ux = Math.min(ux, r.x); uy = Math.min(uy, r.y); mx = Math.max(mx, r.x + r.w); my = Math.max(my, r.y + r.h); });
+    var uw = r2(mx - ux), uh = r2(my - uy), doors = [], wins = [], E = 0.01;
+    var area = rooms.reduce(function (s, r) { return s + r.w * r.h; }, 0);
+    if (area < uw * uh * 0.8) warn.push('Rooms ke beech khali jagah hai (rooms bounding box ka ' + Math.round(area / (uw * uh) * 100) + '% hi bharte hain). Bahar ki deewar / material ka hisaab bounding box (' + f1(uw) + ' x ' + f1(uh) + ' ft) ke hisaab se hai.');
+    /* main darwaza: saamne (y chhota) ki deewar par, living room me, nahi to sabse chaudai wale room me */
+    var front = rooms.filter(function (r) { return Math.abs(r.y - uy) < E; }), mainR = front.filter(function (r) { return r.kind === 'living'; })[0] || front.filter(function (r) { return r.kind !== 'bath' && r.kind !== 'store' && r.kind !== 'pooja' && r.kind !== 'kitchen'; }).sort(function (p1, p2) { return p2.w - p1.w; })[0] || front[0], mainDoor = null;
+    if (mainR) {
+      var dl = Math.min(3.5, mainR.w - 0.5), fx = mainR.x + Math.min(Math.max(0, mainR.w - dl), Math.max(0.5, Math.round((mainR.w / 2 - dl / 2) * 2) / 2)); mainDoor = { o: 'h', x: fx, y: mainR.y, len: dl, room: mainR.id, into: 1, main: true }; doors.push(mainDoor);
+      if (mainR.kind !== 'living') warn.push('"Living" room saamne nahi mila, isliye main darwaza "' + mainR.name + '" me lagaya gaya hai.');
+    } else warn.push('Saamne (road ki taraf, y = ' + f1(uy) + ') koi room nahi mila, main darwaza nahi lagaya gaya.');
+    rooms.forEach(function (r) {
+      if (mainDoor && r.id === mainDoor.room) return;
+      var cand = rooms.filter(function (z) { return z !== r && (r.kind === 'bath' ? z.kind === 'bed' : z.hub); }), best = null;
+      function pick(list, minLen) { list.forEach(function (z) { var sh = shared(r, z); if (sh && sh.len >= minLen && (!best || sh.len > best.len)) best = sh; }); }
+      pick(cand, 2.5); if (!best && r.kind === 'bath') pick(rooms.filter(function (z) { return z !== r && z.hub; }), 2.5);
+      if (!best) pick(rooms.filter(function (z) { return z !== r; }), 3); if (!best) pick(rooms.filter(function (z) { return z !== r; }), 1.5);
+      if (best) { var dw = r.kind === 'bath' ? 2.5 : 3, ln = Math.min(dw, best.len), pos = best.len >= dw + 1 ? Math.round((best.len / 2 - dw / 2) * 2) / 2 : 0; doors.push({ o: best.o, x: best.o === 'h' ? best.x + pos : best.x, y: best.o === 'v' ? best.y + pos : best.y, len: ln, room: r.id, sh: best }); }
+      else warn.push('"' + r.name + '" ki koi deewar kisi room se nahi judti, isliye uska darwaza nahi laga.');
+    });
+    rooms.forEach(function (r) {
+      var ex = { f: Math.abs(r.y - uy) < E, b: Math.abs(r.y + r.h - my) < E, l: Math.abs(r.x - ux) < E, r: Math.abs(r.x + r.w - mx) < E };
+      var wl = r.kind === 'bath' ? 1.5 : r.kind === 'store' || r.kind === 'pooja' ? 2 : r.kind === 'passage' ? 0 : r.kind === 'kitchen' ? 3 : 4; if (!wl) return; wl = Math.min(wl, Math.max(1, Math.min(r.w, r.h) - 1)); var done = 0;
+      if (ex.f) {
+        if (mainDoor && r.id === mainDoor.room) { var rt = r.x + r.w - (mainDoor.x + mainDoor.len), lf = mainDoor.x - r.x; if (rt >= wl + 0.6) { wins.push({ o: 'h', x: mainDoor.x + mainDoor.len + 0.4, y: r.y, len: wl }); done = 1; } else if (lf >= wl + 0.6) { wins.push({ o: 'h', x: r.x + 0.3, y: r.y, len: wl }); done = 1; } }
+        else { wins.push({ o: 'h', x: r.x + r.w / 2 - wl / 2, y: r.y, len: wl }); done = 1; }
+      }
+      if (!done && ex.b) { wins.push({ o: 'h', x: r.x + r.w / 2 - wl / 2, y: r.y + r.h, len: wl }); done = 1; }
+      if (!done && ex.l) { wins.push({ o: 'v', x: r.x, y: r.y + r.h / 2 - wl / 2, len: wl }); done = 1; }
+      if (!done && ex.r) { wins.push({ o: 'v', x: r.x + r.w, y: r.y + r.h / 2 - wl / 2, len: wl }); done = 1; }
+      if (!done && r.kind !== 'bath' && r.kind !== 'store' && r.kind !== 'pooja') r.noWin = true;
+    });
+    warn.push('Darwaze aur khidki apne-aap laga diye gaye hain (andaza). Party ke asli naksha se milayein. Side me padosi ki deewar ho to wahan ki khidki hata dein.');
+    return { ok: true, party: true, W: W, L: L, road: 'S', setF: uy, setB: r2(L - my), setS: r2(Math.min(ux, W - mx)), fd: 0, front: 'none', warn: warn, options: [{ name: 'Party ka naksha', rooms: rooms, doors: doors, wins: wins, carpet: area, score: 0 }], plot: { ux: ux, uy: uy, uw: uw, uh: uh } };
+  }
+  /* AI ka jawab (JSON) -> room list. Galat / adhoora hissa chhod deta hai */
+  function parseRooms(text) {
+    var t = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```[a-z]*/gi, ''), a = t.indexOf('{'), b = t.lastIndexOf('}'), J, out = [];
+    if (a < 0 || b <= a) return { ok: false, error: 'AI se room ki list nahi mili. Dusri saaf photo try karein ya room khud likhein.' };
+    try { J = JSON.parse(t.slice(a, b + 1)); } catch (e) { return { ok: false, error: 'AI ka jawab samajh nahi aaya. Dobara try karein ya room khud likhein.' }; }
+    (Array.isArray(J && J.rooms) ? J.rooms : []).slice(0, 24).forEach(function (q) {
+      if (!q) return; var x = +q.x, y = +q.y, w = +q.w, h = +q.h; if (![x, y, w, h].every(isFinite) || w <= 0 || h <= 0 || x < 0 || y < 0) return;
+      out.push({ name: String(q.name || '').replace(/[<>]/g, '').slice(0, 40), kind: kindOf(q.kind, q.name), x: r2(x), y: r2(y), w: r2(w), h: r2(h) });
+    });
+    if (!out.length) return { ok: false, error: 'AI ko photo me room ke naap nahi mile. Naksha ki saaf photo dalein ya room khud likhein.' };
+    return { ok: true, W: +J.plotW > 0 && +J.plotW < 500 ? r2(+J.plotW) : null, L: +J.plotL > 0 && +J.plotL < 500 ? r2(+J.plotL) : null, rooms: out };
+  }
+
   /* ---------------- screen (admin aur staff dono) ---------------- */
   var NKS = null;
   function mount(el, host) {
     if (!el) return;
+    el.classList.add('nkroot');
     var S = NKS = NKS || { m: { tpl: 'plate', R: null, v: { L: 500, W: 300, t: 10, d: 16, nx: 2, ny: 2, e: 40, d1: 40, l1: 100, d2: 30, l2: 200, d3: 25, l3: 50, d4: '', l4: '', od: 200, id: 100, pcd: 150, nb: 6, bd: 18, ft: 16, tt: 2, H: 800, s: 40, low: 1, top: 0 } }, kind: '', rates: {}, lab: '', P: null, sel: 0, img: '', read: '', busy: false, f: { W: 30, L: 25, road: 'S', bed: 2, bath: 2, kitchen: 1, dining: 0, front: 'none', pooja: 0, store: 0, passage: 'auto', setF: 0, setB: 0, setS: 0, floors: 1, ht: 10, slab: 5 } };
     function nf(k, label, o) { o = o || {}; return '<label>' + label + '<input data-nk="' + k + '" type="number" min="' + (o.min == null ? 0 : o.min) + '" max="' + (o.max || 200) + '" step="' + (o.step || 'any') + '" inputmode="decimal" value="' + esc(S.f[k]) + '"></label>'; }
     function sl(k, label, opts) { return '<label>' + label + '<select data-nk="' + k + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (String(S.f[k]) === String(x[0]) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>'; }
     var yn = [[0, 'Nahi'], [1, 'Haan']];
+    S.v3 = S.v3 || { view: 'corner', wall: 'cream', trim: 'brown', time: 'day', garden: 1, boundary: 1, room: '', yaw: null, pitch: null, zoom: 1 }; S.m3 = S.m3 || { view: 'iso', yaw: null, pitch: null, zoom: 1 };
+    S.pt = S.pt || { W: 30, L: 22, rooms: [{ name: 'Living', kind: 'living', x: 0, y: 0, w: 14, h: 12 }, { name: 'Bedroom 1', kind: 'bed', x: 14, y: 0, w: 16, h: 12 }, { name: 'Kitchen', kind: 'kitchen', x: 0, y: 12, w: 10, h: 10 }, { name: 'Bathroom', kind: 'bath', x: 10, y: 12, w: 6, h: 10 }, { name: 'Bedroom 2', kind: 'bed', x: 16, y: 12, w: 14, h: 10 }] };
     el.innerHTML = '<h2>Naksha (Drawing) - Civil aur Mechanical</h2><div class="note">Yahan teen kaam hain (naksha / drawing ke saath <b>material ka andaza bhi milta hai</b>: cement, ret, gitti, eent, saria, tiles, paint, bijli, plumbing, aur kharch): <b>1) Civil: naya naksha</b> (plot ka naap likhein, room batayein, 3 option), <b>2) Mechanical: naya drawing</b> (plate, shaft, flange, steel frame: naap ke saath cutting list aur vajan), <b>3) Drawing ki photo padhwayein</b> (civil ya mechanical, AutoCAD ya hath ki drawing, AI detail me samjhayega). Ye <b>shuruaati (concept)</b> drawing hain, banane se pehle engineer / architect se jaanch zaruri hai.</div>' +
       '<div class="card"><h3>1) Civil: naya naksha banayein (ghar ka plan)</h3><div class="grid">' + nf('W', 'Plot ki chaudai (ft) - road ki taraf', { min: 15 }) + nf('L', 'Plot ki lambai (ft) - road se andar', { min: 15 }) +
       sl('road', 'Road kis taraf hai', [['S', 'Dakshin (South)'], ['N', 'Uttar (North)'], ['E', 'Poorv (East)'], ['W', 'Paschim (West)']]) + sl('bed', 'Bedroom', [1, 2, 3, 4, 5].map(function (n) { return [n, n]; })) + sl('bath', 'Bathroom', [1, 2, 3, 4, 5, 6].map(function (n) { return [n, n]; })) + sl('kitchen', 'Kitchen', [[1, '1'], [2, '2']]) +
@@ -508,25 +603,96 @@
       nf('setF', 'Saamne chhodi jagah (ft)', { max: 30 }) + nf('setB', 'Peeche chhodi jagah (ft)', { max: 30 }) + nf('setS', 'Dono side chhodi jagah (ft)', { max: 15 }) + '</div><div class="row"><button class="btn" data-nb="make">Naksha banayein</button></div><div class="msg" id="nkMsg" role="alert"></div><div id="nkOut"></div></div>' +
       '<div class="card"><h3>2) Mechanical: naya drawing banayein</h3><div class="grid"><label>Kya banana hai<select data-nm="tpl">' + [['plate', 'Plate (base plate, holes ke saath)'], ['shaft', 'Shaft (alag-alag motai ke hisse)'], ['flange', 'Flange (bolt holes ke saath)'], ['frame', 'Steel frame / table stand (tube se)']].map(function (x) { return '<option value="' + x[0] + '"' + (S.m.tpl === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' + mfields() + '</div><div class="row"><button class="btn" data-nb="mmake">Drawing banayein</button></div><div class="msg" id="nkMMsg" role="alert"></div><div id="nkMOut"></div></div>' +
       '<div class="card"><h3>3) Drawing padhwayein (photo se, civil ya mechanical)</h3><div class="note">Drawing ki saaf photo dalein (seedhi, roshni me). AI batata hai ki ye kaunsi drawing hai, kaun sa room kitna bada hai, kya likha hai, aur kya jaanchna chahiye. AI kabhi galat bhi padh sakta hai: naap hamesha khud milayein.</div>' +
-      '<div class="grid"><label>Drawing kis tarah ki hai<select data-nk="kind"><option value="">Apne-aap pehchane</option><option value="civil"' + (S.kind === 'civil' ? ' selected' : '') + '>Civil (ghar / structure)</option><option value="mech"' + (S.kind === 'mech' ? ' selected' : '') + '>Mechanical (part / fabrication / piping)</option></select></label><label>Drawing ki photo<input type="file" accept="image/*" data-nk="file"></label><label>Koi khaas sawal (zaruri nahi)<input data-nk="q" maxlength="300" placeholder="jaise: kul area kitna hai? column kahan hain?"></label></div><div id="nkPrev"></div><div class="row"><button class="btn" data-nb="read">Drawing padhkar samjhayein</button></div><div class="msg" id="nkRMsg" role="alert"></div><div id="nkRead"></div></div>';
+      '<div class="grid"><label>Drawing kis tarah ki hai<select data-nk="kind"><option value="">Apne-aap pehchane</option><option value="civil"' + (S.kind === 'civil' ? ' selected' : '') + '>Civil (ghar / structure)</option><option value="mech"' + (S.kind === 'mech' ? ' selected' : '') + '>Mechanical (part / fabrication / piping)</option></select></label><label>Drawing ki photo<input type="file" accept="image/*" data-nk="file"></label><label>Koi khaas sawal (zaruri nahi)<input data-nk="q" maxlength="300" placeholder="jaise: kul area kitna hai? column kahan hain?"></label></div><div id="nkPrev"></div><div class="row"><button class="btn" data-nb="read">Drawing padhkar samjhayein</button></div><div class="msg" id="nkRMsg" role="alert"></div><div id="nkRead"></div></div>' +
+      '<div class="card"><h3>4) Party ka naksha: uske naap se 3D, material aur drawing</h3><div class="note">Agar party ne apna naksha diya hai to uske room ke naap yahan likhein (ya photo se AI se bharwayein). Phir wahi saaf drawing, <b>material ka andaza</b> aur <b>3D (bahar + andar)</b> mil jayega. Naksha aise sochein ki <b>road neeche ho</b>: <b>x</b> = baayein se daayein ki doori, <b>y</b> = road (saamne) se andar ki doori, sab feet me. Har room ka x, y uska neeche-baayein kona hai.</div><div id="nkPT"></div><div class="msg" id="nkPMsg" role="alert"></div></div>';
     function mfields() {
       var F = { plate: [['L', 'Lambai (mm)'], ['W', 'Chaudai (mm)'], ['t', 'Motai (mm)'], ['d', 'Hole ka dia (mm, 0 = koi nahi)'], ['nx', 'Holes lambai me'], ['ny', 'Holes chaudai me'], ['e', 'Hole kinare se (mm)']], shaft: [['d1', 'Hissa 1 dia'], ['l1', 'Hissa 1 lambai'], ['d2', 'Hissa 2 dia'], ['l2', 'Hissa 2 lambai'], ['d3', 'Hissa 3 dia'], ['l3', 'Hissa 3 lambai'], ['d4', 'Hissa 4 dia'], ['l4', 'Hissa 4 lambai']], flange: [['od', 'Bahari dia OD (mm)'], ['id', 'Andar dia ID (mm)'], ['ft', 'Flange motai (mm)'], ['pcd', 'Bolt circle PCD (mm)'], ['nb', 'Bolt ginti'], ['bd', 'Bolt hole dia (mm)']], frame: [['L', 'Lambai (mm)'], ['W', 'Chaudai (mm)'], ['H', 'Unchai (mm)'], ['s', 'Square tube size (mm)'], ['tt', 'Tube ki motai (mm)'], ['low', 'Neeche ki rail (1 = haan, 0 = nahi)'], ['top', 'Upar sheet motai (mm, 0 = nahi)']] };
       return F[S.m.tpl].map(function (f) { return '<label>' + f[1] + '<input data-nm="' + f[0] + '" type="number" min="0" step="any" inputmode="decimal" value="' + esc(S.m.v[f[0]]) + '"></label>'; }).join('');
     }
-    function mpaint() { var o = el.querySelector('#nkMOut'); if (!o) return; var R = S.m.R; o.innerHTML = R ? '<div class="nkdraw" id="nkMSvg">' + R.svg + '</div><div class="row noprint"><button class="btn sec" data-nb="mdsvg">SVG download</button><button class="btn sec" data-nb="mdpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + R.html + '</div><div class="note">Vajan sirf steel ka hai (7850 kg/m3), welding / kharch / machining alag. Naap production se pehle engineer se jaanch lein.</div>' + mboqBlock() : ''; }
-    paint(); mpaint();
+    function mpaint() { var o = el.querySelector('#nkMOut'); if (!o) return; var R = S.m.R; o.innerHTML = R ? '<div class="nkdraw" id="nkMSvg">' + R.svg + '</div><div class="row noprint"><button class="btn sec" data-nb="mdsvg">SVG download</button><button class="btn sec" data-nb="mdpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + R.html + '</div><div class="note">Vajan sirf steel ka hai (7850 kg/m3), welding / kharch / machining alag. Naap production se pehle engineer se jaanch lein.</div>' + m3Block() + mboqBlock() : ''; if (R) m3draw(); }
+    paint(); mpaint(); ptPaint();
+
+    /* ---- 3D: civil ---- */
+    function V3() { return window.A2ZView3D; }
+    function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function btnRow(list, cur, act) { return list.map(function (x) { return '<button class="btn sm' + (x[0] === cur ? '' : ' sec') + '" data-nb="' + act + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join(''); }
+    function o3(k, label, list, cur) { return '<label>' + label + '<select data-n3="' + k + '">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (String(cur) === String(x[0]) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>'; }
+    function v3Block(P, op) {
+      var v = S.v3; if (!V3() || !op.rooms.length) return '';
+      if (!op.rooms.some(function (r) { return r.id === v.room; })) v.room = (op.rooms.filter(function (r) { return r.kind === 'living'; })[0] || op.rooms[0]).id;
+      return '<div class="card" id="nk3d"><h3>3D: taiyar hone ke baad kaisa dikhega (bahar aur andar)</h3><div class="note">Ye naksha ke naap se bana <b>computer 3D model</b> hai (asli photo nahi). Neeche ke button se saamne / daayein / peeche / baayein / upar / kone se dekhein, <b>Andar</b> se kisi bhi room ke andar ka drishya dekhein. Ghumane ke liye tasveer par ungli / mouse se kheenchein. Rang, samay (din / shaam / raat), bagicha aur boundary wall + gate badal kar dekh sakte hain.</div>' +
+        '<div class="row noprint">' + btnRow([['front', 'Saamne'], ['right', 'Daayein'], ['back', 'Peeche'], ['left', 'Baayein'], ['top', 'Upar se'], ['corner', 'Kone se'], ['in', 'Andar']], v.view, 'v3') + '</div>' +
+        '<div class="grid noprint">' + o3('wall', 'Deewar ka rang', [['cream', 'Cream'], ['white', 'Safed'], ['yellow', 'Peela'], ['grey', 'Grey'], ['terra', 'Terracotta'], ['green', 'Halka hara'], ['blue', 'Halka neela']], v.wall) + o3('trim', 'Darwaza / patti ka rang', [['brown', 'Brown'], ['white', 'Safed'], ['grey', 'Grey'], ['red', 'Laal'], ['blue', 'Neela']], v.trim) +
+        o3('time', 'Samay', [['day', 'Din'], ['eve', 'Shaam'], ['night', 'Raat']], v.time) + o3('garden', 'Bagicha / paudhe', [[1, 'Haan'], [0, 'Nahi']], v.garden) + o3('boundary', 'Boundary wall + gate', [[1, 'Haan'], [0, 'Nahi']], v.boundary) +
+        o3('room', 'Andar ka room', op.rooms.map(function (r) { return [r.id, r.name]; }), v.room) + '</div>' +
+        '<canvas class="nk3d" id="nk3dC" width="900" height="560" aria-label="3D view"></canvas><div class="msg" id="nk3dMsg" role="alert"></div>' +
+        '<div class="row noprint"><button class="btn sec sm" data-nb="v3z" data-d="1">Zoom +</button><button class="btn sec sm" data-nb="v3z" data-d="-1">Zoom -</button><button class="btn sec sm" data-nb="v3reset">Seedha karein</button><button class="btn sec sm" data-nb="v3png">3D PNG download</button></div></div>';
+    }
+    function v3draw() {
+      var cv = el.querySelector('#nk3dC'), V = V3(); if (!cv || !V || !S.P) return;
+      var v = S.v3, P = S.P, op = P.opt || P.options[S.sel] || P.options[0], f = S.f, mm = el.querySelector('#nk3dMsg');
+      try {
+        if (mm) mm.textContent = '';
+        if (v.view === 'in') { var Mi = V.buildInterior(P, op, v.room, { time: v.time, ht: +f.ht }); if (Mi) V.drawInterior(cv, Mi, { zoom: v.zoom }); return; }
+        var key = JSON.stringify([op.name, P.W, P.L, P.plot, +f.floors, +f.ht, v.wall, v.trim, v.time, v.garden, v.boundary, op.rooms.map(function (r) { return [r.x, r.y, r.w, r.h]; }), op.doors.length, op.wins.length]);
+        if (!S.c3 || S.c3.key !== key) S.c3 = { key: key, M: V.buildCivil(P, op, { floors: +f.floors, ht: +f.ht, wall: v.wall, trim: v.trim, time: v.time, garden: +v.garden === 1, boundary: +v.boundary === 1 }) };
+        V.drawCivil(cv, S.c3.M, v.view, { yaw: v.yaw, pitch: v.pitch, zoom: v.zoom, caption: (P.party ? 'Party ka naksha' : op.name) + ' | Plot ' + f1(P.W) + ' x ' + f1(P.L) + ' ft | ' + clampN(Math.round(+f.floors || 1), 1, 3) + ' manzil' });
+      } catch (x) { if (mm) mm.textContent = '3D nahi ban paya: ' + (x && x.message ? x.message : 'koi dikkat'); }
+    }
+    /* ---- 3D: mechanical ---- */
+    function m3Block() {
+      if (!V3()) return '';
+      return '<div class="card" id="nkM3"><h3>3D: banne ke baad kaisa dikhega</h3><div class="note">Ye drawing ke naap se bana <b>computer 3D model</b> hai (asli photo nahi). Ghumane ke liye tasveer par ungli / mouse se kheenchein.</div><div class="row noprint">' + btnRow([['iso', '3D (kone se)'], ['front', 'Saamne'], ['right', 'Daayein'], ['back', 'Peeche'], ['left', 'Baayein'], ['top', 'Upar se']], S.m3.view, 'm3v') + '</div>' +
+        '<canvas class="nk3d" id="nkM3C" width="900" height="560" aria-label="3D view"></canvas><div class="row noprint"><button class="btn sec sm" data-nb="m3z" data-d="1">Zoom +</button><button class="btn sec sm" data-nb="m3z" data-d="-1">Zoom -</button><button class="btn sec sm" data-nb="m3reset">Seedha karein</button><button class="btn sec sm" data-nb="m3png">3D PNG download</button></div></div>';
+    }
+    function m3draw() {
+      var cv = el.querySelector('#nkM3C'), V = V3(); if (!cv || !V || !S.m.R) return;
+      try { var M = V.buildMech(S.m.tpl, S.m.snap || S.m.v); if (M) V.drawMech(cv, M, S.m3.view, { yaw: S.m3.yaw, pitch: S.m3.pitch, zoom: S.m3.zoom, caption: ({ plate: 'Plate', shaft: 'Shaft', flange: 'Flange', frame: 'Steel frame' }[S.m.tpl] || '3D') + ' (mm)' }); } catch (x) { /* chhoti dikkat par tasveer nahi, baaki page chalta rahe */ }
+    }
+    function actBtns(sel, cur) { var a = el.querySelectorAll(sel); for (var i = 0; i < a.length; i++) a[i].className = 'btn sm' + (a[i].getAttribute('data-v') === cur ? '' : ' sec'); }
+    var drag = null, raf = 0;
+    el.onpointerdown = function (e) {
+      var cv = e.target, V = V3(); if (!V || !cv || (cv.id !== 'nk3dC' && cv.id !== 'nkM3C')) return; var civil = cv.id === 'nk3dC', st = civil ? S.v3 : S.m3; if (civil && st.view === 'in') return;
+      var base = (civil ? V.VIEWS : V.MVIEWS)[st.view] || [0, 10]; drag = { civil: civil, x: e.clientX, y: e.clientY, yaw: st.yaw != null ? st.yaw : base[0], pitch: st.pitch != null ? st.pitch : base[1] }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+    };
+    el.onpointermove = function (e) {
+      if (!drag) return; var st = drag.civil ? S.v3 : S.m3; st.yaw = drag.yaw - (e.clientX - drag.x) * 0.5; st.pitch = clampN(drag.pitch + (e.clientY - drag.y) * 0.35, 2, 88);
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; if (drag && drag.civil) v3draw(); else m3draw(); });
+    };
+    el.onpointerup = el.onpointercancel = function () { drag = null; };
+
+    /* ---- party ka naksha ---- */
+    function ptSet(t, key) { var i = t.getAttribute('data-i'); if (i === null || i === undefined) S.pt[key] = t.value; else { var r = S.pt.rooms[+i]; if (r) r[key] = t.value; } }
+    function ptPaint() {
+      var c = el.querySelector('#nkPT'); if (!c) return; var T = S.pt;
+      var rows = T.rooms.map(function (r, i) {
+        return '<tr><td><input data-np="name" data-i="' + i + '" maxlength="40" value="' + esc(r.name) + '" aria-label="Room ka naam"></td><td><select data-np="kind" data-i="' + i + '" aria-label="Room ka type">' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (r.kind === k ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select></td>' +
+          ['x', 'y', 'w', 'h'].map(function (k) { return '<td><input data-np="' + k + '" data-i="' + i + '" type="number" min="0" step="any" inputmode="decimal" value="' + esc(r[k]) + '" aria-label="' + k + '"></td>'; }).join('') + '<td><button class="btn sec sm" data-nb="prm" data-i="' + i + '" aria-label="Room hatayein">Hatayein</button></td></tr>';
+      }).join('');
+      c.innerHTML = '<div class="grid"><label>Plot ki chaudai (ft)<input data-np="W" type="number" min="10" max="200" step="any" inputmode="decimal" value="' + esc(T.W) + '"></label><label>Plot ki lambai (ft) - road se andar<input data-np="L" type="number" min="10" max="200" step="any" inputmode="decimal" value="' + esc(T.L) + '"></label><label>Naksha ki photo (AI se bharwane ke liye)<input type="file" accept="image/*" data-np="file"></label></div>' +
+        '<div id="nkPPrev">' + (S.pimg ? '<img class="nkprev" src="' + S.pimg + '" alt="Party ke naksha ki photo">' : '') + '</div><div class="scroll"><table class="nkpt"><thead><tr><th>Room ka naam</th><th>Type</th><th>x (ft)</th><th>y (ft)</th><th>Chaudai (ft)</th><th>Lambai (ft)</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<div class="row"><button class="btn sec" data-nb="padd">Room jodein</button><button class="btn sec" data-nb="pai">Photo se AI se bharwayein</button><button class="btn" data-nb="pmake">Naksha, material aur 3D banayein</button></div>';
+    }
+    function shrinkImg(file, ok, bad) {
+      var fr = new FileReader(); fr.onload = function () {
+        var im = new Image(); im.onload = function () { var m = 1500, sc = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); var u = c.toDataURL('image/jpeg', 0.78); for (var qq = 0.65; u.length > 2400000 && qq > 0.25; qq -= 0.15) u = c.toDataURL('image/jpeg', qq); ok(u); };
+        im.onerror = bad; im.src = fr.result;
+      }; fr.onerror = bad; fr.readAsDataURL(file);
+    }
     function msg(t) { var m = el.querySelector('#nkMsg'); if (m) m.textContent = t || ''; }
-    function boqOf(op) { var f = S.f; return boqCivil(S.P, op, { floors: +f.floors, ht: +f.ht, slab: +f.slab, bed: +f.bed }); }
+    function boqOf(op) { var f = S.f; return boqCivil(S.P, op, { floors: +f.floors, ht: +f.ht, slab: +f.slab, bed: S.P.party ? 0 : +f.bed }); }
     function boqBlock(op) { var B = boqOf(op); if (!B.ok) return '<div class="note warn">' + esc(B.error) + '</div>'; S.B = B; return '<div class="card scroll" id="nkBoq">' + boqHtml(B, S.rates, S.lab, 'boqcsv') + '</div>'; }
-    function mboqBlock() { var B = S.m.R && S.m.R.ok ? boqMech(S.m.tpl, S.m.v, S.m.R) : null; if (!B || !B.ok) return ''; S.MB = B; return '<div class="card scroll" id="nkMBoq">' + boqHtml(B, S.rates, S.lab, 'mboqcsv') + '</div>'; }
-    function boqRepaint() { var c = el.querySelector('#nkBoq'), m = el.querySelector('#nkMBoq'); if (c && S.B) c.innerHTML = boqHtml(S.B, S.rates, S.lab, 'boqcsv'); if (m && S.MB) m.innerHTML = boqHtml(S.MB, S.rates, S.lab, 'mboqcsv'); }
+    var BSKIP = { cement: 1, sand: 1, brick: 1, ext: 1 };
+    function bndBlock() { S.BD = null; if (!S.P || +S.v3.boundary !== 1) return ''; var B = boqBoundary(S.P, { boundary: true }); if (!B.ok) return ''; S.BD = B; return '<div class="card scroll" id="nkBnd">' + boqHtml(B, S.rates, S.lab, 'bndcsv', BSKIP) + '</div>'; }
+    function mboqBlock() { var B = S.m.R && S.m.R.ok ? boqMech(S.m.tpl, S.m.snap || S.m.v, S.m.R) : null; if (!B || !B.ok) return ''; S.MB = B; return '<div class="card scroll" id="nkMBoq">' + boqHtml(B, S.rates, S.lab, 'mboqcsv') + '</div>'; }
+    function boqRepaint() { var c = el.querySelector('#nkBoq'), m = el.querySelector('#nkMBoq'), bd = el.querySelector('#nkBnd'); if (bd && S.BD) bd.innerHTML = boqHtml(S.BD, S.rates, S.lab, 'bndcsv', BSKIP); if (c && S.B) c.innerHTML = boqHtml(S.B, S.rates, S.lab, 'boqcsv'); if (m && S.MB) m.innerHTML = boqHtml(S.MB, S.rates, S.lab, 'mboqcsv'); }
     function paint() {
       var out = el.querySelector('#nkOut'); if (!out) return;
       if (!S.P) { out.innerHTML = ''; return; }
       var P = S.P, op = P.options[S.sel] || P.options[0]; P.opt = op;
-      out.innerHTML = '<div class="row">' + P.options.map(function (o, i) { return '<button class="btn ' + (i === S.sel ? '' : 'sec') + ' sm" data-nb="opt" data-i="' + i + '">' + esc(o.name) + '</button>'; }).join('') + '</div>' + (P.warn.length ? '<div class="note warn">' + P.warn.map(esc).join('<br>') + '</div>' : '') +
-        '<div class="nkdraw" id="nkSvg">' + svg(P) + '</div><div class="row noprint"><button class="btn sec" data-nb="dsvg">SVG download</button><button class="btn sec" data-nb="dpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + table(P) + '</div>' + boqBlock(op) + (op.rooms.some(function (r) { return r.noWin; }) ? '<div class="note warn">Laal "khidki nahi" wale room ko hawa / roshni ke liye dusra option dekhein ya naap badlein.</div>' : '') +
-        '<div class="note">Neeli patti = khidki, bhoori chaap = darwaza. Side me setback na ho to side ki khidki nahi lagayi gayi. Beam / column / neev ka design isme nahi hai, wo structural engineer se karwayein.</div>';
+      out.innerHTML = (P.party ? '<h3>Party ka naksha (aapke diye naap se)</h3>' : '') + '<div class="row">' + P.options.map(function (o, i) { return '<button class="btn ' + (i === S.sel ? '' : 'sec') + ' sm" data-nb="opt" data-i="' + i + '">' + esc(o.name) + '</button>'; }).join('') + '</div>' + (P.warn.length ? '<div class="note warn">' + P.warn.map(esc).join('<br>') + '</div>' : '') +
+        '<div class="nkdraw" id="nkSvg">' + svg(P) + '</div><div class="row noprint"><button class="btn sec" data-nb="dsvg">SVG download</button><button class="btn sec" data-nb="dpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + table(P) + '</div>' + v3Block(P, op) + boqBlock(op) + bndBlock() + (op.rooms.some(function (r) { return r.noWin; }) ? '<div class="note warn">Laal "khidki nahi" wale room ko hawa / roshni ke liye dusra option dekhein ya naap badlein.</div>' : '') +
+        '<div class="note">Neeli patti = khidki, bhoori chaap = darwaza. Side me setback na ho to side ki khidki nahi lagayi gayi. Beam / column / neev ka design isme nahi hai, wo structural engineer se karwayein.</div>'; v3draw();
     }
     function dl(name, href) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
     function pngOf(cb, sel) {
@@ -536,18 +702,23 @@
       var vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(s); img.width = Math.round(+vb[1]); img.height = Math.round(+vb[2]);
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace('width="100%"', 'width="' + vb[1] + '" height="' + vb[2] + '"'));
     }
-    el.oninput = function (e) { var rk = e.target.getAttribute && e.target.getAttribute('data-nr'); if (rk) { if (rk === 'lab') S.lab = e.target.value; else S.rates[rk] = e.target.value; return; } var mk = e.target.getAttribute && e.target.getAttribute('data-nm'); if (mk && mk !== 'tpl') { S.m.v[mk] = e.target.value; return; } var k = e.target.getAttribute && e.target.getAttribute('data-nk'); if (k && k !== 'file' && k !== 'q') S.f[k] = e.target.value; if (k === 'q') S.q = e.target.value; };
+    el.oninput = function (e) { var pk0 = e.target.getAttribute && e.target.getAttribute('data-np'); if (pk0) { if (pk0 !== 'file') ptSet(e.target, pk0); return; } var rk = e.target.getAttribute && e.target.getAttribute('data-nr'); if (rk) { if (rk === 'lab') S.lab = e.target.value; else S.rates[rk] = e.target.value; return; } var mk = e.target.getAttribute && e.target.getAttribute('data-nm'); if (mk && mk !== 'tpl') { S.m.v[mk] = e.target.value; return; } var k = e.target.getAttribute && e.target.getAttribute('data-nk'); if (k && k !== 'file' && k !== 'q') S.f[k] = e.target.value; if (k === 'q') S.q = e.target.value; };
     el.onchange = function (e) {
+      var pk = e.target.getAttribute && e.target.getAttribute('data-np');
+      if (pk) {
+        if (pk === 'file') { var pf = e.target.files && e.target.files[0], pm0 = el.querySelector('#nkPMsg'); if (pf) shrinkImg(pf, function (u) { S.pimg = u; var pv = el.querySelector('#nkPPrev'); if (pv) pv.innerHTML = '<img class="nkprev" src="' + u + '" alt="Party ke naksha ki photo">'; }, function () { if (pm0) pm0.textContent = 'Ye photo khul nahi payi. JPG / PNG photo dalein.'; }); }
+        else ptSet(e.target, pk);
+        return;
+      }
+      var k3 = e.target.getAttribute && e.target.getAttribute('data-n3');
+      if (k3) { S.v3[k3] = e.target.value; if (k3 === 'room') { S.v3.view = 'in'; actBtns('[data-nb="v3"]', 'in'); } if (k3 === 'boundary') { paint(); return; } v3draw(); return; }
       if (e.target.getAttribute && e.target.getAttribute('data-nr')) { boqRepaint(); return; }
       if (e.target.getAttribute && e.target.getAttribute('data-nm') === 'tpl') { S.m.tpl = e.target.value; S.m.R = null; mount(el, host); return; }
       var k = e.target.getAttribute && e.target.getAttribute('data-nk'); if (k && k !== 'file' && k !== 'q' && k !== 'kind') S.f[k] = e.target.value;
       if (k === 'kind') S.kind = e.target.value;
       if (S.P && (k === 'floors' || k === 'ht' || k === 'slab')) paint();
       if (k === 'file' && e.target.files && e.target.files[0]) {
-        var fr = new FileReader(); fr.onload = function () {
-          var im = new Image(); im.onload = function () { var m = 1500, sc = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); S.img = c.toDataURL('image/jpeg', 0.78); for (var qq = 0.65; S.img.length > 2400000 && qq > 0.25; qq -= 0.15) S.img = c.toDataURL('image/jpeg', qq); var pv = el.querySelector('#nkPrev'); if (pv) pv.innerHTML = '<img class="nkprev" src="' + S.img + '" alt="Drawing ki photo">'; };
-          im.onerror = function () { var r = el.querySelector('#nkRMsg'); if (r) r.textContent = 'Ye photo khul nahi payi. JPG / PNG photo dalein.'; }; im.src = fr.result;
-        }; fr.readAsDataURL(e.target.files[0]);
+        shrinkImg(e.target.files[0], function (u) { S.img = u; var pv = el.querySelector('#nkPrev'); if (pv) pv.innerHTML = '<img class="nkprev" src="' + u + '" alt="Drawing ki photo">'; }, function () { var r = el.querySelector('#nkRMsg'); if (r) r.textContent = 'Ye photo khul nahi payi. JPG / PNG photo dalein.'; });
       }
     };
     el.onclick = async function (e) {
@@ -558,12 +729,40 @@
       } else if (w === 'opt') { S.sel = +b.getAttribute('data-i'); paint(); }
       else if (w === 'dsvg') { var sv = el.querySelector('#nkSvg svg').outerHTML.replace('width="100%"', 'width="1400"'); dl('naksha-' + f1(S.P.W) + 'x' + f1(S.P.L) + '.svg', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sv)); }
       else if (w === 'dpng') pngOf(function (u) { dl('naksha-' + f1(S.P.W) + 'x' + f1(S.P.L) + '.png', u); });
-      else if (w === 'mmake') { var mr = mech(S.m.tpl, S.m.v), mm2 = el.querySelector('#nkMMsg'); if (!mr.ok) { S.m.R = null; mpaint(); mm2.textContent = mr.error; return; } mm2.textContent = ''; S.m.R = mr; mpaint(); }
+      else if (w === 'mmake') { var mr = mech(S.m.tpl, S.m.v), mm2 = el.querySelector('#nkMMsg'); if (!mr.ok) { S.m.R = null; mpaint(); mm2.textContent = mr.error; return; } mm2.textContent = ''; S.m.R = mr; S.m.snap = JSON.parse(JSON.stringify(S.m.v)); S.m3.yaw = S.m3.pitch = null; S.m3.zoom = 1; mpaint(); }
       else if (w === 'mdsvg') dl('mech-' + S.m.tpl + '.svg', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(el.querySelector('#nkMSvg svg').outerHTML.replace('width="100%"', 'width="1400"')));
       else if (w === 'mdpng') pngOf(function (u) { dl('mech-' + S.m.tpl + '.png', u); }, '#nkMSvg svg');
       else if (w === 'boqcsv' && S.B) dl('material-andaza.csv', 'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + boqCsv(S.B, S.rates, S.lab)));
+      else if (w === 'bndcsv' && S.BD) dl('boundary-gate-andaza.csv', 'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + boqCsv(S.BD, S.rates, S.lab)));
       else if (w === 'mboqcsv' && S.MB) dl('mech-material-andaza.csv', 'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + boqCsv(S.MB, S.rates, S.lab)));
       else if (w === 'print') window.print();
+      else if (w === 'v3') { S.v3.view = b.getAttribute('data-v'); S.v3.yaw = S.v3.pitch = null; S.v3.zoom = 1; actBtns('[data-nb="v3"]', S.v3.view); v3draw(); }
+      else if (w === 'v3z') { S.v3.zoom = clampN(S.v3.zoom * (+b.getAttribute('data-d') > 0 ? 1.2 : 1 / 1.2), 0.5, 4); v3draw(); }
+      else if (w === 'v3reset') { S.v3.yaw = S.v3.pitch = null; S.v3.zoom = 1; v3draw(); }
+      else if (w === 'v3png') { var c3 = el.querySelector('#nk3dC'); if (c3) dl('3d-' + (S.v3.view === 'in' ? 'andar' : S.v3.view) + '.png', c3.toDataURL('image/png')); }
+      else if (w === 'm3v') { S.m3.view = b.getAttribute('data-v'); S.m3.yaw = S.m3.pitch = null; S.m3.zoom = 1; actBtns('[data-nb="m3v"]', S.m3.view); m3draw(); }
+      else if (w === 'm3z') { S.m3.zoom = clampN(S.m3.zoom * (+b.getAttribute('data-d') > 0 ? 1.2 : 1 / 1.2), 0.5, 4); m3draw(); }
+      else if (w === 'm3reset') { S.m3.yaw = S.m3.pitch = null; S.m3.zoom = 1; m3draw(); }
+      else if (w === 'm3png') { var c4 = el.querySelector('#nkM3C'); if (c4) dl('3d-' + S.m.tpl + '-' + S.m3.view + '.png', c4.toDataURL('image/png')); }
+      else if (w === 'padd') { if (S.pt.rooms.length >= 24) { el.querySelector('#nkPMsg').textContent = 'Ek baar me 24 se zyada room nahi.'; return; } S.pt.rooms.push({ name: '', kind: 'bed', x: '', y: '', w: '', h: '' }); ptPaint(); }
+      else if (w === 'prm') { S.pt.rooms.splice(+b.getAttribute('data-i'), 1); ptPaint(); }
+      else if (w === 'pmake') {
+        var pm = el.querySelector('#nkPMsg'), PP = partyPlan({ W: S.pt.W, L: S.pt.L, rooms: S.pt.rooms });
+        if (!PP.ok) { pm.textContent = PP.error; return; }
+        pm.textContent = 'Ho gaya: naksha, 3D aur material ka andaza upar "1) Civil" card ke neeche dikh raha hai.'; S.P = PP; S.sel = 0; S.c3 = null; paint(); var po = el.querySelector('#nkOut'); if (po && po.scrollIntoView) { try { po.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (x) { /* ok */ } }
+      }
+      else if (w === 'pai') {
+        var pm2 = el.querySelector('#nkPMsg');
+        if (!host || !host.read) { pm2.textContent = 'AI abhi chalu nahi hai.'; return; }
+        if (!S.pimg) { pm2.textContent = 'Pehle naksha ki photo chuniye.'; return; }
+        b.disabled = true; pm2.textContent = 'AI naksha padh raha hai (kuch second lagenge)...';
+        try {
+          var rr = await host.read({ image: S.pimg, q: '', kind: 'rooms' }), pr = parseRooms(rr && rr.text);
+          if (!pr.ok) pm2.textContent = pr.error;
+          else { S.pt.rooms = pr.rooms; if (pr.W) S.pt.W = pr.W; if (pr.L) S.pt.L = pr.L; var n2 = pr.rooms.length; ptPaint(); pm2 = el.querySelector('#nkPMsg'); pm2.textContent = 'AI ne ' + n2 + ' room bhare. AI naap galat bhi padh sakta hai: har room ka naap original naksha se milakar sudharein, phir "Naksha, material aur 3D banayein" dabayein.'; }
+        } catch (x) { pm2.textContent = x && x.message ? x.message : 'Naksha padha nahi ja saka'; }
+        b.disabled = false;
+      }
       else if (w === 'read') {
         var rm = el.querySelector('#nkRMsg'), ro = el.querySelector('#nkRead');
         if (!S.img) { rm.textContent = 'Pehle drawing ki photo chuniye.'; return; }
@@ -574,6 +773,6 @@
       }
     };
   }
-  var api = { DBG: DBG, mech: mech, plan: plan, svg: svg, table: table, mount: mount, boqCivil: boqCivil, boqMech: boqMech, boqCost: boqCost, boqHtml: boqHtml, boqCsv: boqCsv, RATE: RATE };
+  var api = { DBG: DBG, mech: mech, plan: plan, svg: svg, table: table, mount: mount, boqCivil: boqCivil, boqMech: boqMech, boqCost: boqCost, boqHtml: boqHtml, boqCsv: boqCsv, boqBoundary: boqBoundary, RATE: RATE, partyPlan: partyPlan, parseRooms: parseRooms, KINDS: KINDS };
   root.A2ZNaksha = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

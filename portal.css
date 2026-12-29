@@ -252,3 +252,19 @@ input.w-pct{width:84px;min-width:0}
 
 .vs-row{padding:4px 0}
 .vs-talk{white-space:pre-wrap;margin:6px 0}
+
+/* Naksha (drawing / BOQ / 3D / party naksha) aur Scan IN/OUT ke dibbe (pehle ye sirf style.css me the, jo admin / staff page par load nahi hota) */
+.nkdraw{background:#fff;border:1px solid var(--ln);border-radius:8px;padding:6px;margin:8px 0;overflow:auto}
+.nkprev{max-width:100%;max-height:260px;border-radius:8px;margin:8px 0}
+.nkread{line-height:1.55}
+.nk3d{display:block;width:100%;max-width:900px;height:auto;aspect-ratio:900/560;touch-action:none;cursor:grab;border:1px solid var(--ln);border-radius:8px;background:#cfe3f3;margin:8px 0}
+.nk3d:active{cursor:grabbing}
+.nkpt{min-width:560px}.nkpt input,.nkpt select{width:100%;min-width:62px;box-sizing:border-box}.nkpt td:first-child input{min-width:120px}
+.scvid{width:100%;max-width:420px;border-radius:10px;background:#000;margin:8px 0;display:block}
+.scph{width:130px;height:160px;flex:none}
+.scph img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.scres.good{border-left:6px solid #1f8f4e}
+.scres.bad{border-left:6px solid #c0392b}
+.scres.warn{border-left:6px solid #d49a00}
+@media print{#nkMsg,#nkMMsg,#nkPMsg,#nk3dMsg{display:none!important}.nkdraw,#nk3d .nk3d,#nkM3 .nk3d{break-inside:avoid-page;max-width:100%}.card{box-shadow:none}table{font-size:11px}}
+.nkroot .card>*{min-width:0}

@@ -1234,7 +1234,7 @@
     }).join('');
     h += '<div class="card"><div class="scroll" id="hzs"><table class="hzT"><thead><tr>' + head + '</tr></thead><tbody>' + body + '<tr class="tot">' + foot + '<td class="n">' + nf(grand) + '</td><td class="n">' + inr(totWage) + '</td><td class="n">' + inr(totBill) + '</td></tr></tbody></table></div></div>';
     h += '<h3>Hisaab ki poori kadi (abhi ki hazri se, live)</h3>' + payOrder(live) + (dirtyN ? '<div class="note">Ye andaza hai: save se pehle ke badlav bhi isme joda gaya hai.</div>' : '');
-    h += '<div class="row">' + (dirtyN ? '<span class="pill warn">' + dirtyN + ' candidate ki hazri save nahi hui</span>' : '<span class="pill good">Sab save hai</span>') + '<button class="btn" data-act="hzsave"' + (dirtyN ? '' : ' disabled') + '>Hazri save karein</button></div>';
+    h += '<div class="row">' + (dirtyN ? '<span class="pill warn">' + dirtyN + ' candidate ki hazri save nahi hui</span>' : '<span class="pill good">Sab save hai</span>') + '<button class="btn" data-act="hzsave"' + (dirtyN ? '' : ' disabled') + '>Hazri save karein</button><button class="btn sec" data-act="autofill">Auto party-samay: purane din ke khali IN/OUT bharein</button></div>';
     h += tmSection(pid);
     h += '<p class="sm mu">Is mahine ki hazri yahin se bharein. Yahan bharne ke baad candidate ke din apne aap jud jate hain aur Payouts → Owners ka hissa tak sab hisaab badal jata hai.</p>';
     return h;
@@ -2042,6 +2042,10 @@
     otx: async function (b) {
       var r = await api('POST', '/api/admin/ot-to-extra', { month: S.month, candId: b.dataset.id }), keep = S.hzParty; await load(); S.hzParty = keep; render();
       P.toast('Overtime ' + r.extra.hours + ' ghante (' + inr(r.extra.amount) + ') Extras me jud gaya');
+    },
+    autofill: async function () {
+      var r = await api('POST', '/api/admin/autohazri-fill', { month: S.month }), keep = S.hzParty; await load(); S.hzParty = keep;
+      P.toast(r.filled ? r.filled + ' IN/OUT entry bhari gayi (party ke duty samay par, ' + r.days + ' din).' : 'Koi khali IN/OUT nahi mila (sab bhara hua hai).');
     },
     hzsave: async function () {
       var dr = S.hz, ids = Object.keys(dr.dirty); if (!ids.length) return;
