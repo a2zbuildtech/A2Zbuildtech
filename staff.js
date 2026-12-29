@@ -143,7 +143,7 @@
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'staff', { ai: function (q, kb, hist) { return api('POST', '/api/staff/ai', { q: q, kb: kb, hist: hist }); }, quick: ['s-register', 's-cand-add', 's-hazri', 's-hisaab', 's-profile', 's-search', 's-rate'], hello: 'Staff panel ke saare kaam: login, registration, ID card, candidate admission form, hazri, hisaab. Apna sawal likhein, jaise "admission form kahan se milega?"' });
     if (sx && $('#hzs')) $('#hzs').scrollLeft = sx;
     if (S.tab !== 'scan' && window.A2ZScan) window.A2ZScan.stop();
-    if (S.tab === 'scan' && window.A2ZScan && $('#scHost')) window.A2ZScan.mount($('#scHost'), { punch: function (code) { return api('POST', '/api/staff/scan-punch', { code: code }); }, photo: function (id) { return api('POST', '/api/staff/photo', { kind: 'cand', id: id }).then(function (r) { return r.photo || ''; }); }, faceList: function () { return api('POST', '/api/staff/face-list', {}); }, faceSave: function (code, d, consent) { return api('POST', '/api/staff/face-save', { code: code, d: d, consent: consent }); }, faceDel: function (code) { return api('POST', '/api/staff/face-del', { code: code }); } });
+    if (S.tab === 'scan' && window.A2ZScan && $('#scHost')) window.A2ZScan.mount($('#scHost'), { punch: function (code) { return api('POST', '/api/staff/scan-punch', { code: code }); }, photo: function (id) { return api('POST', '/api/staff/photo', { kind: 'cand', id: id }).then(function (r) { return r.photo || ''; }); }, faceList: function () { return api('POST', '/api/staff/face-list', {}); }, faceSave: function (code, d, consent) { return api('POST', '/api/staff/face-save', { code: code, d: d, consent: consent }); }, faceDel: function (code) { return api('POST', '/api/staff/face-del', { code: code }); }, report: function (o) { return api('POST', '/api/staff/scan-report', o); } });
     if (S.tab === 'naksha' && window.A2ZNaksha && $('#nkHost')) window.A2ZNaksha.mount($('#nkHost'), { read: function (b) { return api('POST', '/api/staff/naksha-read', b); } });
     if (S.tab === 'hisaab' && S.adv === 'bulk' && window.A2ZBulkAdv && $('#bulkHost')) {
       var bc = S.view.candidates.filter(function (c) { return c.approval === 'approved' && c.status !== 'left'; });
@@ -282,21 +282,28 @@
     var q = String(qs || '').toLowerCase().trim(), list = S.view.candidates.filter(function (c) { if (!q) return true; var hs = c._h || (c._h = (c.name + ' ' + c.serial + ' ' + c.mobile + ' ' + c.trade + ' ' + c.partyName).toLowerCase()); return hs.indexOf(q) >= 0; });
     return '<div class="card scroll"><table><thead><tr><th>Serial</th><th>Naam</th><th>Party</th><th>Trade</th><th class="n">Rate' + unit() + '</th><th>Halat</th><th></th></tr></thead><tbody>' +
       (list.map(function (c) {
-        return '<tr><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + (c.status === 'left' ? ' <span class="pill">chhod diya</span>' : '') + '<div class="xs mu">' + esc(c.mobile) + '</div></td><td>' + esc(c.partyName) + '</td><td>' + esc(c.trade) + '</td><td class="n">' + inr(c.payRate) + '</td><td>' + approvalPill(c.approval) + '</td><td class="noprint"><div class="row">' +
+        return '<tr><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + (c.status === 'left' ? ' <span class="pill">chhod diya</span>' : '') + '<div class="xs mu">' + esc(c.mobile) + '</div>' + (c.status === 'left' && c.leftDate ? '<div class="xs mu">aakhri din ' + esc(P.dd(c.leftDate)) + (c.leftReason ? ' - ' + esc(c.leftReason) : '') + '</div>' : '') + '</td><td>' + esc(c.partyName) + '</td><td>' + esc(c.trade) + '</td><td class="n">' + inr(c.payRate) + '</td><td>' + approvalPill(c.approval) + '</td><td class="noprint"><div class="row">' +
           '<button class="link" data-act="editcand" data-id="' + c.id + '">Badlein</button>' + (c.approval === 'pending' ? '<button class="link" data-act="approvecand" data-id="' + c.id + '">Approve</button>' : '') +
-          '<button class="link" data-act="candid" data-id="' + c.id + '">ID card</button><button class="link" data-act="ratereq" data-id="' + c.id + '">Rate request</button></div></td></tr>';
+          '<button class="link" data-act="candid" data-id="' + c.id + '">ID card</button><button class="link" data-act="ratereq" data-id="' + c.id + '">Rate request</button>' + (c.approval === 'approved' ? (c.status === 'left' ? '<button class="link" data-act="lvopen" data-mode="rejoin" data-id="' + c.id + '">Dobara join</button>' : '<button class="link" data-act="lvopen" data-mode="leave" data-id="' + c.id + '">Kaam chhoda</button>') : '') + '</div></td></tr>';
       }).join('') || '<tr><td colspan="7" class="mu">Koi candidate nahi mila. "+ Naya candidate" se admission form bharein.</td></tr>') + '</tbody></table></div>';
   }
   function candsView() {
     if (S.form) return candForm();
     return '<div class="row between"><h2>Mere candidates (' + S.view.candidates.length + ')</h2><button class="btn" data-act="newcand">+ Naya candidate (admission form)</button></div>' +
       '<div class="row"><label class="grow">Khojein (naam / serial number / mobile)<input id="q" value="' + esc(S.q) + '" placeholder="jaise A2Z-C-00012"></label></div>' +
-      (S.rq ? rateForm() : '') +
+      (S.rq ? rateForm() : '') + (S.lv ? lvForm() : '') +
       '<div id="candRes">' + candTable(S.q) + '</div>' +
       (S.view.requests.length ? '<h3>Rate requests</h3><div class="card scroll"><table><thead><tr><th>Candidate</th><th class="n">Naya rate</th><th>Karan</th><th>Halat</th></tr></thead><tbody>' + S.view.requests.map(function (r) {
         var c = S.view.candidates.filter(function (x) { return x.id === r.candId; })[0] || {};
         return '<tr><td>' + esc(c.name || '') + ' <span class="xs mu">' + esc(c.serial || '') + '</span></td><td class="n">' + inr(r.payRate) + '</td><td>' + esc(r.note) + '</td><td>' + (r.status === 'approved' ? '<span class="pill good">admin ne manjoor kiya</span>' : r.status === 'rejected' ? '<span class="pill bad">admin ne mana kiya</span>' : '<span class="pill warn">admin approval baaki</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '');
+  }
+  function lvForm() {
+    var q = S.lv, c = S.view.candidates.filter(function (x) { return x.id === q.id; })[0]; if (!c) return '';
+    return '<div class="panel" id="lvBox"><h3>' + (q.mode === 'leave' ? 'Kaam chhoda: ' : 'Dobara join: ') + esc(c.name) + '</h3><div class="note">' +
+      (q.mode === 'leave' ? 'Aakhri kaam ka din likhein. Uske baad auto hazri nahi lagegi aur scan band rahega.' : 'Join ki tarikh likhein. Us din se auto hazri aur scan phir chalu hoga.') + '</div>' +
+      '<div class="form-grid">' + fld(q.mode === 'leave' ? 'Aakhri kaam ka din' : 'Dobara join ki tarikh', 'lvd', { type: 'date' }) + (q.mode === 'leave' ? fld('Karan (zaroori nahi)', 'lvw', { max: 120 }) : '') + '</div><div class="msg" id="lvmsg"></div>' +
+      '<div class="row"><button class="btn" data-act="lvsave">Save karein</button><button class="btn sec" data-act="lvcancel">Rehne dein</button></div></div>';
   }
   function rateForm() {
     var c = S.view.candidates.filter(function (x) { return x.id === S.rq; })[0]; if (!c) return '';
@@ -453,7 +460,7 @@
     docpend: function (b) { P.docOpen(S.f.docs[b.dataset.doc], b.dataset.doc); },
     docdrop: function (b) { delete S.f.docs[b.dataset.doc]; refreshDocs(); },
     docview: async function (b) { var r = await api('POST', '/api/staff/photo', { kind: 'cand', id: S.f.id, doc: b.dataset.doc }); P.docResult(r); },
-    tab: function (b) { S.tab = b.dataset.id; S.form = null; S.rq = null; render(); },
+    tab: function (b) { S.tab = b.dataset.id; S.form = null; S.rq = null; S.lv = null; render(); },
     regform: function () { S.f = {}; regScreen(); },
     forgot: async function (b) {
       var id = $('#lid').value.trim(); $('#lmsg').textContent = '';
@@ -520,6 +527,15 @@
     },
     ratereq: function (b) { S.rq = b.dataset.id; S.f.rate = ''; S.f.rnote = ''; render(); },
     ratecancel: function () { S.rq = null; render(); },
+    lvopen: function (b) { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; S.lv = { id: b.dataset.id, mode: b.dataset.mode }; S.f.lvd = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); S.f.lvw = ''; render(); var e = $('#lvBox'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); },
+    lvcancel: function () { S.lv = null; render(); },
+    lvsave: async function () {
+      var q = S.lv; if (!q) return; if (!S.f.lvd) { $('#lvmsg').textContent = 'Tarikh chunein'; return; }
+      try {
+        var r = await api('POST', '/api/staff/' + (q.mode === 'leave' ? 'cand-leave' : 'cand-rejoin'), q.mode === 'leave' ? { id: q.id, date: S.f.lvd, reason: S.f.lvw || '', month: S.month } : { id: q.id, date: S.f.lvd, month: S.month });
+        S.view = r.view; S.lv = null; render(); P.toast(q.mode === 'leave' ? 'Kaam chhodna darj ho gaya. Ab auto hazri nahi lagegi.' : 'Dobara join darj ho gaya. Auto hazri phir chalu.');
+      } catch (e) { $('#lvmsg').textContent = e.message; }
+    },
     ratesend: async function () {
       try { var r = await api('POST', '/api/staff/rate-request', { candId: S.rq, payRate: S.f.rate, note: S.f.rnote, month: S.month }); S.view = r.view; S.rq = null; render(); P.toast('Request admin ko bhej di gayi.'); }
       catch (e) { $('#lmsg').textContent = e.message; }

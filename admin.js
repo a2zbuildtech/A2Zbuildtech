@@ -823,7 +823,7 @@
     var byId = {}; S.data.report.lines.forEach(function (l) { byId[l.id] = l; });
     return '<div class="card scroll"><table><thead><tr><th><input type="checkbox" data-act="selall" aria-label="Sab chunein"' + (list.length && list.slice(0, 400).every(function (c) { return S.sel[c.id]; }) ? ' checked' : '') + '></th><th>Serial</th><th>Naam</th><th>Mobile</th><th>Trade</th><th>Party</th><th>Staff</th><th>Joining</th><th>Entry (date, time)</th><th>Din</th><th>Status</th><th></th></tr></thead><tbody>' +
       (list.slice(0, 400).map(function (c) {
-        var l = byId[c.id] || {}; return '<tr><td><input type="checkbox" data-act="selc" data-id="' + c.id + '"' + (S.sel[c.id] ? ' checked' : '') + ' aria-label="' + esc(c.name) + ' chunein"></td><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + ' ' + aprBtn(c.approval) + '</td><td>' + esc(c.mobile) + '</td><td>' + esc(c.trade) + '</td><td>' + esc(l.partyName || '') + '</td><td>' + esc(whoS(l.staffId, l.staffName)) + '</td><td>' + esc(P.dd(c.joinDate)) + '</td><td class="sm">' + esc(P.dt(c.createdAt)) + '<div class="xs mu">' + (c.source === 'staff' ? 'Staff link se' : 'Admin') + '</div></td><td><input class="w-days js-days" data-id="' + c.id + '" type="number" min="0" max="31" step="0.5" value="' + dayOf(c.id) + '" aria-label="Din"></td><td>' + (c.status === 'left' ? '<span class="pill">chhod diya</span>' : '<span class="pill good">chal raha</span>') + ' ' + (c.verified ? '' : '<button class="link js-verify" data-act="verify" data-id="' + c.id + '">Verify</button>') + '</td><td class="row"><button class="link" data-act="candid" data-id="' + c.id + '">ID card</button><button class="link" data-act="panel" data-k="cand" data-id="' + c.id + '">Edit</button><button class="link danger" data-act="del" data-col="candidates" data-id="' + c.id + '">Hatayein</button></td></tr>';
+        var l = byId[c.id] || {}; return '<tr><td><input type="checkbox" data-act="selc" data-id="' + c.id + '"' + (S.sel[c.id] ? ' checked' : '') + ' aria-label="' + esc(c.name) + ' chunein"></td><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + ' ' + aprBtn(c.approval) + '</td><td>' + esc(c.mobile) + '</td><td>' + esc(c.trade) + '</td><td>' + esc(l.partyName || '') + '</td><td>' + esc(whoS(l.staffId, l.staffName)) + '</td><td>' + esc(P.dd(c.joinDate)) + '</td><td class="sm">' + esc(P.dt(c.createdAt)) + '<div class="xs mu">' + (c.source === 'staff' ? 'Staff link se' : 'Admin') + '</div></td><td><input class="w-days js-days" data-id="' + c.id + '" type="number" min="0" max="31" step="0.5" value="' + dayOf(c.id) + '" aria-label="Din"></td><td>' + (c.status === 'left' ? '<span class="pill">chhod diya</span>' + (c.leftDate ? '<div class="xs mu">aakhri din ' + esc(P.dd(c.leftDate)) + (c.leftReason ? ' - ' + esc(c.leftReason) : '') + '</div>' : '') : '<span class="pill good">chal raha</span>') + ' ' + (c.verified ? '' : '<button class="link js-verify" data-act="verify" data-id="' + c.id + '">Verify</button>') + '</td><td class="row"><button class="link" data-act="candid" data-id="' + c.id + '">ID card</button><button class="link" data-act="panel" data-k="cand" data-id="' + c.id + '">Edit</button>' + (c.approval === 'approved' ? (c.status === 'left' ? '<button class="link" data-act="lvopen" data-mode="rejoin" data-id="' + c.id + '">Dobara join</button>' : '<button class="link" data-act="lvopen" data-mode="leave" data-id="' + c.id + '">Kaam chhoda</button>') : '') + '<button class="link danger" data-act="del" data-col="candidates" data-id="' + c.id + '">Hatayein</button></td></tr>';
       }).join('') || '<tr><td colspan="12" class="mu">Koi candidate nahi mila.</td></tr>') + '</tbody></table></div>';
   };
   V.cands = function () {
@@ -831,8 +831,18 @@
     var h = '<div class="row between"><h2>Candidates (<span id="candN">' + list.length + '</span>)</h2><div class="row"><button class="btn sec" data-act="xcands">Excel</button><button class="btn" data-act="panel" data-k="cand">+ Naya candidate</button></div></div>' +
       '<div class="grid">' + sel('fparty', 'Party', partyOpts('Sab party'), f.party) + sel('fstaff', 'Staff', [['', 'Sab staff'], ['_direct', 'Direct (koi staff nahi)']].concat(S.data.staff.map(function (s) { return [s.id, s.name]; })), f.staff) + fld('fq', 'Khojein (naam, mobile, trade, serial)', f.q) + '</div>';
     h += '<div class="card row between" id="selBar"><span>Chune hue: <b id="selN">' + selCount() + '</b> candidate &nbsp;<span class="xs mu">(neeche box par tick karein, ya upar ke box se sab chunein)</span></span><span class="row"><button class="btn sm sec" data-act="selclear">Chunav hatayein</button><button class="btn sm" data-act="panel" data-k="candcopy">Chune hue ko doosri party me copy karein</button></span></div>';
-    return h + '<div id="candRes">' + candTable(list) + '</div>';
+    return h + lvPanel() + '<div id="candRes">' + candTable(list) + '</div>';
   };
+  function lvPanel() {
+    var q = S.lv; if (!q) return '';
+    var c = S.data.candidates.filter(function (x) { return x.id === q.id; })[0]; if (!c) return '';
+    var dn = new Date(), z2 = function (n) { return (n < 10 ? '0' : '') + n; }, t = dn.getFullYear() + '-' + z2(dn.getMonth() + 1) + '-' + z2(dn.getDate());
+    return '<div class="card" id="lvBox"><h3>' + (q.mode === 'leave' ? 'Kaam chhoda: ' : 'Dobara join: ') + esc(c.name) + ' (' + esc(c.serial) + ')</h3><div class="note">' +
+      (q.mode === 'leave' ? 'Aakhri kaam ka din likhein. Uske baad auto hazri nahi lagegi aur scan band rahega. Pichli hazri nahi badalti.' : 'Join ki tarikh likhein. Us din se auto hazri aur scan phir chalu ho jayega.') + '</div>' +
+      '<div class="grid"><label>' + (q.mode === 'leave' ? 'Aakhri kaam ka din' : 'Dobara join ki tarikh') + '<input type="date" id="lvDate" value="' + t + '"></label>' +
+      (q.mode === 'leave' ? '<label>Karan (zaroori nahi)<input id="lvWhy" maxlength="120" autocomplete="off"></label>' : '') + '</div>' +
+      '<div class="row"><button class="btn" data-act="lvsave">Save karein</button><button class="btn sec" data-act="lvcancel">Raddh karein</button></div></div>';
+  }
   function selCount() { var n = 0; Object.keys(S.sel || {}).forEach(function () { n++; }); return n; }
   function selUpd() { var e = $('#selN'); if (e) e.textContent = selCount(); }
 
@@ -1644,7 +1654,7 @@
     $('#app').innerHTML = pn + vfb + (myRole() ? '<div class="note">Aap <b>' + esc(ROLE_NAME[myRole()]) + '</b> ke login se hain. Aapko sirf is kaam ke tab dikhte hain; aapki har entry ka log "Overview" me dikhta hai.</div>' : '') + secBanner() + V[S.tab]();
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'admin', { ai: function (q, kb, hist) { return api('POST', '/api/admin/ai', { q: q, kb: kb, hist: hist, month: S.month }); }, quick: ['a-setup', 'a-cand-admin', 'a-hazri', 'a-paid', 'a-money', 'a-staff-approve', 'a-excel'], hello: 'Admin ke saare kaam: staff / candidate approve karna, hazri, advance, kise kitna chukaya, owners ka hissa, Excel, backup. Apna sawal likhein ya chunein.' });
     if (S.tab !== 'scan' && window.A2ZScan) window.A2ZScan.stop();
-    if (S.tab === 'scan' && window.A2ZScan && $('#scHost')) window.A2ZScan.mount($('#scHost'), { punch: function (code) { return api('POST', '/api/admin/scan-punch', { code: code }); }, photo: function (id) { return api('POST', '/api/admin/photo', { kind: 'cand', id: id }).then(function (r) { return r.photo || ''; }); }, faceList: function () { return api('POST', '/api/admin/face-list', {}); }, faceSave: function (code, d, consent) { return api('POST', '/api/admin/face-save', { code: code, d: d, consent: consent }); }, faceDel: function (code) { return api('POST', '/api/admin/face-del', { code: code }); } });
+    if (S.tab === 'scan' && window.A2ZScan && $('#scHost')) window.A2ZScan.mount($('#scHost'), { punch: function (code) { return api('POST', '/api/admin/scan-punch', { code: code }); }, photo: function (id) { return api('POST', '/api/admin/photo', { kind: 'cand', id: id }).then(function (r) { return r.photo || ''; }); }, faceList: function () { return api('POST', '/api/admin/face-list', {}); }, faceSave: function (code, d, consent) { return api('POST', '/api/admin/face-save', { code: code, d: d, consent: consent }); }, faceDel: function (code) { return api('POST', '/api/admin/face-del', { code: code }); }, report: function (o) { return api('POST', '/api/admin/scan-report', o); } });
     if (S.tab === 'naksha' && window.A2ZNaksha && $('#nkHost')) window.A2ZNaksha.mount($('#nkHost'), { read: function (b) { return api('POST', '/api/admin/naksha-read', b); } });
     if (S.panel && S.panel.k === 'bulkadv' && window.A2ZBulkAdv && $('#bulkHost')) {
       var pn2 = {}; S.data.parties.forEach(function (p) { pn2[p.id] = p.name; });
@@ -1934,6 +1944,15 @@
       await load(); await doneSum('staff', id, 'Staff approve ho gaya. Ab wo login kar sakta hai');
     },
     rjstaff: async function (b) { await api('POST', '/api/admin/staff-approve', { id: b.dataset.id, ok: false }); await load(); P.toast('Registration reject ho gaya'); },
+    lvopen: function (b) { S.lv = { id: b.dataset.id, mode: b.dataset.mode }; render(); var e = $('#lvBox'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); },
+    lvcancel: function () { S.lv = null; render(); },
+    lvsave: async function () {
+      var q = S.lv; if (!q) return; var d = ($('#lvDate') || {}).value, w = ($('#lvWhy') || {}).value || '';
+      if (!d) { P.toast('Tarikh chunein'); return; }
+      var r = await api('POST', '/api/admin/' + (q.mode === 'leave' ? 'cand-leave' : 'cand-rejoin'), q.mode === 'leave' ? { id: q.id, date: d, reason: w } : { id: q.id, date: d });
+      S.lv = null; await load();
+      P.toast(q.mode === 'leave' ? 'Kaam chhodna darj ho gaya. Ab auto hazri nahi lagegi.' + (r.after > 0 ? ' Dhyan: ' + r.after + ' din ki hazri us tarikh ke baad ki lagi hui hai, use Hazri tab me dekh lein.' : '') : 'Dobara join darj ho gaya. Auto hazri phir chalu.');
+    },
     apcand: async function (b) { await api('POST', '/api/admin/cand-approve', { id: b.dataset.id }); await load(); await doneSum('candidates', b.dataset.id, 'Candidate approve ho gaya'); },
     rjcand: async function (b) { await api('POST', '/api/admin/cand-approve', { id: b.dataset.id, ok: false }); await load(); P.toast('Candidate reject ho gaya'); },
     apatt: async function (b) { await api('POST', '/api/admin/att-approve', { items: [{ candId: b.dataset.id, month: b.dataset.m }] }); await load(); P.toast('Hazri approve ho gayi'); },

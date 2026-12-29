@@ -18,7 +18,26 @@
       '<fieldset class="card"><legend>Chehra register karein (ek baar)</legend><div class="grid"><label>Candidate ki ID (A2Z-C-00012 ya 12)<input id="scFcode" maxlength="30" autocomplete="off"></label></div>' +
       '<label class="row"><input type="checkbox" id="scFcons"> Candidate ne apna chehra is kaam (hazri) ke liye save karne ki sahmati di hai</label>' +
       '<div class="row"><button class="btn sec" data-sc="fenroll">Camera se chehra save karein</button><button class="btn sec" data-sc="fdel">Is candidate ka chehra hataayein</button></div></fieldset></div><div id="scRes"></div>' +
+      '<div class="card"><h3>Attendance Excel download</h3><div class="note">Scan se bani IN / OUT attendance ki Excel file. Tarikh chunein aur download karein (ek baar me 93 din tak).</div><div class="grid"><label>Se tarikh<input type="date" id="scRf"></label><label>Tak tarikh<input type="date" id="scRt"></label></div>' +
+      '<label class="row"><input type="checkbox" id="scRall"> Auto (party samay) aur haath se bhari entry bhi jodein</label><div class="row"><button class="btn" data-sc="xl">Excel download</button></div><div class="msg" id="scRmsg" role="status"></div></div>' +
       '<div class="card scroll"><h3>Aaj ke scan: IN <span id="scIn"></span> | OUT <span id="scOut"></span></h3><table><thead><tr><th>Samay</th><th>Naam</th><th>ID</th><th>Kya hua</th></tr></thead><tbody id="scLog"></tbody></table></div>';
+    function today() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+    (function () { var f = el.querySelector('#scRf'), t = el.querySelector('#scRt'); if (f && t) { t.value = today(); f.value = t.value.slice(0, 8) + '01'; } })();
+    async function xlReport() {
+      var m = el.querySelector('#scRmsg'), f = el.querySelector('#scRf').value, t = el.querySelector('#scRt').value, all = el.querySelector('#scRall').checked;
+      function say(x) { if (m) m.textContent = x || ''; }
+      if (!f || !t) { say('Se aur Tak tarikh chunein.'); return; }
+      if (!host.report) { say('Is page par Excel nahi hai.'); return; }
+      say('Taiyar ho raha hai...');
+      try {
+        var r = await host.report({ from: f, to: t, all: all });
+        if (!r.rows || !r.rows.length) { say('Is daayre me koi ' + (all ? '' : 'scan ') + 'entry nahi mili.'); return; }
+        var rows = [['Tarikh', 'ID', 'Naam', 'Trade', 'Party', 'Staff', 'IN', 'OUT', 'Ghante', 'Kaise']];
+        r.rows.forEach(function (x) { rows.push([x.date, x.serial, x.name, x.trade, x.party, x.staff, x.inT || '', x.outT || '', x.hours === '' ? '' : x.hours, x.how]); });
+        var P = root.P; P.xlsxDownload(rows, 'scan-attendance-' + f + '-to-' + t + '.xlsx', 'Scan attendance', [12, 14, 22, 14, 22, 16, 8, 8, 8, 18], 'Scan IN / OUT attendance', f + ' se ' + t);
+        say(r.rows.length + ' entry ki Excel file download ho gayi.');
+      } catch (e) { say(e && e.message ? e.message : 'Excel nahi bani'); }
+    }
     function beep(ok) { try { var C = root.AudioContext || root.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = ok ? 880 : 220; g.gain.value = 0.15; o.connect(g); g.connect(c.destination); o.start(); setTimeout(function () { o.stop(); c.close(); }, ok ? 120 : 350); } catch (e) { /* awaaz nahi to koi baat nahi */ } try { if (navigator.vibrate) navigator.vibrate(ok ? 60 : [120, 60, 120]); } catch (e2) { /* ignore */ } }
     function paintLog() { var b = el.querySelector('#scLog'); if (!b) return; b.innerHTML = S.log.slice(0, 25).map(function (r) { return '<tr><td>' + esc(r.time) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.serial) + '</td><td>' + esc(r.text) + '</td></tr>'; }).join('') || '<tr><td colspan="4" class="mu">Abhi koi scan nahi hua.</td></tr>'; var a = el.querySelector('#scIn'), o = el.querySelector('#scOut'); if (a) a.textContent = S.cnt.IN; if (o) o.textContent = S.cnt.OUT; }
     function paintRes() {
@@ -98,7 +117,7 @@
       var code = (el.querySelector('#scFcode').value || '').trim(); if (!code) { fmsg('Pehle candidate ki ID likhein.'); return; }
       try { await host.faceDel(code); fmsg('Chehra hata diya gaya.'); } catch (e) { fmsg(e && e.message ? e.message : 'Nahi hua'); }
     }
-    el.onclick = function (e) { var b = e.target.closest && e.target.closest('[data-sc]'); if (!b) return; var w = b.getAttribute('data-sc'); if (w === 'cam') start(); else if (w === 'stop') stop(); else if (w === 'fscan') faceScan(); else if (w === 'fenroll') faceEnroll(); else if (w === 'fdel') faceDel(); else if (w === 'fflip') { S.facing = S.facing === 'user' ? 'environment' : 'user'; fmsg(S.facing === 'user' ? 'Aage wala camera' : 'Peeche wala camera'); }
+    el.onclick = function (e) { var b = e.target.closest && e.target.closest('[data-sc]'); if (!b) return; var w = b.getAttribute('data-sc'); if (w === 'cam') start(); else if (w === 'stop') stop(); else if (w === 'xl') xlReport(); else if (w === 'fscan') faceScan(); else if (w === 'fenroll') faceEnroll(); else if (w === 'fdel') faceDel(); else if (w === 'fflip') { S.facing = S.facing === 'user' ? 'environment' : 'user'; fmsg(S.facing === 'user' ? 'Aage wala camera' : 'Peeche wala camera'); }
       else if (w === 'manual') { var i = el.querySelector('#scCode'); S.last = ''; punch(i.value).then(function () { i.value = ''; i.focus(); }); } };
     el.onkeydown = function (e) { if (e.key === 'Enter' && e.target.id === 'scCode') { e.preventDefault(); var i = e.target; S.last = ''; punch(i.value).then(function () { i.value = ''; }); } };
     paintLog(); paintRes();
