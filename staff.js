@@ -142,6 +142,7 @@
     showPage(({ home: homeView, cands: candsView, hazri: hazriView, work: workView, mach: machView, duty: dutyView, hisaab: hisaabView, naksha: function () { return '<div id="nkHost"></div>'; }, scan: function () { return '<div id="scHost"></div>'; }, ids: idsView, agr: agrView, help: helpView })[S.tab]());
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'staff', { ai: function (q, kb, hist) { return api('POST', '/api/staff/ai', { q: q, kb: kb, hist: hist }); }, quick: ['s-register', 's-cand-add', 's-hazri', 's-hisaab', 's-profile', 's-search', 's-rate'], hello: 'Staff panel ke saare kaam: login, registration, ID card, candidate admission form, hazri, hisaab. Apna sawal likhein, jaise "admission form kahan se milega?"' });
     if (sx && $('#hzs')) $('#hzs').scrollLeft = sx;
+    if (window.A2ZDash && S.tab === 'home') window.A2ZDash.count($('#app'));
     if (S.tab !== 'scan' && window.A2ZScan) window.A2ZScan.stop();
     if (S.tab === 'scan' && window.A2ZScan && $('#scHost')) window.A2ZScan.mount($('#scHost'), { punch: function (code) { return api('POST', '/api/staff/scan-punch', { code: code }); }, photo: function (id) { return api('POST', '/api/staff/photo', { kind: 'cand', id: id }).then(function (r) { return r.photo || ''; }); }, faceList: function () { return api('POST', '/api/staff/face-list', {}); }, faceSave: function (code, d, consent) { return api('POST', '/api/staff/face-save', { code: code, d: d, consent: consent }); }, faceDel: function (code) { return api('POST', '/api/staff/face-del', { code: code }); }, report: function (o) { return api('POST', '/api/staff/scan-report', o); } });
     if (S.tab === 'naksha' && window.A2ZNaksha && $('#nkHost')) window.A2ZNaksha.mount($('#nkHost'), { read: function (b) { return api('POST', '/api/staff/naksha-read', b); } });
@@ -252,10 +253,32 @@
   function idsView() {
     return '<h2>ID dekhein</h2><div class="card"><label>Mobile / naam / ID likhiye<input id="idq" type="search" inputmode="search" autocomplete="off" placeholder="jaise 9876543210, Ram ya A2Z-C-00012" value="' + esc(S.idq || '') + '"></label><div id="idres">' + idRows(S.idq) + '</div></div>';
   }
+  /* naya sundar upari hissa (sirf dikhana; hisaab wahi purana) */
+  function dashTop() {
+    var D = window.A2ZDash; if (!D || !S.view || !S.view.totals) return '';
+    D.setFmt(inr);
+    var t = S.view.totals, st = S.view.staff, can = function (id) { return tabs().some(function (x) { return x[0] === id; }); }, pc = pendingCands(), ph = S.view.pendingHazri || 0;
+    var h = '<div class="dgreet"><h2>Namaste ' + esc(String(st.name || '').split(' ')[0]) + ' 👋</h2><span>' + esc(P.monthName(S.month)) + '</span></div>';
+    h += D.hero({ kicker: 'Aapka baaki milna', num: Number(t.payable) || 0, text: inr(t.payable), sub: t.candidates + ' candidate · ' + nf(t.days) + ' din ki hazri',
+      stats: [{ l: 'Aapko milega', t: inr(t.net) }, { l: 'Commission', t: inr(t.commission) }, { l: 'Mil chuka', t: inr(t.paid || 0) }] });
+    h += D.chips([
+      can('cands') && { l: 'Mere candidates', v: t.candidates, tab: 'cands', ic: 'users' },
+      can('cands') && pc && { l: 'Approval baaki', v: pc, tab: 'cands', ic: 'check', tone: 'warn' },
+      can('hazri') && ph && { l: 'Hazri approval me', v: ph, tab: 'hazri', ic: 'clock', tone: 'warn' },
+      can('hazri') && { l: 'Kul hazri din', v: nf(t.days), tab: 'hazri', ic: 'clock', tone: 'good' }
+    ]);
+    h += D.quick([
+      can('hazri') && { l: 'Hazri', tab: 'hazri', ic: 'clock' }, can('scan') && { l: 'Scan IN/OUT', tab: 'scan', ic: 'scan' },
+      can('cands') && { l: 'Candidates', tab: 'cands', ic: 'users' }, can('work') && { l: 'Daily Kaam', tab: 'work', ic: 'work' },
+      can('hisaab') && { l: 'Mera hisaab', tab: 'hisaab', ic: 'rupee' }, can('naksha') && { l: 'Naksha', tab: 'naksha', ic: 'plan' },
+      can('ids') && { l: 'ID dekhein', tab: 'ids', ic: 'sheet' }, can('help') && { l: 'Madad', tab: 'help', ic: 'bell' }
+    ]);
+    return h;
+  }
   function homeView() {
     var st = S.view.staff, ph = S.photos.self;
     if (st.hasPhoto && ph === undefined) fetchPhoto('self', 'self', '');
-    return '<div class="card"><div class="row ai-start g18"><div class="photo-box">' + (ph ? '<img alt="photo" src="' + esc(ph) + '">' : 'Photo') + '</div><div class="grow"><h2>' + esc(st.name) + '</h2>' +
+    return dashTop() + '<div class="card"><div class="row ai-start g18"><div class="photo-box">' + (ph ? '<img alt="photo" src="' + esc(ph) + '">' : 'Photo') + '</div><div class="grow"><h2>' + esc(st.name) + '</h2>' +
       '<div class="sm mu">' + esc(TYPE[st.type] || 'Staff') + '</div><div class="b big-serial">' + esc(st.serial || 'ID baaki') + '</div>' +
       '<div class="sm">Mobile: ' + esc(st.phone) + (st.email ? ' · ' + esc(st.email) : '') + '<br>' + (st.father ? 'Pita/pati: ' + esc(st.father) + '<br>' : '') + (st.dob ? 'Janm tithi: ' + P.dd(st.dob) + '<br>' : '') + (st.address ? 'Pata: ' + esc(st.address) + '<br>' : '') + 'Commission: ' + st.pct + '%</div>' +
       '<div class="row noprint mt10"><button class="btn" data-act="myid">Meri ID card</button><button class="btn sec" data-act="pwpanel">Password badlein</button></div></div></div></div>' +

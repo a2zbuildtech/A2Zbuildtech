@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /staff.html
+Disallow: /party.html
+Disallow: /accountant.html
+
+Sitemap: https://a2zbuildtech.github.io/A2Zbuildtech/sitemap.xml

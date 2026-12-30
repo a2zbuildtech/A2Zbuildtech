@@ -193,6 +193,7 @@
   var V = {};
   V.dash = function () {
     var d = S.data, r = d.report, f = r.firm, act = d.candidates.filter(function (c) { return c.status !== 'left'; }).length, h = '';
+    h += dashTop(act) + '<h3 class="dsec">Poora hisaab (' + P.monthName(S.month) + ')</h3>';
     h += '<div class="cards">' +
       kpi('Candidates (active)', act) + kpi('Company ka bill', inr(f.bill)) + kpi('Candidates ko wage', inr(f.pay)) + kpi('Pool (margin + company %)', inr(f.pool)) + kpi('Net profit (kharch ke baad)', inr(f.distributable)) + kpi('Emergency fund (' + f.emergencyPct + '%)', inr(f.emergency)) + kpi('Teeno owners ko bacha', inr(f.ownersNet)) + '</div>';
     h += todayCard();
@@ -209,6 +210,40 @@
     h += '<div class="card"><h3>Haal ki gatividhi</h3><div class="scroll"><table><tbody>' + d.log.slice(0, 12).map(function (l) { return '<tr><td class="sm mu">' + esc(P.dt(l.at)) + '</td><td>' + esc(l.who) + '</td><td>' + esc(l.action) + '</td><td class="mu">' + esc(l.detail) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     return h;
   };
+  /* naya sundar upari hissa: hero + swipe chips + quick actions (sirf dikhana; hisaab wahi purana) */
+  function dashTop(act) {
+    var D = window.A2ZDash; if (!D) return '';
+    D.setFmt(inr);
+    var d = S.data, r = d.report, f = r.firm, role = myRole(), money = !role || role === 'bill', can = function (id) { return myTabs().some(function (t) { return t[0] === id; }); };
+    var di = +d.today.slice(8) - 1, hz = d.hazri || {}, pres = 0, here = S.month === d.today.slice(0, 7);
+    d.candidates.forEach(function (c) { if (c.status !== 'left' && hz[c.id]) pres += hz[c.id][di] === '1' ? 1 : hz[c.id][di] === 'h' ? 0.5 : 0; });
+    var pct = act ? Math.round(pres / act * 100) : 0, ring = here ? { pct: pct, big: pct + '%', small: 'aaj hazri' } : null;
+    var h = '<div class="dgreet"><h2>Namaste 👋</h2><span>' + esc(P.dd(d.today)) + ' · ' + esc(P.monthName(S.month)) + '</span></div>';
+    if (money) {
+      var net = Number(f.distributable) || 0;
+      h += D.hero({ kicker: 'Net profit (kharch ke baad)', num: net, text: inr(net), sub: act + ' candidate chal rahe · ' + P.monthName(S.month), ring: ring,
+        bar: [{ l: 'Wage', t: inr(f.pay), v: f.pay, k: 1 }, { l: 'Pool', t: inr(f.pool), v: f.pool, k: 2 }],
+        stats: [{ l: 'Company ka bill', t: inr(f.bill) }, { l: 'Candidates ko wage', t: inr(f.pay) }, { l: 'Pool', t: inr(f.pool) }] });
+    } else {
+      h += D.hero({ kicker: 'Chal rahe candidates', num: act, text: String(act), sub: here ? 'Aaj hazri: ' + nf(pres) + ' din' : P.monthName(S.month), ring: ring });
+    }
+    var od = (r.byParty || []).filter(function (p) { return p.overdueDays > 0; }).length, pw = (d.worklogs || []).filter(function (l) { return !l.status; }).length, ne = newEnq();
+    h += D.chips([
+      can('cands') && { l: 'Candidates chal rahe', v: act, tab: 'cands', ic: 'users' },
+      can('appr') && d.pendingCount && { l: 'Approval baaki', v: d.pendingCount, tab: 'appr', ic: 'check', tone: 'warn' },
+      can('work') && pw && { l: 'Daily kaam review', v: pw, tab: 'work', ic: 'work', tone: 'warn' },
+      can('enq') && ne && { l: 'Nayi enquiry', v: ne, tab: 'enq', ic: 'inbox', tone: 'warn' },
+      money && can('remind') && od && { l: 'Payment late (party)', v: od, tab: 'remind', ic: 'bell', tone: 'bad' },
+      can('parties') && { l: 'Party / Company', v: d.parties.length, tab: 'parties', ic: 'bill' }
+    ]);
+    h += D.quick([
+      can('hazri') && { l: 'Hazri', tab: 'hazri', ic: 'clock' }, can('scan') && { l: 'Scan IN/OUT', tab: 'scan', ic: 'scan' },
+      can('cands') && { l: 'Candidates', tab: 'cands', ic: 'users' }, can('work') && { l: 'Daily Kaam', tab: 'work', ic: 'work' },
+      can('pay') && { l: 'Payouts', tab: 'pay', ic: 'rupee' }, can('naksha') && { l: 'Naksha', tab: 'naksha', ic: 'plan' },
+      can('enq') && { l: 'Enquiry', tab: 'enq', ic: 'inbox' }, can('inv') && { l: 'Invoice', tab: 'inv', ic: 'sheet' }
+    ]);
+    return h;
+  }
   function kpi(l, v) { return '<div class="card"><span class="lbl">' + esc(l) + '</span><span class="kpi">' + v + '</span></div>'; }
 
   /* ---------- Online Payment: UPI se ek-ek, ya NEFT ki bulk file ---------- */
@@ -1652,6 +1687,7 @@
     var ae = document.activeElement, keepId = ae && (ae.id === 'fq' || ae.id === 'kjq') ? ae.id : '', keep = keepId ? ae.selectionStart : null;
     var vfb = S.tab === 'dash' && S.data.visitFollow && S.data.visitFollow.length && myTabs().some(function (t) { return t[0] === 'visit'; }) ? '<div class="note warn">Marketing follow-up baaki / aane wale: <b>' + S.data.visitFollow.length + '</b> &nbsp;<button class="btn sm" data-act="tab" data-id="visit">Diary kholein</button></div>' : '';
     $('#app').innerHTML = pn + vfb + (myRole() ? '<div class="note">Aap <b>' + esc(ROLE_NAME[myRole()]) + '</b> ke login se hain. Aapko sirf is kaam ke tab dikhte hain; aapki har entry ka log "Overview" me dikhta hai.</div>' : '') + secBanner() + V[S.tab]();
+    if (window.A2ZDash && S.tab === 'dash') window.A2ZDash.count($('#app'));
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'admin', { ai: function (q, kb, hist) { return api('POST', '/api/admin/ai', { q: q, kb: kb, hist: hist, month: S.month }); }, quick: ['a-setup', 'a-cand-admin', 'a-hazri', 'a-paid', 'a-money', 'a-staff-approve', 'a-excel'], hello: 'Admin ke saare kaam: staff / candidate approve karna, hazri, advance, kise kitna chukaya, owners ka hissa, Excel, backup. Apna sawal likhein ya chunein.' });
     if (S.tab !== 'scan' && window.A2ZScan) window.A2ZScan.stop();
     if (S.tab === 'scan' && window.A2ZScan && $('#scHost')) window.A2ZScan.mount($('#scHost'), { punch: function (code) { return api('POST', '/api/admin/scan-punch', { code: code }); }, photo: function (id) { return api('POST', '/api/admin/photo', { kind: 'cand', id: id }).then(function (r) { return r.photo || ''; }); }, faceList: function () { return api('POST', '/api/admin/face-list', {}); }, faceSave: function (code, d, consent) { return api('POST', '/api/admin/face-save', { code: code, d: d, consent: consent }); }, faceDel: function (code) { return api('POST', '/api/admin/face-del', { code: code }); }, report: function (o) { return api('POST', '/api/admin/scan-report', o); } });
