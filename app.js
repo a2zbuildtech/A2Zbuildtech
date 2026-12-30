@@ -111,16 +111,34 @@ function mpOut(){
 /* ---------- public views ---------- */
 var V={},B={},FORMS={},ACTS={},LIVE={};
 function head(t,hi,sub){return '<div style="display:grid;gap:8px"><h2>'+esc(t)+(hi?'<span class="hi">'+esc(hi)+'</span>':'')+'</h2>'+(sub?'<p class="mu">'+sub+'</p>':'')+'</div>'}
-function contactCell(){var s=DB.settings;return (s.phone||s.email)?esc([s.phone,s.email].filter(Boolean).join(' · ')):'Add in Admin → Account'}
+function siteX(){return window.A2Z_SITE||{}}
+function sitePhone(){var x=siteX(),p=String((DB.settings&&DB.settings.phone)||x.phone||'').replace(/[^\d+]/g,'');return /^\+?\d{10,13}$/.test(p)?p:''}
+function contactCell(){var s=DB.settings,x=siteX(),ph=s.phone||x.phone||'';return (ph||s.email)?esc([ph,s.email].filter(Boolean).join(' · ')):'Add in Admin → Account'}
+/* naye sundar hisse: bharosa patti, asli gallery / raay (sirf data ho tab), aakhri CTA, floating button */
+var DI=function(n){return window.A2ZDash?window.A2ZDash.icon(n):''};
+function trustStrip(){return '<section class="trust" aria-label="Why A2Z"><div><span class="ti">'+DI('work')+'</span><span><b>Civil + Mechanical</b><small>Dono kaam ek hi jagah</small></span></div><div><span class="ti">'+DI('users')+'</span><span><b>Manpower supply</b><small>Kaarigar, helper, fitter, welder</small></span></div><div><span class="ti">'+DI('sheet')+'</span><span><b>Pehle hisaab</b><small>Rate aur terms saaf, phir kaam</small></span></div><div><span class="ti">'+DI('clock')+'</span><span><b>Roz ki hazri</b><small>Attendance sheet roz sign</small></span></div></section>'}
+function showcase(){var x=siteX(),h='';
+  var g=(x.gallery||[]).filter(function(i){return i&&/^gallery\/[\w.-]+\.(jpe?g|png|webp)$/i.test(i.src||'')}).slice(0,12);
+  if(g.length)h+='<section>'+head('Our work','हमारा काम')+'<div class="gal">'+g.map(function(i){return '<figure><img loading="lazy" src="'+esc(i.src)+'" alt="'+esc(i.cap||'A2Z Build Tech ka kaam')+'">'+(i.cap?'<figcaption>'+esc(i.cap)+'</figcaption>':'')+'</figure>'}).join('')+'</div></section>';
+  var r=(x.reviews||[]).filter(function(i){return i&&i.name&&i.text}).slice(0,10);
+  if(r.length)h+='<section>'+head('What customers say','ग्राहकों की राय')+'<div class="revs">'+r.map(function(i){return '<div class="rev"><p>'+esc(i.text)+'</p><span class="by"><b>'+esc(i.name)+'</b>'+(i.place?' · '+esc(i.place):'')+'</span></div>'}).join('')+'</div></section>';
+  return h}
+function ctaBand(){return '<section class="cta"><h2>Kaam ka hisaab chahiye?</h2><p>Drawing ya kaam ki detail bhejein, hum rate aur samay saaf bata denge. / काम की जानकारी भेजें, हम दर और समय साफ़ बताएँगे।</p><div class="row"><a class="btn" href="#contact">Request a quote</a><a class="btn sec" href="#calculators">Estimate your work</a></div></section>'}
+function fabHtml(r){if(r==='admin')return '';var p=sitePhone(),x=siteX(),w=String(x.whatsapp||p).replace(/[^\d]/g,''),h='';
+  if(w&&w.length===10)w='91'+w;
+  if(p)h+='<a class="fc" href="tel:'+esc(p)+'" aria-label="Call karein">'+'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>'+'<span>Call</span></a>';
+  if(w&&/^\d{11,13}$/.test(w))h+='<a class="fw" href="https://wa.me/'+esc(w)+'" target="_blank" rel="noopener" aria-label="WhatsApp par baat karein"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4A8 8 0 1 1 20 11.5z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .7c-.8-.4-1.6-1.2-2-2l.7-1-1-2z"/></svg><span>WhatsApp</span></a>';
+  if(r!=='contact')h+='<a class="fq" href="#contact" aria-label="Quote maangein">'+DI('inbox').replace(/width="24" height="24"/,'width="22" height="22"')+'<span>Quote</span></a>';
+  return h}
 
 V.home=function(){
   return '<section class="hero"><div style="display:grid;gap:14px"><div class="tagline"><b>Right Hands. Right Work.</b><span lang="hi">हर काम को सही हाथ, हर हाथ को काम</span></div><h1>Civil and mechanical work, with manpower, priced before the first brick.</h1>'+
   '<p>सिविल व मैकेनिकल कार्य और मैनपावर सप्लाई। पहले हिसाब, फिर काम। Estimate your quantities, check labour rates and see our terms before you call us.</p>'+
   '<div class="row"><a class="btn" href="#calculators">Estimate your work</a><a class="btn sec" href="#contact">Request a quote</a></div></div>'+
   '<div class="tb"><div><small>Firm</small>A2Z Build Tech</div><div><small>Business</small>All type manpower supplier, civil and mechanical works</div><div><small>Address</small>Vivek Nagar, Ward No. 19, Maihar, MP – 485771</div><div><small>Contact</small>'+contactCell()+'</div></div></section>'+
-  '<section>'+head('What we do: civil work','हमारे कार्य: सिविल')+'<div class="cards">'+METHODS.map(function(m){return '<a class="card" href="#methods" data-act="setdiv" data-id="civil" style="text-decoration:none;color:inherit"><h3>'+esc(m.t)+'</h3><span class="mu">'+esc(m.hi)+'</span><span class="lbl">Measured in '+esc(m.u)+'</span></a>'}).join('')+'</div></section>'+
+  trustStrip()+'<section>'+head('What we do: civil work','हमारे कार्य: सिविल')+'<div class="cards">'+METHODS.map(function(m){return '<a class="card" href="#methods" data-act="setdiv" data-id="civil" style="text-decoration:none;color:inherit"><h3>'+esc(m.t)+'</h3><span class="mu">'+esc(m.hi)+'</span><span class="lbl">Measured in '+esc(m.u)+'</span></a>'}).join('')+'</div></section>'+
   '<section id="mechHome">'+head('What we do: mechanical work','हमारे कार्य: मैकेनिकल','Fabrication, welding, piping, erection, rigging and maintenance, with trained mechanical manpower.')+'<div class="cards">'+D.METHODS_MECH.map(function(m){return '<a class="card" href="#methods" data-act="setdiv" data-id="mech" style="text-decoration:none;color:inherit"><h3>'+esc(m.t)+'</h3><span class="mu">'+esc(m.hi)+'</span><span class="lbl">Measured in '+esc(m.u)+'</span></a>'}).join('')+'</div></section>'+
-  '<section>'+head('How an order runs','काम कैसे चलता है')+'<div class="cards"><div class="card"><span class="lbl">Step 1</span><h3>Measure and estimate</h3><p>Use the calculators for quantities and cost, or send us drawings.</p></div><div class="card"><span class="lbl">Step 2</span><h3>Agree the terms</h3><p>Rates, payment cycle, retention and safety are written into one agreement.</p></div><div class="card"><span class="lbl">Step 3</span><h3>Crew on site</h3><p>Trained workers report with attendance sheets signed daily.</p></div><div class="card"><span class="lbl">Step 4</span><h3>Bill and pay</h3><p>Running bills on measurement or man-days, with GST and TDS shown line by line.</p></div></div></section>';
+  '<section>'+head('How an order runs','काम कैसे चलता है')+'<div class="cards"><div class="card"><span class="lbl">Step 1</span><h3>Measure and estimate</h3><p>Use the calculators for quantities and cost, or send us drawings.</p></div><div class="card"><span class="lbl">Step 2</span><h3>Agree the terms</h3><p>Rates, payment cycle, retention and safety are written into one agreement.</p></div><div class="card"><span class="lbl">Step 3</span><h3>Crew on site</h3><p>Trained workers report with attendance sheets signed daily.</p></div><div class="card"><span class="lbl">Step 4</span><h3>Bill and pay</h3><p>Running bills on measurement or man-days, with GST and TDS shown line by line.</p></div></div></section>'+showcase()+ctaBand();
 };
 V.methods=function(){
   return '<section>'+head('Services and methods','कार्य विधि','The standard method we follow for each type of '+(isMech()?'mechanical':'civil')+' work, and how it is measured for billing.')+divBar()+
@@ -390,6 +408,8 @@ function render(){
   $('#nav').innerHTML=ROUTES.map(function(x){return '<a href="#'+x[0]+'"'+(x[0]===r?' aria-current="page"':'')+'>'+x[1]+'</a>'}).join('');
   $('#app').innerHTML=V[r]();
   (B[r]||noop)();
+  var fb=$('#fab');if(!fb){fb=document.createElement('div');fb.id='fab';fb.className='fab';fb.setAttribute('aria-label','Quick contact');document.body.appendChild(fb)}
+  fb.innerHTML=fabHtml(r);fb.hidden=!fb.innerHTML;document.body.classList.toggle('hasfab',!!fb.innerHTML);
   document.title='A2Z Build Tech';
 }
 window.addEventListener('hashchange',function(){render();window.scrollTo(0,0)});
