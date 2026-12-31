@@ -145,7 +145,7 @@
     if (window.A2ZDash && S.tab === 'home') window.A2ZDash.count($('#app'));
     if (S.tab !== 'scan' && window.A2ZScan) window.A2ZScan.stop();
     if (S.tab === 'scan' && window.A2ZScan && $('#scHost')) window.A2ZScan.mount($('#scHost'), { punch: function (code) { return api('POST', '/api/staff/scan-punch', { code: code }); }, photo: function (id) { return api('POST', '/api/staff/photo', { kind: 'cand', id: id }).then(function (r) { return r.photo || ''; }); }, faceList: function () { return api('POST', '/api/staff/face-list', {}); }, faceSave: function (code, d, consent) { return api('POST', '/api/staff/face-save', { code: code, d: d, consent: consent }); }, faceDel: function (code) { return api('POST', '/api/staff/face-del', { code: code }); }, report: function (o) { return api('POST', '/api/staff/scan-report', o); } });
-    if (S.tab === 'naksha' && window.A2ZNaksha && $('#nkHost')) window.A2ZNaksha.mount($('#nkHost'), { read: function (b) { return api('POST', '/api/staff/naksha-read', b); } });
+    if (S.tab === 'naksha' && window.A2ZNaksha && $('#nkHost')) window.A2ZNaksha.mount($('#nkHost'), { read: function (b) { return api('POST', '/api/staff/naksha-read', b); }, files: { parties: function () { return S.view.parties.map(function (p) { return { id: p.id, name: p.name }; }); }, save: function (b) { return api('POST', '/api/staff/nk-save', b); }, list: function (b) { return api('POST', '/api/staff/nk-list', b); }, get: function (id) { return api('POST', '/api/staff/nk-get', { id: id }); }, del: function (id) { return api('POST', '/api/staff/nk-del', { id: id }); } } });
     if (S.tab === 'hisaab' && S.adv === 'bulk' && window.A2ZBulkAdv && $('#bulkHost')) {
       var bc = S.view.candidates.filter(function (c) { return c.approval === 'approved' && c.status !== 'left'; });
       window.A2ZBulkAdv.mount($('#bulkHost'), { cands: bc.map(function (c) { return { id: c.id, name: c.name, trade: c.trade, serial: c.serial, partyId: c.partyId, partyName: c.partyName }; }), date: S.af && S.af.date, state: (S.ba = S.ba || { sel: {}, amt: {}, common: '', q: '', party: '', date: (S.af && S.af.date) || '', note: '' }),
@@ -398,9 +398,9 @@
   }
 
   /* ---------- IN / OUT samay (zaruri nahi): kaun kitne baje aata hai, party ke duty time se late / overtime ---------- */
-  function tmDutyC(pid, id) {
+  function tmDutyC(pid, id, date) {
     var p = S.view.parties.filter(function (x) { return x.id === pid; })[0], c = (S.view.candidates || []).filter(function (x) { return x.id === id; })[0];
-    if (p && (p.shifts || []).length > 1) return c && c.shift && c.duty ? { from: c.duty.from, to: c.duty.to } : null;
+    if (p && (p.shifts || []).length > 1) { var sh = window.A2ZHours.shiftOn(p, c, date || (S.tm && S.tm.date)); return sh ? { from: sh.from, to: sh.to, shift: sh.name } : null; }
     return tmDuty(pid);
   }
   function tmDuty(pid) { var p = S.view.parties.filter(function (x) { return x.id === pid; })[0]; return p && p.duty ? { from: p.duty.from, to: p.duty.to } : null; }
@@ -410,7 +410,7 @@
     var date = S.tmDate && S.tmDate >= lo && S.tmDate <= hi ? S.tmDate : (m === today.slice(0, 7) ? today : lo), key = pid + '|' + date, cs = hzList(pid), sums = {};
     if (!S.tm || S.tm.key !== key) { var vals = {}; cs.forEach(function (c) { if (c.times && c.times[date]) vals[c.id] = c.times[date].slice(); }); S.tm = { key: key, pid: pid, date: date, vals: vals, dirty: {} }; }
     cs.forEach(function (c) { if (c.timeSum && c.timeSum.entries) sums[c.id] = c.timeSum; });
-    return window.A2ZHours.section({ cands: cs, duty: tmDuty(pid), dutyOf: function (c) { return tmDutyC(pid, c.id); }, date: date, vals: S.tm.vals, dirty: S.tm.dirty, min: lo, max: hi, sums: sums, admin: false, monthName: P.monthName(m) });
+    return window.A2ZHours.section({ cands: cs, duty: tmDuty(pid), dutyOf: function (c) { return tmDutyC(pid, c.id, date); }, shiftNames: function () { var p = S.view.parties.filter(function (x) { return x.id === pid; })[0]; return p && (p.shifts || []).length > 1 ? p.shifts.map(function (x) { return x.name; }) : null; }, date: date, vals: S.tm.vals, dirty: S.tm.dirty, min: lo, max: hi, sums: sums, admin: false, monthName: P.monthName(m) });
   }
 
   /* ---------- Mera hisaab ---------- */
@@ -612,6 +612,7 @@
   });
   document.addEventListener('change', async function (e) {
     var t = e.target;
+    if (t.dataset && t.dataset.tmsh) { if (S.tm && Object.keys(S.tm.dirty).length && !window.confirm('Bina save ki IN/OUT entry hai, shift badalne par wo hat jayegi. Aage badhein?')) { render(); return; } var tcid = t.dataset.tmsh, tsv = t.value, td = S.tm.date; (async function () { try { var r = await api('POST', '/api/staff/shift-day', { month: S.month, candId: tcid, date: td, shift: tsv }); S.view = r.view; S.tmDate = td; S.tm = null; render(); P.toast('Us din ki shift badal di'); } catch (e) { P.toast(e && e.message ? e.message : 'Shift nahi badli'); render(); } })(); return; }
     if (t.dataset && t.dataset.tmdate) { if (S.tm && Object.keys(S.tm.dirty).length && !window.confirm('Bina save ki IN/OUT entry hai. Tarikh badalne par hat jayegi. Aage badhein?')) { t.value = S.tm.date; return; } S.tmDate = t.value; S.tm = null; render(); return; }
     if (t.dataset && t.dataset.mf) { var mf = S.mf || (S.mf = {}); mf[t.dataset.mf] = t.value; if (t.dataset.mf === 'partyId') { mf.ruleId = ''; mf.inT = mf.outT = mf.qty = ''; render(); } else if (t.dataset.mf === 'ruleId') { mf.inT = mf.outT = mf.qty = ''; render(); } return; }
     if (t.dataset && t.dataset.af) { S.af[t.dataset.af] = t.value; return; }
