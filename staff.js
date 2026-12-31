@@ -305,7 +305,7 @@
     var q = String(qs || '').toLowerCase().trim(), list = S.view.candidates.filter(function (c) { if (!q) return true; var hs = c._h || (c._h = (c.name + ' ' + c.serial + ' ' + c.mobile + ' ' + c.trade + ' ' + c.partyName).toLowerCase()); return hs.indexOf(q) >= 0; });
     return '<div class="card scroll"><table><thead><tr><th>Serial</th><th>Naam</th><th>Party</th><th>Trade</th><th class="n">Rate' + unit() + '</th><th>Halat</th><th></th></tr></thead><tbody>' +
       (list.map(function (c) {
-        return '<tr><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + (c.status === 'left' ? ' <span class="pill">chhod diya</span>' : '') + '<div class="xs mu">' + esc(c.mobile) + '</div>' + (c.status === 'left' && c.leftDate ? '<div class="xs mu">aakhri din ' + esc(P.dd(c.leftDate)) + (c.leftReason ? ' - ' + esc(c.leftReason) : '') + '</div>' : '') + '</td><td>' + esc(c.partyName) + '</td><td>' + esc(c.trade) + '</td><td class="n">' + inr(c.payRate) + '</td><td>' + approvalPill(c.approval) + '</td><td class="noprint"><div class="row">' +
+        return '<tr><td class="b">' + esc(c.serial) + '</td><td>' + esc(c.name) + (c.status === 'left' ? ' <span class="pill">chhod diya</span>' : '') + '<div class="xs mu">' + esc(c.mobile) + (c.shift ? ' \u00b7 ' + esc(c.shift) + ' shift' : '') + '</div>' + (c.status === 'left' && c.leftDate ? '<div class="xs mu">aakhri din ' + esc(P.dd(c.leftDate)) + (c.leftReason ? ' - ' + esc(c.leftReason) : '') + '</div>' : '') + '</td><td>' + esc(c.partyName) + '</td><td>' + esc(c.trade) + '</td><td class="n">' + inr(c.payRate) + '</td><td>' + approvalPill(c.approval) + '</td><td class="noprint"><div class="row">' +
           '<button class="link" data-act="editcand" data-id="' + c.id + '">Badlein</button>' + (c.approval === 'pending' ? '<button class="link" data-act="approvecand" data-id="' + c.id + '">Approve</button>' : '') +
           '<button class="link" data-act="candid" data-id="' + c.id + '">ID card</button><button class="link" data-act="ratereq" data-id="' + c.id + '">Rate request</button>' + (c.approval === 'approved' ? (c.status === 'left' ? '<button class="link" data-act="lvopen" data-mode="rejoin" data-id="' + c.id + '">Dobara join</button>' : '<button class="link" data-act="lvopen" data-mode="leave" data-id="' + c.id + '">Kaam chhoda</button>') : '') + '</div></td></tr>';
       }).join('') || '<tr><td colspan="7" class="mu">Koi candidate nahi mila. "+ Naya candidate" se admission form bharein.</td></tr>') + '</tbody></table></div>';
@@ -333,13 +333,17 @@
     return '<div class="panel"><h3>Rate badalne ki request: ' + esc(c.name) + '</h3><div class="note">Rate admin ne tay kiya hai (abhi ' + inr(c.payRate) + unit() + '). Aap sirf request bhej sakte hain; admin approve karega tabhi naya rate lagega.</div>' +
       '<div class="form-grid">' + fld('Naya rate (' + unit() + ')', 'rate', { type: 'number', mode: 'decimal' }) + fld('Karan', 'rnote', { max: 100 }) + '</div><div class="msg" id="lmsg"></div><div class="row"><button class="btn" data-act="ratesend">Request bhejein</button><button class="btn sec" data-act="ratecancel">Rehne dein</button></div></div>';
   }
+  function shiftSel(pid, val) {
+    var p = S.view.parties.filter(function (x) { return x.id === pid; })[0], l = p && p.shifts && p.shifts.length > 1 ? p.shifts : []; if (!l.length) return '';
+    return '<label>Shift (Day / Night)<select data-f="shift"><option value="">— tay nahi —</option>' + l.map(function (x) { return '<option value="' + esc(x.name) + '"' + (x.name === val ? ' selected' : '') + '>' + esc(x.name + ' (' + x.from + '-' + x.to + ')') + '</option>'; }).join('') + '</select></label>';
+  }
   function candForm() {
     var f = S.f, edit = !!f.id, trades = {};
     S.view.parties.forEach(function (p) { p.trades.forEach(function (t) { trades[t] = 1; }); });
     var pOpts = '<option value="">— party chuniye —</option>' + S.view.parties.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === f.partyId ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
     return '<div class="panel"><div class="row between"><h2>' + (edit ? 'Candidate badlein (' + esc(f.serial) + ')' : 'Candidate admission form') + '</h2></div>' +
       '<div class="note">Candidate ki poori jankari aur photo bharein. Rate admin tay karta hai (party ke rate card se). Save ke baad candidate ko <b>approve</b> karein, tabhi uski hazri bhar sakenge.</div>' +
-      '<div class="row ai-start">' + photoBox(f.photo, 'Candidate ki photo') + '<div class="form-grid grow"><label>Party *<select data-f="partyId">' + pOpts + '</select></label>' +
+      '<div class="row ai-start">' + photoBox(f.photo, 'Candidate ki photo') + '<div class="form-grid grow"><label>Party *<select data-f="partyId">' + pOpts + '</select></label><span id="sfShift">' + shiftSel(f.partyId, f.shift) + '</span>' +
       fld('Candidate ka poora naam', 'name', { req: 1, max: 80 }) + fld('Pita / pati ka naam', 'father', { max: 80 }) + fld('Trade (kaam)', 'trade', { req: 1, list: 'trades', max: 40 }) + fld('Janm tithi', 'dob', { type: 'date' }) + fld('Joining date', 'joinDate', { type: 'date' }) + '</div></div>' +
       '<datalist id="trades">' + Object.keys(trades).map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>' +
       '<div class="sec-h">Sampark</div><div class="form-grid">' + fld('Mobile', 'mobile', { mode: 'numeric', max: 14 }) + fld('Dusra mobile', 'mobile2', { mode: 'numeric', max: 14 }) + fld('Pura pata', 'address', { max: 200 }) + fld('Emergency me kisko phone karein', 'emergency', { max: 80 }) + fld('Emergency mobile', 'emergencyPhone', { mode: 'numeric', max: 14 }) + '</div>' +
@@ -394,6 +398,11 @@
   }
 
   /* ---------- IN / OUT samay (zaruri nahi): kaun kitne baje aata hai, party ke duty time se late / overtime ---------- */
+  function tmDutyC(pid, id) {
+    var p = S.view.parties.filter(function (x) { return x.id === pid; })[0], c = (S.view.candidates || []).filter(function (x) { return x.id === id; })[0];
+    if (p && (p.shifts || []).length > 1) return c && c.shift && c.duty ? { from: c.duty.from, to: c.duty.to } : null;
+    return tmDuty(pid);
+  }
   function tmDuty(pid) { var p = S.view.parties.filter(function (x) { return x.id === pid; })[0]; return p && p.duty ? { from: p.duty.from, to: p.duty.to } : null; }
   function tmSection(pid) {
     var m = S.month, today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), lo = m + '-01', hi = m === today.slice(0, 7) ? today : m + '-' + String(dim(m)).padStart(2, '0');
@@ -401,7 +410,7 @@
     var date = S.tmDate && S.tmDate >= lo && S.tmDate <= hi ? S.tmDate : (m === today.slice(0, 7) ? today : lo), key = pid + '|' + date, cs = hzList(pid), sums = {};
     if (!S.tm || S.tm.key !== key) { var vals = {}; cs.forEach(function (c) { if (c.times && c.times[date]) vals[c.id] = c.times[date].slice(); }); S.tm = { key: key, pid: pid, date: date, vals: vals, dirty: {} }; }
     cs.forEach(function (c) { if (c.timeSum && c.timeSum.entries) sums[c.id] = c.timeSum; });
-    return window.A2ZHours.section({ cands: cs, duty: tmDuty(pid), date: date, vals: S.tm.vals, dirty: S.tm.dirty, min: lo, max: hi, sums: sums, admin: false, monthName: P.monthName(m) });
+    return window.A2ZHours.section({ cands: cs, duty: tmDuty(pid), dutyOf: function (c) { return tmDutyC(pid, c.id); }, date: date, vals: S.tm.vals, dirty: S.tm.dirty, min: lo, max: hi, sums: sums, admin: false, monthName: P.monthName(m) });
   }
 
   /* ---------- Mera hisaab ---------- */
@@ -528,7 +537,7 @@
     },
     cancelcand: function () { S.form = null; S.f = {}; render(); },
     savecand: async function (b) {
-      var f = S.f, item = {}; ['id', 'partyId', 'name', 'father', 'mobile', 'mobile2', 'trade', 'dob', 'joinDate', 'address', 'aadhaar', 'bank', 'ifsc', 'upi', 'emergency', 'emergencyPhone', 'experience', 'status'].forEach(function (x) { if (f[x] !== undefined) item[x] = f[x]; });
+      var f = S.f, item = {}; ['id', 'partyId', 'name', 'father', 'mobile', 'mobile2', 'trade', 'dob', 'joinDate', 'address', 'aadhaar', 'bank', 'ifsc', 'upi', 'emergency', 'emergencyPhone', 'experience', 'status', 'shift'].forEach(function (x) { if (f[x] !== undefined) item[x] = f[x]; });
       if (!f.id && !$('#consentBox').checked) { $('#lmsg').textContent = 'Candidate ki sahmati ka tick lagayein (Terms + data use)'; return; }
       b.disabled = true;
       try {
@@ -591,7 +600,7 @@
     var t = e.target;
     if (t.dataset && t.dataset.tm && S.tm) {
       var id = t.dataset.id, v = S.tm.vals[id] || (S.tm.vals[id] = ['', '']); v[t.dataset.tm === 'in' ? 0 : 1] = t.value; S.tm.dirty[id] = 1;
-      var st = document.querySelector('[data-tmst="' + id + '"]'); if (st) st.innerHTML = window.A2ZHours.status(tmDuty(S.tm.pid), v[0], v[1]) + '<span class="pill warn">save nahi hua</span>';
+      var st = document.querySelector('[data-tmst="' + id + '"]'); if (st) st.innerHTML = window.A2ZHours.status(tmDutyC(S.tm.pid, id), v[0], v[1]) + '<span class="pill warn">save nahi hua</span>';
       var n = Object.keys(S.tm.dirty).length, nn = $('#tmN'); if (nn) { nn.textContent = n + ' candidate ka samay save nahi hua'; nn.className = 'pill warn'; }
       var sb = document.querySelector('[data-act="tmsave"]'); if (sb) sb.disabled = false; return;
     }
@@ -608,7 +617,7 @@
     if (t.dataset && t.dataset.af) { S.af[t.dataset.af] = t.value; return; }
     if (t.id === 'dutyFile' && t.files && t.files[0]) { var df0 = t.files[0]; t.value = ''; try { S.duty.photo = await window.A2ZDuty.selfie(df0); render(); } catch (x) { P.toast(x.message); } return; }
     if (t.dataset && t.dataset.f === 'hzp') { S.hzParty = t.value; S.hz = null; render(); }
-    else if (t.dataset && t.dataset.f) S.f[t.dataset.f] = t.value;
+    else if (t.dataset && t.dataset.f) { S.f[t.dataset.f] = t.value; if (t.dataset.f === 'partyId') { S.f.shift = ''; var sb = $('#sfShift'); if (sb) sb.innerHTML = shiftSel(t.value, ''); } }
     else if (t.classList.contains('doc-file') && t.files && t.files[0]) {
       var dk = t.dataset.doc, df = t.files[0]; t.value = '';
       try { var du = await P.docFromFile(df, dk); S.f.docs = S.f.docs || {}; S.f.docs[dk] = du; refreshDocs(); } catch (x) { if (x.message !== 'cancel') P.toast(x.message); }

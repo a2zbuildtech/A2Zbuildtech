@@ -602,8 +602,8 @@
       sl('dining', 'Dining', yn) + sl('front', 'Saamne', [['none', 'Kuch nahi'], ['ver', 'Verandah (5 ft)'], ['park', 'Parking (10 ft)']]) + sl('pooja', 'Pooja room', yn) + sl('store', 'Store room', yn) + sl('passage', 'Passage (galiyara)', [['auto', 'Apne-aap'], ['yes', 'Haan'], ['no', 'Nahi']]) + sl('floors', 'Kitni manzil (material ke hisaab ke liye)', [[1, '1 (Ground)'], [2, '2 (G + 1)'], [3, '3 (G + 2)']]) + nf('ht', 'Deewar ki unchai (ft)', { min: 8, max: 14 }) + nf('slab', 'Slab ki motai (inch)', { min: 4, max: 8 }) +
       nf('setF', 'Saamne chhodi jagah (ft)', { max: 30 }) + nf('setB', 'Peeche chhodi jagah (ft)', { max: 30 }) + nf('setS', 'Dono side chhodi jagah (ft)', { max: 15 }) + '</div><div class="row"><button class="btn" data-nb="make">Naksha banayein</button></div><div class="msg" id="nkMsg" role="alert"></div><div id="nkOut"></div></div>' +
       '<div class="card"><h3>2) Mechanical: naya drawing banayein</h3><div class="grid"><label>Kya banana hai<select data-nm="tpl">' + [['plate', 'Plate (base plate, holes ke saath)'], ['shaft', 'Shaft (alag-alag motai ke hisse)'], ['flange', 'Flange (bolt holes ke saath)'], ['frame', 'Steel frame / table stand (tube se)']].map(function (x) { return '<option value="' + x[0] + '"' + (S.m.tpl === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' + mfields() + '</div><div class="row"><button class="btn" data-nb="mmake">Drawing banayein</button></div><div class="msg" id="nkMMsg" role="alert"></div><div id="nkMOut"></div></div>' +
-      '<div class="card"><h3>3) Drawing padhwayein (photo se, civil ya mechanical)</h3><div class="note">Drawing ki saaf photo dalein (seedhi, roshni me). AI batata hai ki ye kaunsi drawing hai, kaun sa room kitna bada hai, kya likha hai, aur kya jaanchna chahiye. AI kabhi galat bhi padh sakta hai: naap hamesha khud milayein.</div>' +
-      '<div class="grid"><label>Drawing kis tarah ki hai<select data-nk="kind"><option value="">Apne-aap pehchane</option><option value="civil"' + (S.kind === 'civil' ? ' selected' : '') + '>Civil (ghar / structure)</option><option value="mech"' + (S.kind === 'mech' ? ' selected' : '') + '>Mechanical (part / fabrication / piping)</option></select></label><label>Drawing ki photo<input type="file" accept="image/*" data-nk="file"></label><label>Koi khaas sawal (zaruri nahi)<input data-nk="q" maxlength="300" placeholder="jaise: kul area kitna hai? column kahan hain?"></label></div><div id="nkPrev"></div><div class="row"><button class="btn" data-nb="read">Drawing padhkar samjhayein</button></div><div class="msg" id="nkRMsg" role="alert"></div><div id="nkRead"></div></div>' +
+      '<div class="card"><h3>3) Drawing padhwayein (photo se, civil ya mechanical)</h3><div class="note">Drawing ki saaf photo, <b>PDF, Word, Excel, PowerPoint ya text file</b> dalein (ek saath kai file bhi). Galat file chadh jaye to uske saamne <b>Hatayein</b> dabayein. Photo / PDF ko AI <b>dekh kar</b> padhta hai, Word / Excel / PowerPoint / text ka <b>likha hua</b> padhta hai. DWG, DXF, purani .doc jaisi file list me rakh sakte hain par AI unhe padh nahi sakta (unhe PDF bana kar dalein). Ek baar me zyada se zyada 6 file, har ek 12 MB tak; PDF ke pehle 3 page padhe jate hain. AI batata hai ki ye kaunsi drawing hai, kaun sa room kitna bada hai, kya likha hai, aur kya jaanchna chahiye. AI kabhi galat bhi padh sakta hai: naap hamesha khud milayein.</div>' +
+      '<div class="grid"><label>Drawing kis tarah ki hai<select data-nk="kind"><option value="">Apne-aap pehchane</option><option value="civil"' + (S.kind === 'civil' ? ' selected' : '') + '>Civil (ghar / structure)</option><option value="mech"' + (S.kind === 'mech' ? ' selected' : '') + '>Mechanical (part / fabrication / piping)</option></select></label><label>Drawing / file (photo, PDF, Word, Excel, PowerPoint, text)<input type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.dwg,.dxf,application/pdf" data-nk="file"></label><label>Koi khaas sawal (zaruri nahi)<input data-nk="q" maxlength="300" placeholder="jaise: kul area kitna hai? column kahan hain?"></label></div><div id="nkPrev"></div><div class="row"><button class="btn" data-nb="read">Drawing padhkar samjhayein</button></div><div class="msg" id="nkRMsg" role="alert"></div><div id="nkRead"></div></div>' +
       '<div class="card"><h3>4) Party ka naksha: uske naap se 3D, material aur drawing</h3><div class="note">Agar party ne apna naksha diya hai to uske room ke naap yahan likhein (ya photo se AI se bharwayein). Phir wahi saaf drawing, <b>material ka andaza</b> aur <b>3D (bahar + andar)</b> mil jayega. Naksha aise sochein ki <b>road neeche ho</b>: <b>x</b> = baayein se daayein ki doori, <b>y</b> = road (saamne) se andar ki doori, sab feet me. Har room ka x, y uska neeche-baayein kona hai.</div><div id="nkPT"></div><div class="msg" id="nkPMsg" role="alert"></div></div>';
     function mfields() {
       var F = { plate: [['L', 'Lambai (mm)'], ['W', 'Chaudai (mm)'], ['t', 'Motai (mm)'], ['d', 'Hole ka dia (mm, 0 = koi nahi)'], ['nx', 'Holes lambai me'], ['ny', 'Holes chaudai me'], ['e', 'Hole kinare se (mm)']], shaft: [['d1', 'Hissa 1 dia'], ['l1', 'Hissa 1 lambai'], ['d2', 'Hissa 2 dia'], ['l2', 'Hissa 2 lambai'], ['d3', 'Hissa 3 dia'], ['l3', 'Hissa 3 lambai'], ['d4', 'Hissa 4 dia'], ['l4', 'Hissa 4 lambai']], flange: [['od', 'Bahari dia OD (mm)'], ['id', 'Andar dia ID (mm)'], ['ft', 'Flange motai (mm)'], ['pcd', 'Bolt circle PCD (mm)'], ['nb', 'Bolt ginti'], ['bd', 'Bolt hole dia (mm)']], frame: [['L', 'Lambai (mm)'], ['W', 'Chaudai (mm)'], ['H', 'Unchai (mm)'], ['s', 'Square tube size (mm)'], ['tt', 'Tube ki motai (mm)'], ['low', 'Neeche ki rail (1 = haan, 0 = nahi)'], ['top', 'Upar sheet motai (mm, 0 = nahi)']] };
@@ -669,7 +669,7 @@
         return '<tr><td><input data-np="name" data-i="' + i + '" maxlength="40" value="' + esc(r.name) + '" aria-label="Room ka naam"></td><td><select data-np="kind" data-i="' + i + '" aria-label="Room ka type">' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (r.kind === k ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select></td>' +
           ['x', 'y', 'w', 'h'].map(function (k) { return '<td><input data-np="' + k + '" data-i="' + i + '" type="number" min="0" step="any" inputmode="decimal" value="' + esc(r[k]) + '" aria-label="' + k + '"></td>'; }).join('') + '<td><button class="btn sec sm" data-nb="prm" data-i="' + i + '" aria-label="Room hatayein">Hatayein</button></td></tr>';
       }).join('');
-      c.innerHTML = '<div class="grid"><label>Plot ki chaudai (ft)<input data-np="W" type="number" min="10" max="200" step="any" inputmode="decimal" value="' + esc(T.W) + '"></label><label>Plot ki lambai (ft) - road se andar<input data-np="L" type="number" min="10" max="200" step="any" inputmode="decimal" value="' + esc(T.L) + '"></label><label>Naksha ki photo (AI se bharwane ke liye)<input type="file" accept="image/*" data-np="file"></label></div>' +
+      c.innerHTML = '<div class="grid"><label>Plot ki chaudai (ft)<input data-np="W" type="number" min="10" max="200" step="any" inputmode="decimal" value="' + esc(T.W) + '"></label><label>Plot ki lambai (ft) - road se andar<input data-np="L" type="number" min="10" max="200" step="any" inputmode="decimal" value="' + esc(T.L) + '"></label><label>Naksha ki photo (AI se bharwane ke liye)<input type="file" accept="image/*,.pdf,application/pdf" data-np="file"></label></div>' +
         '<div id="nkPPrev">' + (S.pimg ? '<img class="nkprev" src="' + S.pimg + '" alt="Party ke naksha ki photo">' : '') + '</div><div class="scroll"><table class="nkpt"><thead><tr><th>Room ka naam</th><th>Type</th><th>x (ft)</th><th>y (ft)</th><th>Chaudai (ft)</th><th>Lambai (ft)</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<div class="row"><button class="btn sec" data-nb="padd">Room jodein</button><button class="btn sec" data-nb="pai">Photo se AI se bharwayein</button><button class="btn" data-nb="pmake">Naksha, material aur 3D banayein</button></div>';
     }
@@ -678,6 +678,24 @@
         var im = new Image(); im.onload = function () { var m = 1500, sc = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); var u = c.toDataURL('image/jpeg', 0.78); for (var qq = 0.65; u.length > 2400000 && qq > 0.25; qq -= 0.15) u = c.toDataURL('image/jpeg', qq); ok(u); };
         im.onerror = bad; im.src = fr.result;
       }; fr.onerror = bad; fr.readAsDataURL(file);
+    }
+    function fileList() {
+      var pv = el.querySelector('#nkPrev'); if (!pv) return; var F = S.files || [];
+      if (!F.length) { pv.innerHTML = ''; return; }
+      pv.innerHTML = '<div class="nkfiles">' + F.map(function (f) { return '<div class="nkfile"><span class="nkfi">' + (f.thumb ? '<img class="nkth" src="' + f.thumb + '" alt="">' : esc(f.label)) + '</span><span class="nkfn"><b>' + esc(f.name) + '</b><span class="xs mu"> ' + esc(f.label) + ' \u00b7 ' + Math.max(1, Math.round(f.size / 1024)) + ' KB' + (f.kind === 'other' ? ' \u00b7 AI nahi padh sakta' : '') + '</span></span><button type="button" class="btn sm sec" data-nb="fdel" data-i="' + f.id + '">Hatayein</button></div>'; }).join('') + '</div><div class="row"><button type="button" class="btn sm sec" data-nb="fclear">Sab file hatayein</button></div>';
+    }
+    async function addFiles(list) {
+      var N = window.A2ZNkFiles, rm = el.querySelector('#nkRMsg'), bad = [];
+      S.files = S.files || []; S.fid = S.fid || 0;
+      for (var i = 0; i < list.length; i++) {
+        var f = list[i];
+        if (S.files.length >= 6) { bad.push('Sirf 6 file tak (' + f.name + ' chhod di)'); continue; }
+        if (f.size > N.MAX_BYTES) { bad.push(f.name + ': 12 MB se badi hai'); continue; }
+        var k = N.kind(f), o = { id: ++S.fid, file: f, name: f.name, size: f.size, kind: k, label: N.label(k), thumb: '' };
+        if (k === 'image') { try { o.img = await N.imageOf(f); o.thumb = o.img; } catch (x) { bad.push(f.name + ': ' + x.message); continue; } }
+        S.files.push(o);
+      }
+      fileList(); if (rm) rm.textContent = bad.join(' | ');
     }
     function msg(t) { var m = el.querySelector('#nkMsg'); if (m) m.textContent = t || ''; }
     function boqOf(op) { var f = S.f; return boqCivil(S.P, op, { floors: +f.floors, ht: +f.ht, slab: +f.slab, bed: S.P.party ? 0 : +f.bed }); }
@@ -706,7 +724,7 @@
     el.onchange = function (e) {
       var pk = e.target.getAttribute && e.target.getAttribute('data-np');
       if (pk) {
-        if (pk === 'file') { var pf = e.target.files && e.target.files[0], pm0 = el.querySelector('#nkPMsg'); if (pf) shrinkImg(pf, function (u) { S.pimg = u; var pv = el.querySelector('#nkPPrev'); if (pv) pv.innerHTML = '<img class="nkprev" src="' + u + '" alt="Party ke naksha ki photo">'; }, function () { if (pm0) pm0.textContent = 'Ye photo khul nahi payi. JPG / PNG photo dalein.'; }); }
+        if (pk === 'file') { var pf = e.target.files && e.target.files[0], pm0 = el.querySelector('#nkPMsg'); if (pf) (window.A2ZNkFiles && window.A2ZNkFiles.kind(pf) === 'pdf' ? window.A2ZNkFiles.pdfImages(pf).then(function (r) { return r.images[0]; }) : window.A2ZNkFiles ? window.A2ZNkFiles.imageOf(pf) : new Promise(function (ok, no) { shrinkImg(pf, ok, no); })).then(function (u) { S.pimg = u; var pv = el.querySelector('#nkPPrev'); if (pv) pv.innerHTML = '<img class="nkprev" src="' + u + '" alt="Party ke naksha ki photo">'; }, function (x) { if (pm0) pm0.textContent = (x && x.message) || 'Ye photo khul nahi payi. JPG / PNG photo ya PDF dalein.'; }); }
         else ptSet(e.target, pk);
         return;
       }
@@ -717,9 +735,7 @@
       var k = e.target.getAttribute && e.target.getAttribute('data-nk'); if (k && k !== 'file' && k !== 'q' && k !== 'kind') S.f[k] = e.target.value;
       if (k === 'kind') S.kind = e.target.value;
       if (S.P && (k === 'floors' || k === 'ht' || k === 'slab')) paint();
-      if (k === 'file' && e.target.files && e.target.files[0]) {
-        shrinkImg(e.target.files[0], function (u) { S.img = u; var pv = el.querySelector('#nkPrev'); if (pv) pv.innerHTML = '<img class="nkprev" src="' + u + '" alt="Drawing ki photo">'; }, function () { var r = el.querySelector('#nkRMsg'); if (r) r.textContent = 'Ye photo khul nahi payi. JPG / PNG photo dalein.'; });
-      }
+      if (k === 'file' && e.target.files && e.target.files[0]) { var picked = Array.prototype.slice.call(e.target.files); e.target.value = ''; addFiles(picked); }
     };
     el.onclick = async function (e) {
       var b = e.target.closest && e.target.closest('[data-nb]'); if (!b) return; var w = b.getAttribute('data-nb');
@@ -763,12 +779,33 @@
         } catch (x) { pm2.textContent = x && x.message ? x.message : 'Naksha padha nahi ja saka'; }
         b.disabled = false;
       }
+      else if (w === 'fdel') { var di = +b.getAttribute('data-i'); S.files = (S.files || []).filter(function (x) { return x.id !== di; }); fileList(); }
+      else if (w === 'fclear') { S.files = []; fileList(); }
       else if (w === 'read') {
         var rm = el.querySelector('#nkRMsg'), ro = el.querySelector('#nkRead');
-        if (!S.img) { rm.textContent = 'Pehle drawing ki photo chuniye.'; return; }
-        b.disabled = true; rm.textContent = 'AI drawing padh raha hai (kuch second lagenge)...'; ro.innerHTML = '';
-        try { var r = await host.read({ image: S.img, q: S.q || '', kind: S.kind || '' }); rm.textContent = ''; ro.innerHTML = '<div class="card nkread">' + esc(r.text).replace(/\n/g, '<br>') + '</div><div class="note warn">AI ka padha hua andaza hai. Naap aur kharch ka hisaab karne se pehle original drawing se milayein.</div>'; }
-        catch (x) { rm.textContent = x && x.message ? x.message : 'Drawing padhi nahi ja saki'; }
+        var FL = S.files || [], NK = window.A2ZNkFiles;
+        if (!FL.length) { rm.textContent = 'Pehle koi file (photo / PDF / Word...) chuniye.'; return; }
+        b.disabled = true; ro.innerHTML = ''; var parts = [], calls = 0, skipped = [];
+        for (var fi = 0; fi < FL.length; fi++) {
+          var fo = FL[fi], head = '<h4>' + esc(fo.name) + '</h4>';
+          if (fo.kind === 'other') { parts.push(head + '<div class="note warn">Is tarah ki file ko AI padh nahi sakta. Isko PDF ya photo bana kar dalein.</div>'); continue; }
+          try {
+            var jobs = [];
+            if (fo.kind === 'image') jobs.push({ image: fo.img, tag: '' });
+            else if (fo.kind === 'pdf') { rm.textContent = 'PDF khol raha hu: ' + fo.name + '...'; var pr0 = await NK.pdfImages(fo.file); pr0.images.forEach(function (u, ii) { jobs.push({ image: u, tag: 'Page ' + (ii + 1) + ' / ' + pr0.pages }); }); }
+            else { rm.textContent = 'File padh raha hu: ' + fo.name + '...'; var tx = await NK.textOf(fo.file); jobs.push({ text: tx.text, tag: '' }); }
+            for (var ji = 0; ji < jobs.length; ji++) {
+              if (calls >= 6) { skipped.push(fo.name + (jobs[ji].tag ? ' ' + jobs[ji].tag : '')); continue; }
+              calls++; rm.textContent = 'AI padh raha hai: ' + fo.name + (jobs[ji].tag ? ' (' + jobs[ji].tag + ')' : '') + ' - kuch second lagenge...';
+              var body = { q: S.q || '', kind: S.kind || '' }; if (jobs[ji].image) body.image = jobs[ji].image; else { body.text = jobs[ji].text; body.fname = fo.name; }
+              var r = await host.read(body);
+              parts.push(head.replace('</h4>', (jobs[ji].tag ? ' - ' + esc(jobs[ji].tag) : '') + '</h4>') + '<div class="card nkread">' + esc(r.text).replace(/\n/g, '<br>') + '</div>');
+            }
+          } catch (x) { parts.push(head + '<div class="note bad">' + esc(x && x.message ? x.message : 'Ye file padhi nahi ja saki') + '</div>'); }
+          ro.innerHTML = parts.join('');
+        }
+        rm.textContent = skipped.length ? 'Ek baar me 6 padhai ki seema hai. Ye abhi nahi padhi: ' + skipped.join(', ') + '. Inhe alag se padhwayein.' : '';
+        ro.innerHTML = parts.join('') + '<div class="note warn">AI ka padha hua andaza hai. Naap aur kharch ka hisaab karne se pehle original drawing se milayein.</div>';
         b.disabled = false;
       }
     };

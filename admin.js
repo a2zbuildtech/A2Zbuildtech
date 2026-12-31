@@ -6,7 +6,7 @@
   function tabGet() { try { return localStorage.getItem('a2z_tab_admin') || 'dash'; } catch (e) { return 'dash'; } }
   function tabPut(t) { try { localStorage.setItem('a2z_tab_admin', t); } catch (e) { /* koi baat nahi */ } }
   var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: tabGet(), panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, mach: { party: '', f: null }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, resume: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['scan', 'Scan IN / OUT'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['gst', 'GST / Sarkari Tax'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['efund', 'Emergency Fund (30% net profit)'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['naksha', 'Naksha (Drawing)'], ['help', 'Madad (Help)']];
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['scan', 'Scan IN / OUT'], ['shift', 'Shift (Day / Night)'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['gst', 'GST / Sarkari Tax'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['efund', 'Emergency Fund (30% net profit)'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['naksha', 'Naksha (Drawing)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -1217,6 +1217,37 @@
     return h;
   };
   V.scan = function () { return '<div id="scHost"></div>'; };
+  function pShifts(pid) { var p = pid ? party(pid) : null; return p && p.shifts && p.shifts.length > 1 ? p.shifts : []; }
+  function shiftSel(pid, val) { var l = pShifts(pid); if (!l.length) return ''; return sel('shift', 'Shift (Day / Night)', [['', '— tay nahi —']].concat(l.map(function (x) { return [x.name, x.name + ' (' + x.from + '-' + x.to + ')']; })), val || ''); }
+  V.shift = function () {
+    var d = S.data, ps = d.parties.filter(function (p) { return p.active !== false; }), multi = ps.filter(function (p) { return (p.shifts || []).length > 1; }), h = '<div class="row between"><h2>Shift (Day / Night) - candidates ko shift me baantna</h2><div class="row"><button class="btn sec" data-act="shxl">Shift ki Excel (roster + hazri)</button></div></div>';
+    h += '<div class="note">Jin parties me din aur raat (ya 3 shift) me kaam hota hai unme pehle <b>Parties -> Edit -> Shift</b> bharein. Phir yahan candidate ko shift de sakte hain: ya <b>"Barabar baant dein"</b> dabayein (sab candidate barabar-barabar shift me bant jayenge) ya har candidate ke saamne se khud chunein. Shift badalne se purani hazri / IN-OUT nahi badalti.</div>';
+    if (!multi.length) return h + '<div class="note warn">Abhi kisi party me 2 ya zyada shift nahi bharin. Parties tab -> party ka Edit -> "Shift" me jaakar bharein.</div>';
+    if (!S.shp || !multi.some(function (p) { return p.id === S.shp; })) S.shp = multi[0].id;
+    var p = party(S.shp), cs = d.candidates.filter(function (c) { return c.partyId === p.id && c.approval === 'approved' && c.status !== 'left'; }).sort(function (a, b) { return String(a.serial || '').localeCompare(String(b.serial || ''), undefined, { numeric: true }); });
+    var names = p.shifts.map(function (x) { return x.name; }), cnt = {}, un = 0; names.forEach(function (n) { cnt[n] = 0; });
+    cs.forEach(function (c) { if (c.shift && cnt[c.shift] != null) cnt[c.shift]++; else un++; });
+    h += '<div class="row"><label>Party<select data-shp="1">' + multi.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label></div>';
+    h += '<div class="cards">' + p.shifts.map(function (x) { return kpi(x.name + ' (' + x.from + ' - ' + x.to + ')', cnt[x.name] + ' candidate'); }).join('') + kpi('Shift tay nahi', un) + kpi('Kul', cs.length) + '</div>';
+    if (un) h += '<div class="note warn"><b>' + un + '</b> candidate ki shift tay nahi hai. Auto hazri / IN-OUT inko nahi lagegi. "Barabar baant dein" dabayein.</div>';
+    h += '<div class="row"><button class="btn" data-act="shsplit" data-m="unassigned">Barabar baant dein (sirf jinki shift tay nahi)</button><button class="btn sec" data-act="shsplit" data-m="all">Sabko dobara baantein</button></div>';
+    h += '<div class="card scroll"><table><thead><tr><th>ID</th><th>Naam</th><th>Trade</th><th>Shift</th></tr></thead><tbody>' + (cs.length ? cs.map(function (c) {
+      return '<tr><td class="b">' + esc(c.serial || '') + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.trade || '') + '</td><td><select data-shc="' + esc(c.id) + '"><option value="">— tay nahi —</option>' + names.map(function (n) { return '<option value="' + esc(n) + '"' + (c.shift === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></td></tr>';
+    }).join('') : '<tr><td colspan="4" class="mu">Is party me abhi koi approved candidate nahi.</td></tr>') + '</tbody></table></div>';
+    return h;
+  };
+  async function shiftXl() {
+    var r = await api('POST', '/api/admin/shift-report', { month: S.month }), ro = [['Party', 'Shift', 'Samay', 'ID', 'Naam', 'Trade', 'Halat', 'Din', 'Ghante', 'Overtime (ghante)', 'Late din']], at = [['Party', 'Shift', 'ID', 'Naam']], i, ds = dim(S.month);
+    for (i = 1; i <= ds; i++) at[0].push(String(i)); at[0].push('Kul din');
+    r.parties.forEach(function (p) {
+      var tm = {}; p.shifts.forEach(function (x) { tm[x.name] = x.from + '-' + x.to; });
+      p.rows.forEach(function (x) {
+        ro.push([p.name, x.shift || '', tm[x.shift] || '', x.serial, x.name, x.trade || '', x.status === 'left' ? 'Chhod diya' : 'Chal raha', x.days, x.hours, x.ot, x.lateDays]);
+        var row = [p.name, x.shift || '', x.serial, x.name]; for (var k = 0; k < ds; k++) { var ch = (x.marks || '')[k]; row.push(ch === '1' ? 'P' : ch === 'h' ? 'H' : ''); } row.push(x.days); at.push(row);
+      });
+    });
+    xbook([{ name: 'Shift roster', rows: ro, widths: [22, 12, 14, 10, 24, 14, 12, 8, 10, 14, 10], total: false }, { name: 'Shift hazri', rows: at, total: false }], 'A2Z-Shift');
+  }
   V.naksha = function () { return '<div id="nkHost"></div>'; };
   V.help = function () { return '<h2>Madad (Help) - A2Z Sahayak</h2><div class="note">Website me jo bhi kaam hote hain (form kahan milega, hazri kaise bharein, paisa kaise chukayein...) uska step-by-step tareeka poochhein. Gupt cheezein (password, OTP, SETUP_CODE) ye kabhi nahi batata.</div><div id="helpBox"></div>'; };
   V.money = function () {
@@ -1286,6 +1317,11 @@
   };
 
   /* IN / OUT samay (party ke duty time ke hisaab se late / overtime) */
+  function tmDutyC(pid, candId) {
+    var p = party(pid), c = S.data.candidates.filter(function (x) { return x.id === candId; })[0];
+    if (p && (p.shifts || []).length > 1) { var sh = c && p.shifts.filter(function (x) { return x.name === c.shift; })[0]; return sh ? { from: sh.from, to: sh.to } : null; }
+    return tmDutyOf(pid);
+  }
   function tmDutyOf(pid) { var p = party(pid); return p && p.dutyFrom && p.dutyTo ? { from: p.dutyFrom, to: p.dutyTo } : null; }
   function tmDraft(pid, cs) {
     var d = S.data, m = S.month, lo = m + '-01', hi = m === d.today.slice(0, 7) ? d.today : m + '-' + String(dim(m)).padStart(2, '0');
@@ -1299,7 +1335,7 @@
   function tmSection(pid) {
     var cs = hzCands(pid).filter(function (c) { return c.status !== 'left'; }), T = tmDraft(pid, cs), sums = {};
     (S.data.times || []).forEach(function (sm) { sums[sm.candId] = sm; });
-    return window.A2ZHours.section({ cands: cs, duty: tmDutyOf(pid), date: T.date, vals: T.vals, dirty: T.dirty, min: T.min, max: T.max, sums: sums, admin: true, monthName: P.monthName(S.month) });
+    return window.A2ZHours.section({ cands: cs, duty: tmDutyOf(pid), dutyOf: function (c) { return tmDutyC(pid, c.id); }, date: T.date, vals: T.vals, dirty: T.dirty, min: T.min, max: T.max, sums: sums, admin: true, monthName: P.monthName(S.month) });
   }
 
   /* Payment ka kram: 1 candidates, 2 staff / supplier, 3 teeno owner */
@@ -1447,13 +1483,22 @@
     });
     return { ot: ot, other: other };
   }
+  var SH_TPL = { 2: [['Day', '08:00', '20:00'], ['Night', '20:00', '08:00']], 3: [['Subah', '06:00', '14:00'], ['Dopahar', '14:00', '22:00'], ['Raat', '22:00', '06:00']] };
+  function shRow(n, f, t) { return '<tr><td><input class="sh-name" maxlength="20" value="' + esc(n || '') + '" placeholder="Shift ka naam (Day)" aria-label="Shift ka naam"></td><td><input class="sh-from" type="time" value="' + esc(f || '') + '" aria-label="Shuru"></td><td><input class="sh-to" type="time" value="' + esc(t || '') + '" aria-label="Khatam"></td><td><button type="button" class="btn sm sec" data-act="delshift">&times;</button></td></tr>'; }
+  function partyShiftBox(p) {
+    var l = (p.shifts || []).map(function (x) { return shRow(x.name, x.from, x.to); }).join('');
+    return '<div class="card span-all" id="shiftBox"><h4>Shift (party kitni shift me kaam leti hai)</h4><div class="note">Agar party me din aur raat (ya 3 shift) me alag-alag candidate kaam karte hain to yahan shift bharein (zyada se zyada 4). Phir <b>Shift (Day / Night)</b> tab me candidates ko shift me baant dein. Har shift ka apna samay hoga aur hazri, IN/OUT, late aur overtime usi ke hisaab se lagega. <b>Pehli shift</b> hi party ka mukhya duty samay maani jayegi. Ek hi shift ho to khali chhod dein aur neeche "Duty ka samay" use karein.</div>' +
+      '<div class="row"><button type="button" class="btn sm sec" data-act="shifttpl" data-n="2">2 shift (Day 08-20 / Night 20-08)</button><button type="button" class="btn sm sec" data-act="shifttpl" data-n="3">3 shift (06-14 / 14-22 / 22-06)</button></div>' +
+      '<div class="scroll"><table><thead><tr><th>Naam</th><th>Shuru</th><th>Khatam</th><th></th></tr></thead><tbody id="shRows">' + l + '</tbody></table></div><div class="row"><button type="button" class="btn sm sec" data-act="addshift">+ Shift</button></div></div>';
+  }
   function partyDutyBox(p) {
-    return '<div class="card span-all"><h4>Duty ka samay (party tay karti hai)</h4><div class="note">Party kitne baje se kitne baje tak kaam leti hai wo likhein (jaise 08:00 se 20:00 = 12 ghante, ya 09:00 se 17:00 = 8 ghante). Isse zyada ruke to candidate ka <b>overtime</b> ginta hai. Khali chhodne par overtime nahi ginega. Raat ki shift ho to jaise 20:00 se 06:00 likh sakte hain.</div><div class="grid"><label>Duty shuru<input type="time" name="dutyFrom" value="' + esc(p.dutyFrom || '') + '"></label><label>Duty khatam<input type="time" name="dutyTo" value="' + esc(p.dutyTo || '') + '"></label></div>' +
+    return partyShiftBox(p) + '<div class="card span-all"><h4>Duty ka samay (party tay karti hai)</h4><div class="note">Party kitne baje se kitne baje tak kaam leti hai wo likhein (jaise 08:00 se 20:00 = 12 ghante, ya 09:00 se 17:00 = 8 ghante). Isse zyada ruke to candidate ka <b>overtime</b> ginta hai. Khali chhodne par overtime nahi ginega. Raat ki shift ho to jaise 20:00 se 06:00 likh sakte hain.</div><div class="grid"><label>Duty shuru<input type="time" name="dutyFrom" value="' + esc(p.dutyFrom || '') + '"></label><label>Duty khatam<input type="time" name="dutyTo" value="' + esc(p.dutyTo || '') + '"></label></div>' +
       '<h4>Auto hazri (IN / OUT apne-aap)</h4><div class="note"><b>ON</b> karne par duty shuru hote hi is party ke sab approved candidate <b>apne-aap IN (hazri lag jati hai)</b> aur duty khatam hote hi <b>OUT</b> ho jate hain. Staff ko sirf <b>absent walon</b> ka nishan hataana hai (Hazri tab me). Isse 800 log ek-ek karke nahi karne padte. Pehle "Duty ka samay" bharna zaruri hai.</div><div class="grid"><label>Auto hazri<select name="autoHazri"><option value="">Band (haath se)</option><option value="on"' + (p.autoHazri === 'on' ? ' selected' : '') + '>ON (apne-aap IN / OUT)</option></select></label><label>Saptahik chhutti (us din auto nahi)<select name="autoOffDay">' + [['', 'Koi nahi'], ['0', 'Ravivar (Sunday)'], ['1', 'Somvar'], ['2', 'Mangalvar'], ['3', 'Budhvar'], ['4', 'Guruvar'], ['5', 'Shukravar'], ['6', 'Shanivar']].map(function (o) { return '<option value="' + o[0] + '"' + (String(p.autoOffDay == null ? '' : p.autoOffDay) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div></div>';
   }
   function otLine(p) { return '<div class="xs">Overtime ka bill: <b>' + esc(OTB_TXT[otMode(p)]) + '</b>' + (p.otRateHr ? ' (Rs ' + esc(p.otRateHr) + ' per ghanta)' : p.otBillMult ? ' (guna ' + esc(p.otBillMult) + ')' : '') + (p.otAfterMin != null && p.otAfterMin !== '' ? ' \u00b7 ' + esc(p.otAfterMin) + ' min baad se' : '') + '</div>'; }
   function dutyLine(p) {
     var d = window.A2ZHours.dutyText(p.dutyFrom && p.dutyTo ? { from: p.dutyFrom, to: p.dutyTo } : null);
+    if ((p.shifts || []).length > 1) return '<div class="xs">Shift: ' + p.shifts.map(function (x) { return '<b>' + esc(x.name) + '</b> ' + esc(x.from) + '-' + esc(x.to); }).join(' \u00b7 ') + '</div>';
     return d ? '<div class="xs">Duty samay: <b>' + esc(d) + '</b></div>' : '<div class="xs mu">Duty samay tay nahi (overtime nahi ginega) - "Edit / Rate card" me bharein.</div>';
   }
   function partyCommBox(p) {
@@ -1547,7 +1592,7 @@
       var trades = {}; S.data.parties.forEach(function (p) { (p.rates || []).forEach(function (r) { trades[r.trade] = 1; }); });
       return '<h3>' + (id ? 'Candidate edit' : 'Naya candidate') + '</h3><form data-form="cand" class="grid"><input type="hidden" name="id" value="' + esc(id || '') + '">' + fld('name', 'Naam', c.name, { req: 1 }) + fld('mobile', 'Mobile', c.mobile, { type: 'tel' }) + fld('trade', 'Trade', c.trade, { req: 1, list: 'tradeList' }) +
         '<datalist id="tradeList">' + Object.keys(trades).map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>' +
-        sel('partyId', 'Party', partyOpts('— chuniye —'), c.partyId) + sel('staffId', 'Staff', staffOpts('Direct (koi staff nahi)'), c.staffId || '') + fld('joinDate', 'Joining date', c.joinDate, { type: 'date' }) +
+        sel('partyId', 'Party', partyOpts('— chuniye —'), c.partyId) + '<span id="cShiftBox">' + shiftSel(c.partyId, c.shift) + '</span>' + sel('staffId', 'Staff', staffOpts('Direct (koi staff nahi)'), c.staffId || '') + fld('joinDate', 'Joining date', c.joinDate, { type: 'date' }) +
         fld('payRate', 'Candidate rate ' + unit() + ' (khali = rate card)', c.payRate == null ? '' : c.payRate, { type: 'number', min: 0, step: 'any' }) + fld('billRate', 'Company rate ' + unit() + ' (khali = rate card)', c.billRate == null ? '' : c.billRate, { type: 'number', min: 0, step: 'any' }) +
         sel('status', 'Halat', [['active', 'Chal raha hai'], ['left', 'Kaam chhod diya']], c.status) + (id ? '' : fld('days', 'Is mahine ke din', '', { type: 'number', min: 0, max: 31, step: '0.5' })) +
         fld('mobile2', 'Dusra mobile', c.mobile2) + fld('emergency', 'Emergency contact', c.emergency) + fld('emergencyPhone', 'Emergency mobile', c.emergencyPhone) + fld('experience', 'Anubhav', c.experience) + fld('uan', 'UAN (PF) - 12 ank', c.uan) + fld('esic', 'ESIC number (10 ya 17 ank)', c.esic) + fld('policeTill', 'Police verification ki antim tarikh', c.policeTill, { type: 'date' }) + fld('medicalTill', 'Medical fitness ki antim tarikh', c.medicalTill, { type: 'date' }) + personFields(c) +
@@ -1604,7 +1649,7 @@
     party: async function (f) {
       var o = collect(f), rates = $$('#rateRows tr', f).map(function (tr) { return { trade: $('.r-trade', tr).value, bill: $('.r-bill', tr).value, pay: $('.r-pay', tr).value, comm: $('.r-comm', tr).value }; }).filter(function (r) { return r.trade.trim(); });
       var item = { name: o.name, contact: o.contact, phone: o.phone, email: o.email, gstin: o.gstin, address: o.address, billPct: o.billPct, basisDays: o.basisDays, payDays: o.payDays, active: o.active === 'true', rates: rates, category: o.category || '', company: o.company || '', model: o.model || '', commKind: o.commKind || 'amt', labourPaidBy: o.model === 'labour' && o.labourPaidBy === 'party' ? 'party' : 'company' };
-      item.dutyFrom = o.dutyFrom || ''; item.dutyTo = o.dutyTo || ''; item.autoHazri = o.autoHazri === 'on' ? 'on' : ''; item.autoOffDay = o.autoOffDay || ''; item.otBill = o.otBill || 'with'; item.otBillMult = o.otBillMult === '' || o.otBillMult == null ? null : o.otBillMult; item.otAfterMin = o.otAfterMin === '' || o.otAfterMin == null ? null : o.otAfterMin; item.otRateHr = o.otRateHr === '' || o.otRateHr == null ? null : o.otRateHr;
+      item.shifts = $$('#shRows tr', f).map(function (tr) { return { name: $('.sh-name', tr).value.trim(), from: $('.sh-from', tr).value, to: $('.sh-to', tr).value }; }).filter(function (x) { return x.name || x.from || x.to; }); item.dutyFrom = o.dutyFrom || ''; item.dutyTo = o.dutyTo || ''; item.autoHazri = o.autoHazri === 'on' ? 'on' : ''; item.autoOffDay = o.autoOffDay || ''; item.otBill = o.otBill || 'with'; item.otBillMult = o.otBillMult === '' || o.otBillMult == null ? null : o.otBillMult; item.otAfterMin = o.otAfterMin === '' || o.otAfterMin == null ? null : o.otAfterMin; item.otRateHr = o.otRateHr === '' || o.otRateHr == null ? null : o.otRateHr;
       item.commPcts = o.ct_set === 'set' ? $$('.ct-box', f).filter(function (x) { return x.checked; }).map(function (x) { var pi = $('.ct-pct[data-id="' + x.value + '"]', f); return pi && pi.value !== '' ? { staffId: x.value, pct: pi.value } : null; }).filter(Boolean) : null;
       item.commTo = o.ct_set === 'set' ? $$('.ct-box', f).filter(function (x) { return x.checked; }).map(function (x) { return x.value; }) : null;
       item.labourRates = $$('.lrt', f).filter(function (x) { return x.value !== ''; }).map(function (x) { return { labourId: x.dataset.id, rate: x.value }; });
@@ -1623,7 +1668,7 @@
       S.sel = {}; S.copyRes = r; S.panel = { k: 'candcopyres' }; await load(); if (S.panel === null) S.panel = { k: 'candcopyres' }; render();
     },
     cand: async function (f) {
-      var o = collect(f), item = { name: o.name, mobile: o.mobile, trade: o.trade, partyId: o.partyId, staffId: o.staffId || null, joinDate: o.joinDate, payRate: o.payRate, billRate: o.billRate, status: o.status, mobile2: o.mobile2, emergency: o.emergency, emergencyPhone: o.emergencyPhone, experience: o.experience, uan: o.uan, esic: o.esic, policeTill: o.policeTill, medicalTill: o.medicalTill, father: o.father, dob: o.dob, address: o.address, aadhaar: o.aadhaar, bank: o.bank, ifsc: o.ifsc, upi: o.upi };
+      var o = collect(f), item = { name: o.name, mobile: o.mobile, trade: o.trade, partyId: o.partyId, staffId: o.staffId || null, shift: o.shift || '', joinDate: o.joinDate, payRate: o.payRate, billRate: o.billRate, status: o.status, mobile2: o.mobile2, emergency: o.emergency, emergencyPhone: o.emergencyPhone, experience: o.experience, uan: o.uan, esic: o.esic, policeTill: o.policeTill, medicalTill: o.medicalTill, father: o.father, dob: o.dob, address: o.address, aadhaar: o.aadhaar, bank: o.bank, ifsc: o.ifsc, upi: o.upi };
       if (o.id) item.id = o.id;
       var r = await api('POST', '/api/admin/save', { col: 'candidates', item: item, consent: (document.getElementById('consentBox') && document.getElementById('consentBox').checked) || undefined, photo: S.pph || undefined, docs: Object.keys(S.pdocs).length ? S.pdocs : undefined });
       if (!o.id && o.days !== '' && o.days != null) await api('POST', '/api/admin/attendance', { candId: r.id, month: S.month, days: o.days });
@@ -1668,7 +1713,7 @@
   /* ---------- render ---------- */
   /* Teeno partner ke login: har role ko sirf apne kaam ke tab dikhte hain (asli roak server par hai) */
   var ROLE_TABS = {
-    site: ['dash', 'khoj', 'appr', 'staff', 'cands', 'machine', 'hazri', 'duty', 'scan', 'work', 'sup', 'ids', 'ext', 'reg', 'agr', 'kit', 'help'],
+    site: ['dash', 'khoj', 'appr', 'staff', 'cands', 'machine', 'hazri', 'duty', 'scan', 'shift', 'work', 'sup', 'ids', 'ext', 'reg', 'agr', 'kit', 'help'],
     mkt: ['dash', 'khoj', 'visit', 'madv', 'enq', 'parties', 'kit', 'remind', 'prates', 'agr', 'help'],
     bill: ['dash', 'master', 'khata', 'visit', 'madv', 'online', 'sbi', 'money', 'gst', 'inv', 'ext', 'pay', 'reg', 'owners', 'remind', 'machine', 'help']
   };
@@ -2025,6 +2070,11 @@
     delfix: function (b) { var tb = b.closest('tbody'), tr = b.closest('tr'); if ($$('tr', tb).length > 1) tr.remove(); else $$('input', tr).forEach(function (i) { i.value = ''; }); },
     addmach: function () { $('#machRows').insertAdjacentHTML('beforeend', machRow()); },
     delmach: function (b) { b.closest('tr').remove(); },
+    shxl: function () { guard(shiftXl)(); },
+    shsplit: function (b) { guard(async function () { var m = b.dataset.m; if (m === 'all' && !window.confirm('Is party ke sabhi candidate ki shift dobara baant di jayegi. Aage badhein?')) return; var r = await api('POST', '/api/admin/shift-assign', { partyId: S.shp, mode: m }); await load(); P.toast('Shift baant di (' + r.r.changed + ' badle)'); })(); },
+    addshift: function () { var b = $('#shRows'); if ($$('tr', b).length >= 4) { P.toast('Zyada se zyada 4 shift'); return; } b.insertAdjacentHTML('beforeend', shRow('', '', '')); },
+    delshift: function (b) { b.closest('tr').remove(); },
+    shifttpl: function (b) { var t = SH_TPL[b.dataset.n]; $('#shRows').innerHTML = t.map(function (x) { return shRow(x[0], x[1], x[2]); }).join(''); },
     addrate: function () { $('#rateRows').insertAdjacentHTML('beforeend', rateRow()); rcAuto($('#rateRows').closest('form')); },
     delrate: function (b) { var tr = b.closest('tr'); if ($$('#rateRows tr').length > 1) tr.remove(); else $$('input', tr).forEach(function (i) { i.value = ''; }); },
     copytext: function () { P.copy($('#remText').value); },
@@ -2130,6 +2180,9 @@
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.dataset && t.dataset.shp) { S.shp = t.value; render(); return; }
+    if (t.dataset && t.dataset.shc) { guard(async function () { await api('POST', '/api/admin/shift-assign', { partyId: S.shp, mode: 'set', set: (function () { var o = {}; o[t.dataset.shc] = t.value; return o; })() }); await load(); P.toast('Shift badal di'); })(); return; }
+    if (t.name === 'partyId' && t.form && t.form.dataset.form === 'cand') { var cb = $('#cShiftBox'); if (cb) cb.innerHTML = shiftSel(t.value, ''); return; }
     if (t.dataset && t.dataset.tmdate) { if (S.tm && Object.keys(S.tm.dirty).length && !window.confirm('Bina save ki IN/OUT entry hai. Tarikh badalne par hat jayegi. Aage badhein?')) { t.value = S.tm.date; return; } S.tmDate = t.value; S.tm = null; render(); return; }
     if (t.classList.contains('doc-file') && t.files && t.files[0]) { var dk = t.dataset.doc, df = t.files[0]; t.value = ''; P.docFromFile(df, dk).then(function (u) { S.pdocs[dk] = u; docRefresh(); }, function (x) { if (x.message !== 'cancel') P.toast(x.message); }); return; }
     if ((t.id === 'pfile' || t.id === 'pfileCam') && t.files && t.files[0]) { P.photoFromFile(t.files[0], { kind: 'photo' }).then(function (u) { S.pph = u; var pb = $('#pbox'); if (pb) pb.innerHTML = '<img alt="photo" src="' + esc(u) + '">'; }, function (x) { P.toast(x.message); }); t.value = ''; return; }
@@ -2157,7 +2210,7 @@
     var tt = e.target;
     if (tt && tt.dataset && tt.dataset.tm && S.tm) {
       var id = tt.dataset.id, v = S.tm.vals[id] || (S.tm.vals[id] = ['', '']); v[tt.dataset.tm === 'in' ? 0 : 1] = tt.value; S.tm.dirty[id] = 1;
-      var st = document.querySelector('[data-tmst="' + id + '"]'); if (st) st.innerHTML = window.A2ZHours.status(tmDutyOf(S.tm.pid), v[0], v[1]) + '<span class="pill warn">save nahi hua</span>';
+      var st = document.querySelector('[data-tmst="' + id + '"]'); if (st) st.innerHTML = window.A2ZHours.status(tmDutyC(S.tm.pid, id), v[0], v[1]) + '<span class="pill warn">save nahi hua</span>';
       var n = Object.keys(S.tm.dirty).length, nn = $('#tmN'); if (nn) { nn.textContent = n + ' candidate ka samay save nahi hua'; nn.className = 'pill warn'; }
       var sb = document.querySelector('[data-act="tmsave"]'); if (sb) sb.disabled = false; return;
     }

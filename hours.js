@@ -30,17 +30,17 @@
   }
   /* o: { cands:[{id,name,trade,serial}], duty, date, vals:{id:[in,out]}, dirty:{id:1}, min, max, sums:{candId:{entries,late,lateDays,ot,otDays,otHours,worked}}, admin, month, monthName } */
   function section(o) {
-    var duty = o.duty, h = '<div class="card" id="tmBox"><h3>IN / OUT samay (zaruri nahi)</h3>';
+    var duty = o.duty, dOf = o.dutyOf || function () { return duty; }, h = '<div class="card" id="tmBox"><h3>IN / OUT samay (zaruri nahi)</h3>';
     h += duty ? '<div class="note">Is party ka duty samay: <b>' + esc(dutyText(duty)) + '</b>. Isse zyada ruke to <b>overtime</b> ginta hai, der se aaye to <b>late</b> dikhta hai. Samay likhna <b>zaruri nahi</b> — khali chhod sakte hain; likhne se pata chalta hai kaun kitne baje aata hai.</div>'
       : '<div class="note warn">Is party ka duty samay abhi tay nahi hai (Admin: Party → Edit me "Duty ka samay" bharein). Tab tak sirf IN / OUT aur kitne ghante ruke wo dikhega, overtime nahi ginega.</div>';
     h += '<div class="grid"><label>Tarikh<input type="date" data-tmdate="1" value="' + esc(o.date) + '" min="' + esc(o.min) + '" max="' + esc(o.max) + '"></label></div>';
     if (!o.cands.length) return h + '<p class="mu">Is party me abhi koi candidate nahi.</p></div>';
     h += '<div class="scroll"><table><thead><tr><th>Naam</th><th>Trade</th><th>IN samay</th><th>OUT samay</th><th>Halat</th></tr></thead><tbody>' + o.cands.map(function (c) {
       var v = (o.vals && o.vals[c.id]) || ['', ''];
-      return '<tr data-tmrow="' + esc(c.id) + '"><td>' + esc(c.name) + '<div class="xs mu">' + esc(c.serial || '') + '</div></td><td class="sm">' + esc(c.trade) + '</td>' +
+      return '<tr data-tmrow="' + esc(c.id) + '"><td>' + esc(c.name) + '<div class="xs mu">' + esc(c.serial || '') + '</div></td><td class="sm">' + esc(c.trade) + (c.shift ? '<div class="xs mu">' + esc(c.shift) + (dOf(c) ? ' ' + esc(dOf(c).from) + '-' + esc(dOf(c).to) : '') + '</div>' : '') + '</td>' +
         '<td><input type="time" data-tm="in" data-id="' + esc(c.id) + '" value="' + esc(v[0]) + '" aria-label="' + esc(c.name) + ' IN samay"></td>' +
         '<td><input type="time" data-tm="out" data-id="' + esc(c.id) + '" value="' + esc(v[1]) + '" aria-label="' + esc(c.name) + ' OUT samay"></td>' +
-        '<td class="sm" data-tmst="' + esc(c.id) + '">' + status(duty, v[0], v[1]) + (o.dirty && o.dirty[c.id] ? '<span class="pill warn">save nahi hua</span>' : '') + '</td></tr>';
+        '<td class="sm" data-tmst="' + esc(c.id) + '">' + status(dOf(c), v[0], v[1]) + (o.dirty && o.dirty[c.id] ? '<span class="pill warn">save nahi hua</span>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
     var n = Object.keys(o.dirty || {}).length;
     h += '<div class="row"><span class="pill ' + (n ? 'warn' : 'good') + '" id="tmN">' + (n ? n + ' candidate ka samay save nahi hua' : 'Sab save hai') + '</span><button class="btn" data-act="tmsave"' + (n ? '' : ' disabled') + '>IN / OUT save karein</button></div>';
