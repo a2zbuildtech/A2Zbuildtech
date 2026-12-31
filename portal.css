@@ -270,3 +270,7 @@ input.w-pct{width:84px;min-width:0}
 .nkroot .card>*{min-width:0}
 
 .nkfiles{display:grid;gap:6px;margin:8px 0}.nkfile{display:flex;align-items:center;gap:10px;border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 8px}.nkfi{flex:0 0 56px;height:44px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:rgba(127,127,127,.12);border-radius:6px;overflow:hidden}.nkth{width:100%;height:100%;object-fit:cover}.nkfn{flex:1;min-width:0;overflow-wrap:anywhere}
+.cbox{position:fixed;z-index:60;overflow-y:auto;background:var(--sf);color:var(--fg);border:1px solid var(--ln);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);padding:4px}
+.cbox[hidden]{display:none}
+.cbo{padding:9px 12px;border-radius:7px;cursor:pointer;font-size:15px}
+.cbo.on,.cbo:hover{background:var(--ac);color:var(--acf)}
