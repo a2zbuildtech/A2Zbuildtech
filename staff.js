@@ -171,7 +171,7 @@
       logs: function () { return (S.view.work && S.view.work.logs) || []; },
       render: function () { render(); },
       call: function (path, body) { return api('POST', '/api/staff/' + path, body); },
-      save: async function (p) { await api('POST', '/api/staff/work-save', p); await load(); P.toast('\u2713 Kaam save ho gaya'); },
+      save: async function (p) { var r = await api('POST', '/api/staff/work-save', p); await load(); P.toast(r && r.shared ? '\u2713 Kaam save ho gaya. Is team ka labour aaj pehle se ginti me hai, dobara nahi joda.' : '\u2713 Kaam save ho gaya'); },
       del: async function (id) { await api('POST', '/api/staff/work-del', { id: id }); await load(); P.toast('Entry hata di'); },
       excel: function () {}
     };

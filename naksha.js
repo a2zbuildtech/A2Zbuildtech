@@ -610,7 +610,7 @@
       return F[S.m.tpl].map(function (f) { return '<label>' + f[1] + '<input data-nm="' + f[0] + '" type="number" min="0" step="any" inputmode="decimal" value="' + esc(S.m.v[f[0]]) + '"></label>'; }).join('');
     }
     function mpaint() { var o = el.querySelector('#nkMOut'); if (!o) return; var R = S.m.R; o.innerHTML = R ? '<div class="nkdraw" id="nkMSvg">' + R.svg + '</div><div class="row noprint"><button class="btn sec" data-nb="mdsvg">SVG download</button><button class="btn sec" data-nb="mdpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + R.html + '</div><div class="note">Vajan sirf steel ka hai (7850 kg/m3), welding / kharch / machining alag. Naap production se pehle engineer se jaanch lein.</div>' + m3Block() + mboqBlock() : ''; if (R) m3draw(); }
-    paint(); mpaint(); ptPaint(); fileList(); savedLoad();
+    paint(); mpaint(); ptPaint(); fileList(); readPaint(); savedLoad();
 
     /* ---- 3D: civil ---- */
     function V3() { return window.A2ZView3D; }
@@ -726,6 +726,23 @@
         '<div class="nkdraw" id="nkSvg">' + svg(P) + '</div><div class="row noprint"><button class="btn sec" data-nb="dsvg">SVG download</button><button class="btn sec" data-nb="dpng">PNG download</button><button class="btn sec" data-nb="print">Print</button></div><div class="card scroll">' + table(P) + '</div>' + v3Block(P, op) + boqBlock(op) + bndBlock() + (op.rooms.some(function (r) { return r.noWin; }) ? '<div class="note warn">Laal "khidki nahi" wale room ko hawa / roshni ke liye dusra option dekhein ya naap badlein.</div>' : '') +
         '<div class="note">Neeli patti = khidki, bhoori chaap = darwaza. Side me setback na ho to side ki khidki nahi lagayi gayi. Beam / column / neev ka design isme nahi hai, wo structural engineer se karwayein.</div>'; v3draw();
     }
+    /* AI ka padha hua jawab: screen se hatega nahi (sirf "Saaf karein" se), copy ho sakta hai aur Notepad (.txt) me download */
+    function readPaint() {
+      var ro = el.querySelector('#nkRead'); if (!ro) return; var R = S.reads || [];
+      if (!R.length) { ro.innerHTML = ''; return; }
+      ro.innerHTML = '<div class="row nkact"><button type="button" class="btn sm" data-nb="rcopyall">Sab copy karein</button><button type="button" class="btn sm" data-nb="rtxt">Notepad (.txt) me download</button><button type="button" class="btn sm sec" data-nb="rclear">Saaf karein</button></div>' +
+        R.map(function (x, i) { return '<h4>' + esc(x.title) + '</h4>' + (x.text != null ? '<div class="card nkread" tabindex="0">' + esc(x.text).replace(/\n/g, '<br>') + '</div><div class="row"><button type="button" class="btn sm sec" data-nb="rcopy" data-i="' + i + '">Ye copy karein</button></div>' : '<div class="note ' + (x.bad ? 'bad' : 'warn') + '">' + esc(x.note) + '</div>'); }).join('') +
+        '<div class="note warn">AI ka padha hua andaza hai. Naap aur kharch ka hisaab karne se pehle original drawing se milayein. Ye jawab tab tak yahin rahega jab tak aap "Saaf karein" na dabayein.</div>';
+    }
+    function copyText(t) {
+      var fb = function () { var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.className = 'nkghost'; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok; };
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return fb(); });
+      return Promise.resolve(fb());
+    }
+    function allText() {
+      var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; }, hd = 'A2Z Build Tech - Naksha / drawing ki padhai (AI)\r\nTarikh: ' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + (S.q ? '\r\nSawal: ' + S.q : '') + '\r\n';
+      return hd + (S.reads || []).map(function (x) { return '\r\n==============================\r\n' + x.title + '\r\n==============================\r\n' + String(x.text != null ? x.text : x.note).replace(/\r?\n/g, '\r\n'); }).join('\r\n') + '\r\n\r\n(AI ka andaza hai: naap / kharch original drawing se milayein.)\r\n';
+    }
     function dl(name, href) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
     function pngOf(cb, sel) {
       var s = el.querySelector(sel || '#nkSvg svg').outerHTML, img = new Image();
@@ -796,6 +813,12 @@
         b.disabled = false;
       }
       else if (w === 'fdel') { var di = +b.getAttribute('data-i'); S.files = (S.files || []).filter(function (x) { return x.id !== di; }); fileList(); }
+      else if (w === 'rcopy' || w === 'rcopyall') {
+        var R2 = S.reads || [], tx2 = w === 'rcopy' ? String((R2[+b.getAttribute('data-i')] || {}).text || '') : allText().replace(/\r\n/g, '\n'), m5 = el.querySelector('#nkRMsg');
+        copyText(tx2).then(function (ok) { if (m5) m5.textContent = ok ? 'Copy ho gaya. Ab kahin bhi paste kar sakte hain.' : 'Copy nahi ho paya. Likhe hue par mouse se select karke Ctrl+C dabayein.'; });
+      }
+      else if (w === 'rtxt') { var bl = new Blob(['\ufeff' + allText()], { type: 'text/plain;charset=utf-8' }), u2 = URL.createObjectURL(bl), dd = new Date(); dl('Naksha-padhai-' + dd.getFullYear() + '-' + ('0' + (dd.getMonth() + 1)).slice(-2) + '-' + ('0' + dd.getDate()).slice(-2) + '.txt', u2); setTimeout(function () { URL.revokeObjectURL(u2); }, 4000); }
+      else if (w === 'rclear') { if (!window.confirm('Padha hua jawab saaf kar dein? Download / copy nahi kiya ho to wo chala jayega.')) return; S.reads = []; readPaint(); }
       else if (w === 'fclear') { S.files = []; fileList(); }
       else if (w === 'fsave' || w === 'fsaveall') {
         var rm2 = el.querySelector('#nkRMsg'), todo = (S.files || []).filter(function (x) { return (w === 'fsaveall' || x.id === +b.getAttribute('data-i')) && !x.saved; }), errs = [], okn = 0;
@@ -809,10 +832,10 @@
         var rm = el.querySelector('#nkRMsg'), ro = el.querySelector('#nkRead');
         var FL = S.files || [], NK = window.A2ZNkFiles;
         if (!FL.length) { rm.textContent = 'Pehle koi file (photo / PDF / Word...) chuniye.'; return; }
-        b.disabled = true; ro.innerHTML = ''; var parts = [], calls = 0, skipped = [];
+        b.disabled = true; S.reads = []; readPaint(); var calls = 0, skipped = [];
         for (var fi = 0; fi < FL.length; fi++) {
-          var fo = FL[fi], head = '<h4>' + esc(fo.name) + '</h4>';
-          if (fo.kind === 'other') { parts.push(head + '<div class="note warn">Is tarah ki file ko AI padh nahi sakta. Isko PDF ya photo bana kar dalein.</div>'); continue; }
+          var fo = FL[fi];
+          if (fo.kind === 'other') { S.reads.push({ title: fo.name, note: 'Is tarah ki file ko AI padh nahi sakta. Isko PDF ya photo bana kar dalein.' }); readPaint(); continue; }
           try {
             var jobs = [];
             if (fo.kind === 'image') jobs.push({ image: fo.img, tag: '' });
@@ -823,14 +846,12 @@
               calls++; rm.textContent = 'AI padh raha hai: ' + fo.name + (jobs[ji].tag ? ' (' + jobs[ji].tag + ')' : '') + ' - kuch second lagenge...';
               var body = { q: S.q || '', kind: S.kind || '' }; if (jobs[ji].image) body.image = jobs[ji].image; else { body.text = jobs[ji].text; body.fname = fo.name; }
               var r = await host.read(body);
-              parts.push(head.replace('</h4>', (jobs[ji].tag ? ' - ' + esc(jobs[ji].tag) : '') + '</h4>') + '<div class="card nkread">' + esc(r.text).replace(/\n/g, '<br>') + '</div>');
+              S.reads.push({ title: fo.name + (jobs[ji].tag ? ' - ' + jobs[ji].tag : ''), text: String(r.text || '') }); readPaint();
             }
-          } catch (x) { parts.push(head + '<div class="note bad">' + esc(x && x.message ? x.message : 'Ye file padhi nahi ja saki') + '</div>'); }
-          ro.innerHTML = parts.join('');
+          } catch (x) { S.reads.push({ title: fo.name, bad: true, note: x && x.message ? x.message : 'Ye file padhi nahi ja saki' }); readPaint(); }
         }
         rm.textContent = skipped.length ? 'Ek baar me 6 padhai ki seema hai. Ye abhi nahi padhi: ' + skipped.join(', ') + '. Inhe alag se padhwayein.' : '';
-        ro.innerHTML = parts.join('') + '<div class="note warn">AI ka padha hua andaza hai. Naap aur kharch ka hisaab karne se pehle original drawing se milayein.</div>';
-        b.disabled = false;
+        readPaint(); b.disabled = false;
       }
     };
   }

@@ -274,3 +274,6 @@ input.w-pct{width:84px;min-width:0}
 .cbox[hidden]{display:none}
 .cbo{padding:9px 12px;border-radius:7px;cursor:pointer;font-size:15px}
 .cbo.on,.cbo:hover{background:var(--ac);color:var(--acf)}
+.nkghost{position:fixed;left:-9999px;top:0;opacity:0}
+.nkact{margin:6px 0}
+.nkread{user-select:text;-webkit-user-select:text}
