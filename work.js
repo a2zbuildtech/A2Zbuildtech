@@ -70,7 +70,7 @@
   }
   W.payload = function () {
     var f = W.st.f, c = W.ctx();
-    return { id: W.st.editId || undefined, date: f.date, partyId: f.partyId, site: (f.site || '').trim(), team: (f.team || '').trim(), category: f.category, workId: f.workId, mode: f.mode || 'cum', l: f.l, b: f.b, h: f.h, n: f.n, note: f.note || '', labour: f._sec ? [] : labourOf(f, c).map(function (x) { return { id: x.id, count: x.count }; }), reprice: f.reprice ? true : undefined,
+    return { id: W.st.editId || undefined, date: f.date, partyId: f.partyId, site: (f.site || '').trim(), team: (f.team || '').trim(), category: f.category, workId: f.workId, mode: f.mode || 'cum', scope: f.scope === 'all' ? 'all' : 'month', l: f.l, b: f.b, h: f.h, n: f.n, note: f.note || '', labour: f._sec ? [] : labourOf(f, c).map(function (x) { return { id: x.id, count: x.count }; }), reprice: f.reprice ? true : undefined,
       pname: f.mode === 'direct' ? f.pname : undefined, more: f.mode === 'direct' && (f.pp || []).length ? f.pp.map(function (q) { return { name: q.name, l: q.l, b: q.b, h: q.h, n: q.n }; }) : undefined,
       extra: W.st.editId ? undefined : (f.x || []).map(function (x) { return { workId: x.workId, l: x.l, b: x.b, h: x.h, n: x.n, pname: f.mode === 'direct' ? x.pname : undefined, more: f.mode === 'direct' && (x.pp || []).length ? x.pp.map(function (q) { return { name: q.name, l: q.l, b: q.b, h: q.h, n: q.n }; }) : undefined }; }) };
   };
@@ -90,10 +90,10 @@
   function previewHtml() {
     var o = calc(), f = W.st.f, u = esc(o.unit), h = '';
     if (!W.st.f.partyId || !f.site || !f.workId) h += '<div>Party, jagah aur kaam chunne par "kal tak ka kul kaam" yahan dikhega.</div>';
-    else h += '<div>Kal tak ka kul kaam (is jagah ka): <b>' + nf(o.prev) + ' ' + u + '</b></div>';
+    else h += '<div>' + (f.scope === 'all' ? 'Kal tak ka kul kaam (is jagah ka)' : 'Is mahine me kal tak ka kul kaam (is jagah ka)') + ': <b>' + nf(o.prev) + ' ' + u + '</b></div>';
     if (o.tot == null) h += '<div class="mu">Naap likhein (lambai × chaudai × unchai × sankhya).</div>';
     else if (f.mode === 'direct') h += '<div>' + (o.xs.length && o.w ? esc(o.w.name) + ': aaj ka kaam' : 'Aaj ka kaam:') + ' <b>' + nf(o.tot) + ' ' + u + '</b></div>';
-    else h += '<div>Aaj tak ka kul: <b>' + nf(o.tot) + '</b> − kal tak ka kul <b>' + nf(o.prev) + '</b> = <b class="' + (o.qty > 0 ? 'good' : 'bad') + '">' + (o.xs.length && o.w ? esc(o.w.name) + ': ' : '') + 'aaj ka kaam ' + nf(o.qty) + ' ' + u + '</b>' + (o.qty <= 0 ? ' (aaj tak ka kul kal se zyada hona chahiye)' : '') + '</div>';
+    else h += '<div>Aaj tak ka kul: <b>' + nf(o.tot) + '</b> − ' + (f.scope === 'all' ? 'kal tak ka kul' : 'is mahine me kal tak ka kul') + ' <b>' + nf(o.prev) + '</b> = <b class="' + (o.qty > 0 ? 'good' : 'bad') + '">' + (o.xs.length && o.w ? esc(o.w.name) + ': ' : '') + 'aaj ka kaam ' + nf(o.qty) + ' ' + u + '</b>' + (o.qty <= 0 ? ' (aaj tak ka kul kal se zyada hona chahiye)' : '') + '</div>';
     if (f.mode === 'direct' && (f.pp || []).length && o.tot != null) h += '<div>Jagah-wise: ' + [W.total(f)].concat(f.pp.map(W.total)).map(nf).join(' + ') + ' = <b>' + nf(o.tot) + '</b></div>';
     o.xs.forEach(function (y, i) {
       var nm = y.w ? esc(y.w.name) : 'Aur kaam ' + (i + 2);
@@ -115,15 +115,15 @@
     var f = W.st.f; W.st.px = W.st.px || [];
     (f.x || []).forEach(function (x, i) {
       W.st.px[i] = null; if (!f.date || !f.partyId || !(f.site || '').trim() || !x.workId) return;
-      var key = [f.date, f.partyId, f.site, x.workId, i].join('|'); x.pk = key;
-      W.host.call('work-prev', { date: f.date, partyId: f.partyId, site: f.site, workId: x.workId }).then(function (r) { if (x.pk === key) { W.st.px[i] = r.prev; W.refresh(); } }).catch(function () {});
+      var key = [f.date, f.partyId, f.site, x.workId, i, f.scope].join('|'); x.pk = key;
+      W.host.call('work-prev', { date: f.date, partyId: f.partyId, site: f.site, workId: x.workId, scope: f.scope === 'all' ? 'all' : 'month' }).then(function (r) { if (x.pk === key) { W.st.px[i] = r.prev; W.refresh(); } }).catch(function () {});
     });
   }
   function fetchPrev() {
     var f = W.st.f; W.st.prev = null; fetchPrevX();
     if (!f.date || !f.partyId || !(f.site || '').trim() || !f.workId) { W.refresh(); return Promise.resolve(); }
-    var key = [f.date, f.partyId, f.site, f.workId, W.st.editId].join('|'); W.st.pk = key;
-    return W.host.call('work-prev', { date: f.date, partyId: f.partyId, site: f.site, workId: f.workId, id: W.st.editId || undefined }).then(function (r) { if (W.st.pk === key) { W.st.prev = r.prev; W.refresh(); } }).catch(function () { W.refresh(); });
+    var key = [f.date, f.partyId, f.site, f.workId, W.st.editId, f.scope].join('|'); W.st.pk = key;
+    return W.host.call('work-prev', { date: f.date, partyId: f.partyId, site: f.site, workId: f.workId, id: W.st.editId || undefined, scope: f.scope === 'all' ? 'all' : 'month' }).then(function (r) { if (W.st.pk === key) { W.st.prev = r.prev; W.refresh(); } }).catch(function () { W.refresh(); });
   }
 
   /* ---------- form ---------- */
@@ -152,6 +152,7 @@
       '<label>Kaam ka prakar *<select data-w="category">' + opts(catOpts(), f.category) + '</select></label>' +
       '<label>' + (st.editId ? 'Kaun sa kaam *' : 'Pehla kaam *') + '<select data-w="workId">' + opts(works.map(function (x) { return [x.id, x.name + ' (' + x.unit + ')']; }), f.workId, works.length ? '— kaam chuniye —' : '— list khali: Admin se kahein —') + '</select>' + (pr.works.length ? '<span class="hint">Is party ke tay kaam hi dikh rahe hain.</span>' : '') + '</label></div>' +
       '<datalist id="wsites">' + sites.map(function (s) { return '<option value="' + esc(s.site) + '">'; }).join('') + '</datalist><datalist id="wteams">' + c.teams.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>' +
+      '<fieldset class="card"><legend>Kal tak ka kaam kahan se ginein</legend><label class="row"><input type="radio" name="wscope" data-w="scope" value="month"' + (f.scope !== 'all' ? ' checked' : '') + '> Har mahine ka alag (sirf isi mahine ka kaam gine; mahine ki 1 tarikh se naya hisaab)</label><label class="row"><input type="radio" name="wscope" data-w="scope" value="all"' + (f.scope === 'all' ? ' checked' : '') + '> Shuru se ab tak ka (pichhle mahino ka kaam bhi jodkar)</label></fieldset>' +
       '<fieldset class="card"><legend>Naap kaise likhna hai</legend><label class="row"><input type="radio" name="wmode" data-w="mode" value="cum"' + (f.mode !== 'direct' ? ' checked' : '') + '> Aaj tak ka kul naap likhunga (aaj ka kaam apne aap nikal jayega)</label>' +
       '<label class="row"><input type="radio" name="wmode" data-w="mode" value="direct"' + (f.mode === 'direct' ? ' checked' : '') + '> Aaj ka naap likhunga (alag-alag jagah ho to har jagah ka naap jodein; sabka jod = aaj ka kaam)</label>' +
       (f.mode === 'direct' ? '<div class="grid">' + inp('Jagah / hissa ka naam (zaruri nahi)', 'pname', { maxlen: 60 }) + '</div>' : '') + '<div class="grid">' + inp('Lambai', 'l', { num: 1 }) + inp('Chaudai', 'b', { num: 1 }) + inp('Unchai / gehrai', 'h', { num: 1 }) + inp('Sankhya / matra', 'n', { num: 1, hint: 'Nos, kg, ya kitni baar. Jo na ho use khali chhodein (1 maana jayega).' }) + '</div>' +
@@ -357,7 +358,7 @@
   /* ---------- events ---------- */
   function setF(k, v) { W.st.f[k] = v; }
   function formFromLog(l) {
-    var f = { date: l.date, partyId: l.partyId, site: l.site, team: l.team, category: l.category, workId: l.workId, mode: l.mode, l: l.l == null ? '' : l.l, b: l.b == null ? '' : l.b, h: l.h == null ? '' : l.h, n: l.n == null ? '' : l.n, note: l.note || '', status: l.status || '', remark: l.remark || '', _sec: l.grpSec === 'S', x: [], pname: (l.parts && l.parts[0] && l.parts[0].name) || '', pp: (l.parts || []).slice(1).map(function (q) { return { name: q.name || '', l: q.l == null ? '' : q.l, b: q.b == null ? '' : q.b, h: q.h == null ? '' : q.h, n: q.n == null ? '' : q.n }; }) };
+    var f = { date: l.date, partyId: l.partyId, site: l.site, team: l.team, category: l.category, workId: l.workId, mode: l.mode, scope: l.scope || 'all', l: l.l == null ? '' : l.l, b: l.b == null ? '' : l.b, h: l.h == null ? '' : l.h, n: l.n == null ? '' : l.n, note: l.note || '', status: l.status || '', remark: l.remark || '', _sec: l.grpSec === 'S', x: [], pname: (l.parts && l.parts[0] && l.parts[0].name) || '', pp: (l.parts || []).slice(1).map(function (q) { return { name: q.name || '', l: q.l == null ? '' : q.l, b: q.b == null ? '' : q.b, h: q.h == null ? '' : q.h, n: q.n == null ? '' : q.n }; }) };
     (l.labour || []).forEach(function (x) { f['lab_' + x.id] = x.count; }); return f;
   }
   document.addEventListener('input', function (e) {
@@ -366,7 +367,7 @@
     if (d.wp) { var mp = d.wp.split('.'), pr0 = (W.st.f.pp || [])[+mp[0]]; if (pr0) { pr0[mp[1]] = t.value; W.refresh(); } return; }
     if (d.wxp) { var mq = d.wxp.split('.'), xq = (W.st.f.x || [])[+mq[0]], pq = xq && (xq.pp || [])[+mq[1]]; if (pq) { pq[mq[2]] = t.value; W.refresh(); } return; }
     if (d.wx) { var m = d.wx.split('.'), xr = (W.st.f.x || [])[+m[0]]; if (xr && m[1] !== 'workId') { xr[m[1]] = t.value; W.refresh(); } return; }
-    if (d.w) { if (d.w === 'mode') return; setF(d.w, t.value); if (d.w === 'site') { clearTimeout(W.st.pt); W.st.pt = setTimeout(fetchPrev, 350); } else W.refresh(); }
+    if (d.w) { if (d.w === 'mode' || d.w === 'scope') return; setF(d.w, t.value); if (d.w === 'site') { clearTimeout(W.st.pt); W.st.pt = setTimeout(fetchPrev, 350); } else W.refresh(); }
     else if (d.wm) W.st.mail[d.wm] = t.value;
   });
   document.addEventListener('change', function (e) {
@@ -375,6 +376,7 @@
     if (d.wx) { var m = d.wx.split('.'), xr = (W.st.f.x || [])[+m[0]]; if (xr && m[1] === 'workId') { xr.workId = t.value; W.host.render(); fetchPrevX(); } }
     else if (d.wday !== undefined) { W.st.day = t.value; W.host.render(); }
     else if (d.w === 'mode') { setF('mode', t.value); W.host.render(); }
+    else if (d.w === 'scope') { setF('scope', t.value); W.host.render(); fetchPrev(); }
     else if (d.w === 'category') { setF('category', t.value); setF('workId', ''); W.st.f.x = []; W.st.px = []; (function () { var c0 = W.ctx(), p0 = c0.parties.filter(function (p) { return p.id === W.st.f.partyId; })[0]; if (p0 && p0.category && p0.category !== t.value) setF('partyId', ''); })(); W.host.render(); }
     else if (d.w === 'partyId' || d.w === 'date' || d.w === 'workId') { setF(d.w, t.value); if (d.w === 'partyId') { W.st.f.x = []; W.st.px = []; (function () { var c1 = W.ctx(), pr = presetOf(c1, t.value), f1 = W.st.f; if (pr.works.length && f1.workId && pr.works.indexOf(f1.workId) < 0) setF('workId', ''); })(); } W.host.render(); fetchPrev(); }
     else if (d.w === 'status' || d.w === 'reprice') { setF(d.w, d.w === 'reprice' ? t.checked : t.value); if (d.w === 'reprice') W.refresh(); }
@@ -386,7 +388,7 @@
   document.addEventListener('input', function (e) { var d = e.target.dataset || {}; if (d.wc) { var c = W.st.cat = W.st.cat || {}; c[d.wc] = e.target.value; } });
   function msg(t, id) { var m = $('#' + (id || 'wmsg')); if (m) m.textContent = t || ''; else if (t) P.toast(t); }
   var ACT = {
-    wnew: function () { var c = W.ctx(); W.st.f = { date: c.today, mode: 'cum', category: 'civil', x: [], pp: [], partyId: c.parties.length === 1 ? c.parties[0].id : '' }; W.st.px = []; W.st.editId = null; W.st.prev = null; W.st.snap = null; W.st.open = true; W.host.render(); window.scrollTo(0, 0); },
+    wnew: function () { var c = W.ctx(); W.st.f = { date: c.today, mode: 'cum', scope: 'month', category: 'civil', x: [], pp: [], partyId: c.parties.length === 1 ? c.parties[0].id : '' }; W.st.px = []; W.st.editId = null; W.st.prev = null; W.st.snap = null; W.st.open = true; W.host.render(); window.scrollTo(0, 0); },
     wedit: function (b) { var l = W.host.logs().filter(function (x) { return x.id === b.dataset.id; })[0]; if (!l) return; W.st.f = formFromLog(l); W.st.editId = l.id; W.st.snap = null; W.st.open = true; W.st.rev = null; W.host.render(); fetchPrev(); window.scrollTo(0, 0); },
     wrev: function (b) { var l = W.host.logs().filter(function (x) { return x.id === b.dataset.id; })[0]; if (!l) return; W.st.f = formFromLog(l); W.st.editId = l.id; W.st.snap = { rate: l.rate, labour: {} }; (l.labour || []).forEach(function (x) { W.st.snap.labour[x.id] = x.rate; }); W.st.rev = l.id; W.st.open = false; W.host.render(); fetchPrev(); var p = $('#wform'); if (p) p.scrollIntoView({ block: 'center' }); },
     wkgfill: function () { var k = W.st.kg || {}, S1 = STEEL[k.shape] || STEEL.plate, kg = W.steelKg(k.shape || 'plate', (k.v || []).slice(0, S1[1].length), k.n); if (kg === null) return P.toast('Pehle poora naap sahi bharein'); var f = W.st.f; f.l = String(kg); f.b = ''; f.h = ''; f.n = ''; W.host.render(); },
