@@ -433,7 +433,7 @@
   function gstMonth() { return S.gstM || vsToday().slice(0, 7); }
   function gstRows(m) {
     var own = String(((S.data.company || {}).gstin || '')).slice(0, 2) || '23';
-    return (S.data.invoices || []).filter(function (i) { return i.status !== 'cancelled' && String(i.date || '').slice(0, 7) === m; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.no).localeCompare(String(b.no)); }).map(function (i) {
+    return (ensureOld('invoices', m), allOf('invoices')).filter(function (i) { return i.status !== 'cancelled' && String(i.date || '').slice(0, 7) === m; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.no).localeCompare(String(b.no)); }).map(function (i) {
       var ps = /^\d{2}[A-Z0-9]{13}$/i.test(String(i.partyGstin || '').trim()) ? String(i.partyGstin).trim().slice(0, 2) : '', inter = !!(ps && ps !== own), tax = +i.tax || 0, half = Math.round(tax * 50) / 100;
       return { no: i.no, date: i.date, party: i.partyName, gstin: i.partyGstin || '', taxable: +i.taxable || 0, pct: i.gstPct, cgst: inter ? 0 : half, sgst: inter ? 0 : Math.round((tax - half) * 100) / 100, igst: inter ? tax : 0, tax: tax, total: +i.total || 0, paid: +i.paid || 0, kind: i.kind };
     });
@@ -703,6 +703,9 @@
   document.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.eff) { if (S.ef.form) S.ef.form[t.dataset.eff] = t.value; return; } if (t.dataset && t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; } if (t.dataset && t.dataset.vs && t.tagName !== 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (/^(travel|breakfast|lunch|dinner|other)$/.test(t.dataset.vs)) { var vt = document.getElementById('vTot'); if (vt) vt.textContent = inr(vsTotal(S.vs.f)); } return; } if (t.dataset && t.dataset.vsq === 'q') { return; } });
   document.addEventListener('change', function (e) { var t = e.target; if (!t.dataset) return;
     if (t.dataset.gstm !== undefined) { S.gstM = t.value; render(); return; }
+    if (t.dataset.invm !== undefined) { if (/^\d{4}-\d{2}$/.test(t.value)) { S.month = t.value; S.pend = null; var tm = $('#month'); if (tm) tm.value = t.value; guard(loadFast)(); } return; }
+    if (t.dataset.invfm !== undefined) { S.invMf = /^\d{4}-\d{2}$/.test(t.value) ? t.value : ''; render(); if (S.invMf) { S.oldDone = S.oldDone || {}; delete S.oldDone['invoices' + S.invMf]; ensureOld('invoices', S.invMf); } return; }
+    if (t.dataset.frmm !== undefined) { S.frmMf = /^\d{4}-\d{2}$/.test(t.value) ? t.value : ''; render(); if (S.frmMf) { S.oldDone = S.oldDone || {}; delete S.oldDone['forms' + S.frmMf]; ensureOld('forms', S.frmMf); } return; }
     if (t.dataset.ma === 'user') { S.ma.data = null; S.ma.form = null; S.ma.loaded = false; maLoad(t.value); render(); return; }
     if (t.dataset.eff) { if (S.ef.form) S.ef.form[t.dataset.eff] = t.value; return; }
     if (t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; }
@@ -1156,19 +1159,28 @@
     return h;
   };
   async function secLoad() { S.sec = await api('GET', '/api/admin/sec-data'); if (S.data) S.data.sec = S.sec.counts; render(); }
-  function newForms() { return ((S.data && S.data.forms) || []).filter(function (f) { return f.status === 'new'; }).length; }
+  function newForms() { return allOf('forms').filter(function (f) { return f.status === 'new'; }).length; }
   function formWho(f) { if (f.src === 'staff') { var st = staff(f.staffId); return 'Staff: ' + (st ? st.name : '(hata diya gaya)'); } return 'Website (party)'; }
 
   /* ---------- Invoices (GST bill): save, number, payment, cancel ---------- */
   function invMonthNote(i) { return P.monthName(i.month); }
   V.inv = function () {
-    var all = (S.data && S.data.invoices) || [], co = (S.data && S.data.company) || {}, fl = S.invF || 'all', I = window.A2ZInvoice;
-    var sh = all.filter(function (i) { return fl === 'all' || i.status === fl; });
+    var all = (ensureOld('invoices', S.invMf || ''), allOf('invoices')), co = (S.data && S.data.company) || {}, fl = S.invF || 'all', I = window.A2ZInvoice;
+    var mf = S.invMf || '', sh = all.filter(function (i) { return (fl === 'all' || i.status === fl) && (!mf || i.month === mf); });
     var open = all.filter(function (i) { return i.status === 'issued'; }).reduce(function (a, i) { return a + (i.total - i.paid); }, 0);
     var h = '<h2>Invoices (GST bill)</h2><div class="note">Party ka bill yahan se banta hai: <b>Party / Company</b> tab me party ke card par "Invoice (GST bill)" dabayein, GST dekhkar "Save karke number lein" dabayein. Invoice ka number apne-aap kram se (A2Z/26-27/001) milta hai aur save rehta hai. Rakam hamesha hazri aur rate se server nikalta hai.</div>';
     h += '<div class="card"><h3>Company ki jankari (invoice par chhapti hai)</h3><form data-form="company" class="grid">' + fld('gstin', 'Aapka GSTIN', co.gstin) + fld('pan', 'PAN', co.pan) + fld('sac', 'SAC code (manpower supply: 9985)', co.sac || '9985') + fld('gstPct', 'GST % (aam taur par 18; CA se pakka karein)', co.gstPct == null ? 18 : co.gstPct, { type: 'number', step: 'any', min: 0, max: 100 }) + fld('prefix', 'Invoice number ka shuruaati hissa', co.prefix || 'A2Z') + fld('bank', 'Bank / UPI vivaran (invoice par chhapega)', co.bank) + '<div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Save</button></form></div>';
+    /* kis mahine ka invoice banana hai: yahin mahina chuno, har party ka halat dekho aur banao / dekho */
+    var pl = (S.data.parties || []).filter(function (p) { return p.active !== false; }), rbp = (S.data.report && S.data.report.byParty) || [];
+    h += '<div class="card"><h3>Naya invoice banayein: kis mahine ka?</h3><div class="row"><label>Invoice kis mahine ka<input type="month" data-invm value="' + esc(S.month) + '"></label></div><div class="note">Mahina badalte hi neeche us mahine ki party-wise halat aa jati hai (upar ka "Mahina" bhi wahi ho jata hai). Bana hua invoice "Dekhein" se khulta hai; jo bana nahi use "Banayein" se banayein. Mahina khatam hone ke baad hi banana theek rehta hai.</div>';
+    h += '<div class="scroll"><table><thead><tr><th>Party</th><th>' + esc(P.monthName(S.month)) + ' ka invoice</th><th></th></tr></thead><tbody>' + (pl.length ? pl.map(function (p) {
+      var ex = all.filter(function (i) { return i.partyId === p.id && i.month === S.month && i.status !== 'cancelled' && (i.kind || 'main') === 'main'; })[0], exo = all.filter(function (i) { return i.partyId === p.id && i.month === S.month && i.status !== 'cancelled' && i.kind === 'ot'; })[0];
+      var has = rbp.some(function (x) { return x.id === p.id; }) || p.model === 'measure';
+      return '<tr><td>' + esc(p.name) + '</td><td>' + (ex ? '<b>' + esc(ex.no) + '</b> <span class="pill ' + (ex.status === 'paid' ? 'ok' : '') + '">' + (ex.status === 'paid' ? 'Chuka' : 'Baaki') + '</span>' : (has ? '<span class="mu">Abhi bana nahi</span>' : '<span class="mu">Is mahine koi bill nahi</span>')) + (exo ? '<div class="xs">OT: <b>' + esc(exo.no) + '</b></div>' : '') + '</td><td class="row">' + (ex ? '<button class="btn sm sec" data-act="invoice" data-id="' + p.id + '">Dekhein</button>' : (has ? '<button class="btn sm" data-act="invoice" data-id="' + p.id + '">Banayein</button>' : '')) + (otMode(p) === 'separate' ? '<button class="btn sm sec" data-act="invoiceot" data-id="' + p.id + '">' + (exo ? 'OT dekhein' : 'OT banayein') + '</button>' : '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="3" class="mu">Koi party nahi.</td></tr>') + '</tbody></table></div></div>';
     h += '<div class="card"><b>Accountant ka dekhne wala link</b> <span class="sm mu">(sirf dekh sakta hai: invoice, party hisaab, kharcha. Staff / candidate ki nijji jankari aur bank nahi dikhta.)</span><div class="row"><button class="btn sm" data-act="panel" data-k="acctlink">Link dekhein / banayein</button></div></div>';
     h += '<div class="row">' + [['all', 'Sab (' + all.length + ')'], ['issued', 'Baaki (' + all.filter(function (i) { return i.status === 'issued'; }).length + ')'], ['paid', 'Chuka hua'], ['cancelled', 'Cancel']].map(function (x) { return '<button class="btn sm ' + (fl === x[0] ? '' : 'sec') + '" data-act="invf" data-id="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button class="btn sm sec" data-act="invxls">Excel</button></div>';
+    h += '<div class="row"><label>Purane invoice dekhne ka mahina<input type="month" data-invfm value="' + esc(mf) + '"></label>' + (mf ? '<button class="btn sm sec" data-act="invfmall">Sab mahine dikhayein</button>' : '<span class="sm mu">Abhi chalu aur pichhle 15 mahine ke (aur jo paisa baaki hai wo) invoice dikh rahe hain; usse purane ke liye mahina chunein.</span>') + '</div>';
     h += '<div class="card"><b>Party se milna baaki (jari invoice):</b> ' + inr(open) + '</div>';
     if (!sh.length) return h + '<div class="card mu">Abhi koi invoice nahi.</div>';
     return h + '<div class="card scroll"><table><thead><tr><th>Invoice no.</th><th>Tarikh</th><th>Party</th><th>Mahina</th><th class="n">Taxable</th><th class="n">GST</th><th class="n">Kul</th><th class="n">Mila</th><th>Halat</th><th></th></tr></thead><tbody>' + sh.map(function (i) {
@@ -1176,7 +1188,7 @@
     }).join('') + '</tbody></table></div>';
   };
   function linkUrl(page, tok) { var u = location.href.split('#')[0].split('?')[0]; return u.slice(0, u.lastIndexOf('/') + 1) + page + '#' + tok; }
-  function invById(id) { return ((S.data && S.data.invoices) || []).filter(function (i) { return i.id === id; })[0]; }
+  function invById(id) { return allOf('invoices').filter(function (i) { return i.id === id; })[0]; }
 
   /* ---------- Overtime / bonus / leave pay / extra ---------- */
   var XKIND = { ot: 'Overtime', bonus: 'Bonus', leave: 'Chhutti / holiday ka paisa', other: 'Anya extra' };
@@ -1202,10 +1214,11 @@
     return h;
   };
   V.agr = function () {
-    var all = (S.data && S.data.forms) || [], fl = S.formF || 'all', sh = all.filter(function (f) { return fl === 'all' || f.status === fl; }), A = window.A2ZAgr;
+    var fm = S.frmMf || '', all = (ensureOld('forms', fm), allOf('forms')).filter(function (f) { return !fm || String(f.createdAt).slice(0, 7) === fm; }), fl = S.formF || 'all', sh = all.filter(function (f) { return fl === 'all' || f.status === fl; }), A = window.A2ZAgr;
     var h = '<h2>Agreement / Forms</h2><div class="note">Neeche chaaron agreement ke blank namoone hain. Party aur staff ye form website par hi bharkar bhejte hain: wo yahin "Aaye hue forms" me aate hain, bhari hui scan file Google Drive ke "A2Z Agreements" folder me jati hai. <b>Manzoor</b> karne par email sirf us party ko jati hai (staff ko kabhi nahi).</div>' + (A ? A.html('admin') : '');
     h += '<h3>Aaye hue forms</h3><div class="row">' + [['all', 'Sab (' + all.length + ')']].concat(Object.keys(A.status).map(function (k) { return [k, A.status[k][0] + ' (' + all.filter(function (f) { return f.status === k; }).length + ')']; })).map(function (x) { return '<button class="btn sm ' + (fl === x[0] ? '' : 'sec') + '" data-act="formf" data-f="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '<button class="btn sm sec" data-act="xforms">Excel</button></div>';
-    if (!sh.length) return h + '<div class="card mu">Abhi koi form nahi aaya.</div>';
+    h += '<div class="row"><label>Purane forms dekhne ka mahina<input type="month" data-frmm value="' + esc(fm) + '"></label>' + (fm ? '<button class="btn sm sec" data-act="frmall">Taaza forms (chalu + pichhle 15 mahine)</button>' : '<span class="sm mu">Abhi chalu aur pichhle 15 mahine ke forms dikh rahe hain; usse purane ke liye mahina chunein.</span>') + '</div>';
+    if (!sh.length) return h + '<div class="card mu">' + (fm ? 'Is mahine koi form nahi aaya.' : 'Abhi koi form nahi aaya.') + '</div>';
     h += '<div class="card scroll"><table><thead><tr><th>Tarikh</th><th>Form</th><th>Naam</th><th>Kisne bheja</th><th>File</th><th>Halat</th><th></th></tr></thead><tbody>' + sh.map(function (f) {
       var open = S.formOpen === f.id;
       return '<tr><td>' + P.dd(String(f.createdAt).slice(0, 10)) + '</td><td>' + esc(A.title(f.ftype)) + '</td><td class="b">' + esc(f.name) + '</td><td>' + esc(formWho(f)) + '</td><td>' + ((f.files || []).length || '-') + '</td><td>' + A.statusPill(f.status) + '</td><td><button class="btn sm sec" data-act="formopen" data-id="' + esc(f.id) + '">' + (open ? 'Band' : 'Kholein') + '</button></td></tr>' +
@@ -1722,6 +1735,28 @@
   function myRole() { var r = S.data && S.data.role; return r && r !== 'owner' ? r : ''; }
   function myTabs() { var r = myRole(); return TABS.filter(function (t) { return r ? ROLE_TABS[r].indexOf(t[0]) >= 0 : true; }); }
   function keepScroll() { var e = $('#hzs'); S.hzKeep = e ? e.scrollLeft : null; }
+  /* jin tab ka hisaab "Mahina" se chalta hai, unke upar saaf patti: kaun sa mahina dikh raha hai + pichhla / is mahine / agla */
+  var MONTH_TABS = { dash: 1, master: 1, hazri: 1, duty: 1, shift: 1, work: 1, pay: 1, sup: 1, money: 1, ext: 1, reg: 1, owners: 1, efund: 1, machine: 1, parties: 1 };
+  /* purane mahine ka record server se mangakar list me jodna (invoices / forms): 10 saal purana bhi dikhe */
+  function oldFetch(kind, m) {
+    return api('POST', '/api/admin/' + kind + '-month', { month: m }).then(function (r) {
+      S.stash = S.stash || { invoices: {}, forms: {} }; (r[kind] || []).forEach(function (x) { S.stash[kind][x.id] = x; });
+      render();
+    }).catch(function (e) { P.toast('Purana record nahi aaya: ' + (e.message || '')); });
+  }
+  function ensureOld(kind, m) { S.oldDone = S.oldDone || {}; var k = kind + m; if (!m || S.oldDone[k] || !S.data || m >= monthShift(String(S.data.today || '').slice(0, 7), -15)) return; S.oldDone[k] = 1; oldFetch(kind, m); }
+  /* chalu data + purane mahine jo mangwaye gaye (refresh par bhi bane rehte hain) */
+  function allOf(kind) {
+    var have = {}, out = []; ((S.data && S.data[kind]) || []).forEach(function (x) { have[x.id] = 1; out.push(x); });
+    var st = (S.stash && S.stash[kind]) || {}; Object.keys(st).forEach(function (id) { if (!have[id]) out.push(st[id]); });
+    return out.sort(function (a, b) { return String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')); });
+  }
+  function monthShift(m, d) { var y = +m.slice(0, 4), k = +m.slice(5, 7) - 1 + d; y += Math.floor(k / 12); k = ((k % 12) + 12) % 12; return y + '-' + ('0' + (k + 1)).slice(-2); }
+  function monthBar() {
+    if (!MONTH_TABS[S.tab]) return '';
+    var cur = String((S.data && S.data.today) || '').slice(0, 7), isCur = S.month === cur;
+    return '<div class="note monthbar"><span>Abhi <b>' + esc(P.monthName(S.month)) + '</b> ka hisaab dikh raha hai' + (isCur ? ' (chalu mahina)' : (S.month < cur ? ' (purana mahina)' : ' (aane wala mahina)')) + '.</span> <button class="btn sm sec" data-act="mshift" data-id="-1">&larr; Pichhla mahina</button>' + (isCur ? '' : '<button class="btn sm sec" data-act="mshift" data-id="0">Chalu mahina</button>') + '<button class="btn sm sec" data-act="mshift" data-id="1">Agla mahina &rarr;</button></div>';
+  }
   function render() {
     shell(true);
     if (!myTabs().some(function (t) { return t[0] === S.tab; })) S.tab = 'dash';
@@ -1732,7 +1767,7 @@
     var pn = S.panel ? '<div class="panel" id="panel">' + PANELS[S.panel.k](S.panel.id) + '</div>' : '';
     var ae = document.activeElement, keepId = ae && (ae.id === 'fq' || ae.id === 'kjq') ? ae.id : '', keep = keepId ? ae.selectionStart : null;
     var vfb = S.tab === 'dash' && S.data.visitFollow && S.data.visitFollow.length && myTabs().some(function (t) { return t[0] === 'visit'; }) ? '<div class="note warn">Marketing follow-up baaki / aane wale: <b>' + S.data.visitFollow.length + '</b> &nbsp;<button class="btn sm" data-act="tab" data-id="visit">Diary kholein</button></div>' : '';
-    $('#app').innerHTML = pn + vfb + (myRole() ? '<div class="note">Aap <b>' + esc(ROLE_NAME[myRole()]) + '</b> ke login se hain. Aapko sirf is kaam ke tab dikhte hain; aapki har entry ka log "Overview" me dikhta hai.</div>' : '') + secBanner() + V[S.tab]();
+    $('#app').innerHTML = pn + vfb + (myRole() ? '<div class="note">Aap <b>' + esc(ROLE_NAME[myRole()]) + '</b> ke login se hain. Aapko sirf is kaam ke tab dikhte hain; aapki har entry ka log "Overview" me dikhta hai.</div>' : '') + secBanner() + monthBar() + V[S.tab]();
     if (window.A2ZDash && S.tab === 'dash') window.A2ZDash.count($('#app'));
     if (S.tab === 'help' && window.A2ZHelp) window.A2ZHelp.mount($('#helpBox'), 'admin', { ai: function (q, kb, hist) { return api('POST', '/api/admin/ai', { q: q, kb: kb, hist: hist, month: S.month }); }, quick: ['a-setup', 'a-cand-admin', 'a-hazri', 'a-paid', 'a-money', 'a-staff-approve', 'a-excel'], hello: 'Admin ke saare kaam: staff / candidate approve karna, hazri, advance, kise kitna chukaya, owners ka hissa, Excel, backup. Apna sawal likhein ya chunein.' });
     if (S.tab !== 'scan' && window.A2ZScan) window.A2ZScan.stop();
@@ -1866,7 +1901,7 @@
   function xbook(sheets, name) {
     var meta = { period: P.monthName(S.month) };
     sheets = sheets.map(function (sh) { return { name: sh.name, rows: sh.rows, widths: sh.widths, title: sh.title || XT[sh.name] || sh.name, total: XNT[sh.name] ? false : sh.total, totalHeaders: sh.totalHeaders }; });
-    P.download(A2ZXlsx.writeBook(sheets, meta), name + '-' + S.month + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
+    P.download(A2ZXlsx.writeBook(sheets, meta), name + (/\d{4}-\d{2}$/.test(name) ? '' : '-' + S.month) + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
 
   /* "Sudhar chahiye" me pade Daily Kaam bill me nahi judte: admin ko saaf dikhao */
   function holdNote(pid) {
@@ -1933,12 +1968,12 @@
     formfile: async function (b) { var r = await api('POST', '/api/admin/form-file', { id: b.dataset.id, idx: +b.dataset.i }), bin = atob(r.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); P.download(u, r.name, r.mime); },
     formdel: async function (b) { if (S.armed !== b) { arm(b, 'Pakka hatayein? (file bhi Drive se hat jayegi)'); return; } await api('POST', '/api/admin/form-del', { id: b.dataset.id }); S.armed = null; S.formOpen = null; await load(); P.toast('Form hata diya'); },
     formprint: function (b) {
-      var f = ((S.data && S.data.forms) || []).filter(function (x) { return x.id === b.dataset.id; })[0]; if (!f) return;
+      var f = allOf('forms').filter(function (x) { return x.id === b.dataset.id; })[0]; if (!f) return;
       var w = window.open('', '_blank'); if (!w) { P.toast('Popup band hai: browser me allow karein'); return; }
       w.document.write('<!doctype html><meta charset="utf-8"><title>' + esc(window.A2ZAgr.title(f.ftype)) + '</title><style>body{font:14px/1.5 Arial,sans-serif;max-width:780px;margin:24px auto;padding:0 16px;color:#111}h1{font-size:20px;margin:0}h4{margin:18px 0 6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee;width:34%}.n{text-align:right}.sig{margin-top:60px;display:flex;justify-content:space-between}.sig div{border-top:1px solid #000;padding-top:4px;width:40%;text-align:center}</style><h1>A2Z Build Tech (All Type Manpower Supplier)</h1><div>Vivek Nagar, Ward 19, Maihar (M.P.) - 485771</div><h2>' + esc(window.A2ZAgr.title(f.ftype)) + '</h2><div>Form ki tarikh: ' + esc(String(f.createdAt).slice(0, 10)) + ' · ' + esc(formWho(f)) + '</div>' + window.A2ZAgr.detail(f).replace(/<table class="agr-detail">/, '<table>') + '<div class="sig"><div>Pehla paksh (A2Z Build Tech)</div><div>Doosra paksh</div></div>');
       w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 300);
     },
-    xforms: function () { var rows = [['Tarikh', 'Form', 'Naam', 'Mobile', 'Email', 'Kisne bheja', 'Halat', 'Note', 'File']]; (S.data.forms || []).forEach(function (f) { rows.push([P.dd(String(f.createdAt).slice(0, 10)), window.A2ZAgr.title(f.ftype), f.name, f.phone, f.email, formWho(f), (window.A2ZAgr.status[f.status] || [f.status])[0], f.note, (f.files || []).length]); }); xbook([{ name: 'Agreement forms', rows: rows, widths: [14, 36, 28, 14, 28, 20, 12, 30, 8], title: 'Agreement Forms', total: false }], 'A2Z-agreement-forms'); },
+    xforms: function () { var rows = [['Tarikh', 'Form', 'Naam', 'Mobile', 'Email', 'Kisne bheja', 'Halat', 'Note', 'File']]; allOf('forms').forEach(function (f) { rows.push([P.dd(String(f.createdAt).slice(0, 10)), window.A2ZAgr.title(f.ftype), f.name, f.phone, f.email, formWho(f), (window.A2ZAgr.status[f.status] || [f.status])[0], f.note, (f.files || []).length]); }); xbook([{ name: 'Agreement forms', rows: rows, widths: [14, 36, 28, 14, 28, 20, 12, 30, 8], title: 'Agreement Forms', total: false }], 'A2Z-agreement-forms'); },
     enqf: function (b) { S.enq = b.dataset.f; render(); },
     enqdel: async function (b) { if (!window.confirm('Ye enquiry hamesha ke liye hata dein?')) return; await api('POST', '/api/admin/enq-del', { id: b.dataset.id }); await load(); P.toast('Enquiry hata di'); },
     pwdone: async function (b) { await api('POST', '/api/admin/pwreset-done', { id: b.dataset.id }); await load(); P.toast('Request band ki'); },
@@ -2002,8 +2037,11 @@
     linkoff: async function (b) { var k = b.getAttribute('data-k'); await api('POST', '/api/admin/' + (k === 'acct' ? 'acct-link' : 'party-link'), { id: b.getAttribute('data-id'), off: true }); if (k === 'acct') S.acctTok = ''; await load(); S.panel = k === 'acct' ? { k: 'acctlink' } : { k: 'partylink', id: b.getAttribute('data-id') }; render(); P.toast('Link band ho gaya'); },
     copylink: function (b) { var u = b.getAttribute('data-url'); try { navigator.clipboard.writeText(u).then(function () { P.toast('Link copy ho gaya'); }, function () { P.toast('Link ko dabakar chunein aur copy karein'); }); } catch (e) { P.toast('Link ko dabakar chunein aur copy karein'); } },
     invview: function (b) { var i = invById(b.getAttribute('data-id')); if (i && window.A2ZInvoice) window.A2ZInvoice.view(i, S.data.company || {}); },
+    mshift: function (b) { var d = +b.getAttribute('data-id'), cur = String(S.data.today || '').slice(0, 7); S.month = d === 0 ? cur : monthShift(S.month, d); S.pend = null; var tm = $('#month'); if (tm) tm.value = S.month; guard(loadFast)(); },
+    frmall: function () { S.frmMf = ''; render(); },
+    invfmall: function () { S.invMf = ''; render(); },
     invf: function (b) { S.invF = b.getAttribute('data-id'); render(); },
-    invxls: function () { var rows = [['Invoice no.', 'Tarikh', 'Party', 'Party GSTIN', 'Mahina', 'SAC', 'GST %', 'Taxable', 'GST', 'Kul', 'Mila', 'Baaki', 'Halat']]; ((S.data.invoices) || []).forEach(function (i) { rows.push([i.no, i.date, i.partyName, i.partyGstin, i.month, i.sac, i.gstPct, i.taxable, i.tax, i.total, i.paid, i.status === 'cancelled' ? 0 : i.total - i.paid, i.status]); }); xbook([{ name: 'Invoices', rows: rows, title: 'Invoice register' }], 'invoices'); },
+    invxls: function () { var rows = [['Invoice no.', 'Tarikh', 'Party', 'Party GSTIN', 'Mahina', 'SAC', 'GST %', 'Taxable', 'GST', 'Kul', 'Mila', 'Baaki', 'Halat']]; allOf('invoices').forEach(function (i) { rows.push([i.no, i.date, i.partyName, i.partyGstin, i.month, i.sac, i.gstPct, i.taxable, i.tax, i.total, i.paid, i.status === 'cancelled' ? 0 : i.total - i.paid, i.status]); }); xbook([{ name: 'Invoices', rows: rows, title: 'Invoice register' }], 'invoices'); },
     regdo: function (b) { var R = window.A2ZReg, bb = R.build(S.data, S.regParty || (S.data.parties[0] && S.data.parties[0].id), S.month), w = b.getAttribute('data-id'); R.open(w === 'muster' ? R.musterHtml(bb) : w === 'wage' ? R.wageHtml(bb) : w === 'stat' ? R.statHtml(bb) : R.slipsHtml(bb), w !== 'slips'); },
     regxls: function (b) { var R = window.A2ZReg, bb = R.build(S.data, S.regParty || (S.data.parties[0] && S.data.parties[0].id), S.month), w = b.getAttribute('data-id'); xbook([{ name: w === 'muster' ? 'Muster' : w === 'stat' ? 'PF-ESIC' : 'Wage', rows: w === 'muster' ? R.musterRows(bb) : w === 'stat' ? R.statTable(bb) : R.wageRows(bb), title: (w === 'muster' ? 'Muster Roll - ' : w === 'stat' ? 'PF ESIC - ' : 'Wage Register - ') + bb.party.name }], (w === 'muster' ? 'muster-roll-' : w === 'stat' ? 'pf-esic-' : 'wage-register-') + String(bb.party.name).replace(/[^A-Za-z0-9]+/g, '_')); },
     partyclone: function (b) {

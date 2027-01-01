@@ -277,3 +277,5 @@ input.w-pct{width:84px;min-width:0}
 .nkghost{position:fixed;left:-9999px;top:0;opacity:0}
 .nkact{margin:6px 0}
 .nkread{user-select:text;-webkit-user-select:text}
+.monthbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.monthbar>span{flex:1 1 220px;min-width:0}
