@@ -346,7 +346,7 @@
   KA.kitnone = function () { S.kit.sel = {}; render(); };
   async function kitPdf(list) {
     var k = S.kit, w = window.open('', '_blank'); if (!w) { P.toast('Popup band hai: browser me allow karein'); return; }
-    w.document.write('<p style="font:16px Arial;padding:20px">Taiyar ho raha hai... kripya ruken.</p>');
+    w.document.write('<p>Taiyar ho raha hai... kripya ruken.</p>');
     try {
       var items = await kitBuild(list), html = window.A2ZKit.formHtml(items, { aadhaar: k.aad, bank: k.bnk, withDocs: true, docKeys: kitDocKeys() });
       w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(function () { try { w.print(); } catch (e) { /* ok */ } }, 900);
