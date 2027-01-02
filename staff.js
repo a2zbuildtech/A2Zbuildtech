@@ -6,7 +6,11 @@
   var $ = P.$, esc = P.esc, inr = P.inr, nf = P.nf;
   var HASH = (location.hash || '').slice(1), SKEY = 'a2z_staff_token';
   function tget() { try { return localStorage.getItem(SKEY) || sessionStorage.getItem(SKEY) || ''; } catch (e) { return ''; } }
-  function tset(v) { try { if (v) { localStorage.setItem(SKEY, v); } else { localStorage.removeItem(SKEY); sessionStorage.removeItem(SKEY); } } catch (e) { try { if (v) sessionStorage.setItem(SKEY, v); else sessionStorage.removeItem(SKEY); } catch (x) { /* ignore */ } } }
+  function tset(v) { if (!v) sput(''); try { if (v) { localStorage.setItem(SKEY, v); } else { localStorage.removeItem(SKEY); sessionStorage.removeItem(SKEY); } } catch (e) { try { if (v) sessionStorage.setItem(SKEY, v); else sessionStorage.removeItem(SKEY); } catch (x) { /* ignore */ } } }
+  /* personal login link: staff.html#u=A2Z-S-0005 - is link par sirf usi staff ka ID + password chalta hai */
+  var UM = /^u=([A-Za-z0-9-]{3,24})$/.exec(HASH), U = UM ? UM[1].toUpperCase() : '';
+  function sget() { try { return localStorage.getItem('a2z_staff_serial') || ''; } catch (e) { return ''; } }
+  function sput(v) { try { if (v) localStorage.setItem('a2z_staff_serial', v); else localStorage.removeItem('a2z_staff_serial'); } catch (e) { /* koi baat nahi */ } }
   var LINK = /^[0-9a-f]{32}$/.test(HASH);                 // purana seedha link bhi chalta hai
   var TOKEN = LINK ? HASH : tget();
   function tabGetS() { try { return localStorage.getItem('a2z_tab_staff') || 'home'; } catch (e) { return 'home'; } }
@@ -34,11 +38,12 @@
     P.snap.clear('staff:'); P.sync(null);
     S.screen = 'login'; setTopbar(false); $('#who').textContent = 'A2Z Build Tech'; $('#whoSub').textContent = 'Staff panel';
     showPage('<div class="panel login"><h2>Staff login</h2>' + (msg ? '<div class="note warn">' + esc(msg) + '</div>' : '') +
-      '<label>Staff ID (jaise A2Z-S-0001) ya mobile number<input id="lid" autocomplete="username" maxlength="40"></label>' +
+      (U ? '<div class="note">Ye aapka <b>personal link</b> hai: sirf <b>' + esc(U) + '</b> ke password se khulega.</div><label>Staff ID<input id="lid" autocomplete="username" maxlength="40" readonly value="' + esc(U) + '"></label>'
+        : '<label>Staff ID (jaise A2Z-S-0001) ya mobile number<input id="lid" autocomplete="username" maxlength="40"></label>') +
       '<label>Password<input id="lpw" type="password" autocomplete="current-password" maxlength="100"></label>' +
       '<div class="msg" id="lmsg" role="alert"></div><button class="btn" data-act="login">Login</button>' +
       '<div class="sm"><button class="link" data-act="forgot">Password bhool gaye?</button></div><hr><p class="sm">Pehli baar aaye hain?</p><button class="btn sec" data-act="regform">Naya staff registration</button></div>');
-    $('#lid').focus();
+    if (U) $('#lpw').focus(); else $('#lid').focus();
   }
   function regScreen() {
     S.screen = 'reg'; setTopbar(false);
@@ -63,6 +68,7 @@
       if (!LINK && e.status === 401) { tset(''); TOKEN = ''; P.snap.clear('staff:'); loginScreen('Login ka samay khatam ho gaya. Dobara login karein.'); return; }
       setTopbar(false); showPage('<div class="note warn"><b>Ye kaam nahi kar raha.</b><br>' + esc(e.message) + (e.offline ? '<br>Pehli baar ke liye internet chahiye. Ek baar khulne ke baad aakhri data offline bhi dikhega.' : '') + '</div>' + (LINK ? '' : '<button class="btn" data-act="backlogin">Login par jayein</button>')); return;
     }
+    if (U && String(S.view.staff.serial || '').toUpperCase() !== U) { tset(''); TOKEN = ''; S.view = null; P.snap.clear('staff:'); loginScreen('Ye link ' + U + ' ka hai. Pehle us staff ka login chal raha tha, isliye dobara login karein.'); return; }
     S.snapAt = Date.now(); snapSave(); S.pend = null; P.sync(null);
     paintApp(); pingSync();
   }
@@ -508,7 +514,7 @@
       var id = $('#lid').value.trim(), pw = $('#lpw').value; $('#lmsg').textContent = '';
       if (!id || !pw) { $('#lmsg').textContent = 'ID / mobile aur password likhein'; return; }
       b.disabled = true;
-      try { var r = await P.api('POST', '/api/staff/login', { id: id, pass: pw }); TOKEN = r.token; tset(TOKEN); await load(); }
+      try { var r = await P.api('POST', '/api/staff/login', { id: id, pass: pw, only: U || undefined }); TOKEN = r.token; tset(TOKEN); sput(String(r.serial || '').toUpperCase()); await load(); }
       catch (e) { b.disabled = false; $('#lmsg').textContent = e.message; }
     },
     register: async function (b) {
@@ -633,7 +639,8 @@
     if (S.hz && Object.keys(S.hz.dirty).length && !window.confirm('Bina save ki hazri hai. Mahina badalne par ye hat jayegi. Aage badhein?')) { e.target.value = S.month; return; }
     S.month = e.target.value; S.pend = null; loadFast();
   });
-  window.addEventListener('hashchange', function () { if (/^[0-9a-f]{32}$/.test((location.hash || '').slice(1))) location.reload(); });
+  window.addEventListener('hashchange', function () { var hh = (location.hash || '').slice(1); if (/^[0-9a-f]{32}$/.test(hh) || /^u=[A-Za-z0-9-]{3,24}$/.test(hh)) location.reload(); });
 
+  if (U && TOKEN && sget() !== U) { tset(''); TOKEN = ''; P.snap.clear('staff:'); }   /* kisi aur ka purana login is link par nahi khulega */
   if (TOKEN) { if (LINK) load(); else showSnap().then(function (ok) { if (!ok) load(); }); } else loginScreen();
 })();

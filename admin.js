@@ -81,7 +81,8 @@
   }
   function partyOpts(blank) { return (blank ? [['', blank]] : []).concat(S.data.parties.filter(function (p) { return p.active !== false; }).map(function (p) { return [p.id, p.name]; })); }
   function staffOpts(blank) { return [['', blank || '— koi nahi —']].concat(S.data.staff.map(function (s) { return [s.id, s.name]; })); }
-  function link(s) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'staff.html#' + s.token; }
+  /* password wale staff ka personal link (ID + password se khulta hai); bina password wale ka purana seedha link */
+  function link(s) { var b = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'staff.html#'; return s.hasPass && s.serial ? b + 'u=' + s.serial : b + s.token; }
   function lineOf(id) { return S.data.report.lines.filter(function (l) { return l.id === id; })[0]; }
   function dayOf(id) { var a = S.data.attendance[id]; return a ? a.days : 0; }
 
@@ -115,8 +116,10 @@
   function loginScreen() {
     shell(false); S.challenge = null; P.sync(null);
     $('#app').innerHTML = '<div class="sheet login"><h2>Admin login</h2><form data-form="login" class="grid">' + fld('user', 'Username', decodeURIComponent((location.hash || '').slice(1)).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40), { req: 1, auto: 'username' }) +
-      '<label>Password<input name="pass" type="password" required autocomplete="current-password"></label><div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Aage badhein, OTP email par bhejein</button></form></div>';
+      '<input type="hidden" name="only" value="' + esc(LOCKU) + '"><label>Password<input name="pass" type="password" required autocomplete="current-password"></label><div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Aage badhein, OTP email par bhejein</button></form></div>';
+    if (LOCKU) { var ui = $('input[name=user]'); if (ui) ui.readOnly = true; }
   }
+  var LOCKU = decodeURIComponent((location.hash || '').slice(1)).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40);   // apna personal link (admin.html#username): sirf wahi username
   function otpScreen() {
     $('#app').innerHTML = '<div class="sheet login"><h2>OTP daalein</h2><p class="mu sm">6 ank ka OTP ' + esc(S.sentTo) + ' par bheja gaya hai. 5 minute me expire hoga.</p>' +
       '<form data-form="otp" class="grid">' + fld('otp', 'OTP', '', { req: 1, inputmode: 'numeric', auto: 'one-time-code' }) + '<div class="msg" id="msg" role="alert"></div><button class="btn" type="submit">Login karein</button></form>' +
@@ -823,10 +826,12 @@
 
   V.staff = function () {
     var d = S.data, r = d.report, h = '<div class="row between"><h2>Staff aur unke links</h2><div class="row"><button class="btn sec" data-act="xstafflist">Excel</button><button class="btn" data-act="panel" data-k="staff">+ Naya staff</button></div></div>' +
-      '<div class="note">Staff ab <b>Staff ID (ya mobile) + password</b> se login karta hai. Naya staff khud <b>registration form</b> bhar sakta hai (neeche link), phir aap <b>Approvals</b> tab me approve karte hain. Purana seedha link bhi chalta hai (jinhe aapne password nahi diya).</div>' +
+      '<div class="note">Staff ab <b>Staff ID (ya mobile) + password</b> se login karta hai. Naya staff khud <b>registration form</b> bhar sakta hai (neeche link), phir aap <b>Approvals</b> tab me approve karte hain. <br><b>Har staff ka apna alag link</b> hai (neeche): us link par <b>sirf usi staff ka ID + password</b> chalta hai, kisi aur ka nahi. Jis staff ka password set nahi hai, uska purana seedha link chalta hai - password set karte hi wo band ho jata hai aur personal link chalu ho jata hai.</div>' +
       '<div class="card"><span class="lbl">Staff registration + login page</span><div class="link-box">' + esc(location.origin + location.pathname.replace(/[^\/]*$/, '') + 'staff.html') + '</div><div class="row"><button class="btn sm" data-act="copyreg">Copy</button></div></div>';
+    h += '<div class="grid">' + sel('fsmon', 'Kis mahine ke staff', [['', 'Sab staff'], ['month', 'Sirf ' + P.monthName(S.month) + ' me jinke candidate ne kaam kiya']], S.fsmon || '') + '</div>';
     d.staff.forEach(function (s) {
       var m = r.byStaff.filter(function (x) { return x.id === s.id; })[0], url = link(s);
+      if (S.fsmon === 'month' && !(m && (m.days > 0 || m.pay > 0 || m.commission > 0))) return;
       h += '<div class="card"><div class="row between"><div><h3>' + esc(s.name) + ' <span class="b">' + esc(s.serial || '') + '</span> ' + (s.regStatus === 'pending' ? '<span class="pill warn">approval baaki</span> ' : s.regStatus === 'rejected' ? '<span class="pill bad">reject</span> ' : '') + (s.hasPass ? '' : '<span class="pill">password set nahi</span> ') + (s.active === false ? '<span class="pill">band</span>' : '') + '</h3><div class="sm mu">' + WHERE(s.type) + ' ' + (s.type === 'office' ? 'Office 9:00-18:00, commission nahi' : 'Commission <b>' + esc(cmLabel(m)) + '</b>') + ' · ' + esc(s.phone) + (m.fixed ? ' · Fixed ' + inr(m.fixed) + '/mahina' : '') + '</div></div></div>' +
         '<div class="link-box" data-link="' + s.id + '">' + esc(url) + '</div>' +
         '<div class="row"><button class="btn sm" data-act="staffid" data-id="' + s.id + '">ID card</button><button class="btn sm sec" data-act="panel" data-k="staffpw" data-id="' + s.id + '">Password set</button><button class="btn sm sec" data-act="copylink" data-id="' + s.id + '">Link copy</button><a class="btn sm sec" target="_blank" rel="noopener" href="' + esc(P.waLink(s.phone, 'A2Z Build Tech: aapka entry aur hisaab ka link: ' + url)) + '">WhatsApp par bhejein</a><button class="btn sm sec" data-act="newtoken" data-id="' + s.id + '">Naya link (purana band)</button><button class="btn sm sec" data-act="panel" data-k="staff" data-id="' + s.id + '">Edit</button><button class="btn sm bad" data-act="panel" data-k="purgestaff" data-id="' + s.id + '">Delete</button><button class="btn sm sec" data-act="open" data-id="' + s.id + '">Hisaab ' + (S.open[s.id] ? 'chhupayein' : 'dekhein') + '</button></div>' +
@@ -847,11 +852,17 @@
   }
 
   /* khoj tez rahe: har candidate ka lowercase text ek baar banta hai (cache), aur type karte waqt sirf neeche ki table badalti hai */
+  /* chune mahine me is candidate ne kaam kiya / join hua? (din > 0, ya hazri likhi, ya usi mahine join) */
+  function workedIn(c) {
+    var l = (S.data.report.lines || []).filter(function (x) { return x.id === c.id; })[0], hz = ((S.data.hazri || {})[c.id] || '');
+    return !!((l && l.days > 0) || /[1h]/.test(hz) || String(c.joinDate || c.createdAt || '').slice(0, 7) === S.month);
+  }
   function candList() {
     var f = S.f, q = f.q.toLowerCase().trim();
     return S.data.candidates.filter(function (c) {
       if (f.party && c.partyId !== f.party) return false;
       if (f.staff && (f.staff === '_direct' ? c.staffId : c.staffId !== f.staff)) return false;
+      if (f.mon === 'month' && !workedIn(c)) return false;
       if (!q) return true;
       var hs = c._h || (c._h = (c.name + ' ' + c.mobile + ' ' + c.trade + ' ' + c.serial).toLowerCase());
       return hs.indexOf(q) >= 0;
@@ -867,7 +878,7 @@
   V.cands = function () {
     var f = S.f, list = candList();
     var h = '<div class="row between"><h2>Candidates (<span id="candN">' + list.length + '</span>)</h2><div class="row"><button class="btn sec" data-act="xcands">Excel</button><button class="btn" data-act="panel" data-k="cand">+ Naya candidate</button></div></div>' +
-      '<div class="grid">' + sel('fparty', 'Party', partyOpts('Sab party'), f.party) + sel('fstaff', 'Staff', [['', 'Sab staff'], ['_direct', 'Direct (koi staff nahi)']].concat(S.data.staff.map(function (s) { return [s.id, s.name]; })), f.staff) + fld('fq', 'Khojein (naam, mobile, trade, serial)', f.q) + '</div>';
+      '<div class="grid">' + sel('fparty', 'Party', partyOpts('Sab party'), f.party) + sel('fmon', 'Kis mahine ke candidate', [['', 'Sab (shuru se ab tak)'], ['month', 'Sirf ' + P.monthName(S.month) + ' me kaam kiya / join hua']], f.mon || '') + sel('fstaff', 'Staff', [['', 'Sab staff'], ['_direct', 'Direct (koi staff nahi)']].concat(S.data.staff.map(function (s) { return [s.id, s.name]; })), f.staff) + fld('fq', 'Khojein (naam, mobile, trade, serial)', f.q) + '</div>';
     h += '<div class="card row between" id="selBar"><span>Chune hue: <b id="selN">' + selCount() + '</b> candidate &nbsp;<span class="xs mu">(neeche box par tick karein, ya upar ke box se sab chunein)</span></span><span class="row"><button class="btn sm sec" data-act="selclear">Chunav hatayein</button><button class="btn sm" data-act="panel" data-k="candcopy">Chune hue ko doosri party me copy karein</button></span></div>';
     return h + lvPanel() + '<div id="candRes">' + candTable(list) + '</div>';
   };
@@ -1736,7 +1747,7 @@
   function myTabs() { var r = myRole(); return TABS.filter(function (t) { return r ? ROLE_TABS[r].indexOf(t[0]) >= 0 : true; }); }
   function keepScroll() { var e = $('#hzs'); S.hzKeep = e ? e.scrollLeft : null; }
   /* jin tab ka hisaab "Mahina" se chalta hai, unke upar saaf patti: kaun sa mahina dikh raha hai + pichhla / is mahine / agla */
-  var MONTH_TABS = { dash: 1, master: 1, hazri: 1, duty: 1, shift: 1, work: 1, pay: 1, sup: 1, money: 1, ext: 1, reg: 1, owners: 1, efund: 1, machine: 1, parties: 1 };
+  var MONTH_TABS = { cands: 1, staff: 1, dash: 1, master: 1, hazri: 1, duty: 1, shift: 1, work: 1, pay: 1, sup: 1, money: 1, ext: 1, reg: 1, owners: 1, efund: 1, machine: 1, parties: 1 };
   /* purane mahine ka record server se mangakar list me jodna (invoices / forms): 10 saal purana bhi dikhe */
   function oldFetch(kind, m) {
     return api('POST', '/api/admin/' + kind + '-month', { month: m }).then(function (r) {
@@ -2246,7 +2257,7 @@
     if (t.name === 'model' || t.name === 'commKind') { var fm = t.form; if (fm) { if (t.name === 'model') fm.dataset.model = t.value; rcAuto(fm); } return; }
     if (t.classList.contains('js-days')) {
       guard(async function () { await api('POST', '/api/admin/attendance', { candId: t.dataset.id, month: S.month, days: t.value || 0 }); await load(); P.toast('Din save ho gaye'); })();
-    } else if (t.name === 'kjst') { S.kj.st = t.value; S.kj.trade = ''; var kr = $('#kjRes'); if (kr) kr.innerHTML = kjResult(); } else if (t.name === 'fparty') { S.f.party = t.value; render(); } else if (t.name === 'fstaff') { S.f.staff = t.value; render(); } else if (t.name === 'hzp') { S.hzParty = t.value; S.hz = null; render(); }
+    } else if (t.name === 'kjst') { S.kj.st = t.value; S.kj.trade = ''; var kr = $('#kjRes'); if (kr) kr.innerHTML = kjResult(); } else if (t.name === 'fparty') { S.f.party = t.value; render(); } else if (t.name === 'fmon') { S.f.mon = t.value; render(); } else if (t.name === 'fsmon') { S.fsmon = t.value; render(); } else if (t.name === 'fstaff') { S.f.staff = t.value; render(); } else if (t.name === 'hzp') { S.hzParty = t.value; S.hz = null; render(); }
   });
   document.addEventListener('input', function (e) {
     var tt = e.target;
