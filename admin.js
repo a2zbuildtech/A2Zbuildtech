@@ -6,7 +6,7 @@
   function tabGet() { try { return localStorage.getItem('a2z_tab_admin') || 'dash'; } catch (e) { return 'dash'; } }
   function tabPut(t) { try { localStorage.setItem('a2z_tab_admin', t); } catch (e) { /* koi baat nahi */ } }
   var S = { sel: {}, tm: null, tmDate: '', copyRes: null, enq: 'all', pr: null, data: null, month: P.thisMonth(), tab: tabGet(), panel: null, open: {}, f: { party: '', staff: '', q: '' }, kj: { k: 'party', q: '', trade: '', st: '' }, challenge: null, sentTo: '', armed: null, sec: null, hzParty: '', hz: null, pph: '', pdocs: {}, sph: {}, dstate: {}, master: { d: null, st: { pm: P.thisMonth() } }, mach: { party: '', f: null }, kit: { party: '', sel: {}, left: false, aad: 'full', bnk: 'full', photo: true, docs: { aadhaar: 1, aadhaarBack: 1, pan: 1, marksheet: 1, bank: 1, police: 1, medical: 1, resume: 1, other: 1 }, ok: false, busy: false, msg: '', cache: {} }, khata: { d: null, month: P.thisMonth(), err: '' }, online: { sel: {} } };
-  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['scan', 'Scan IN / OUT'], ['shift', 'Shift (Day / Night)'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['gst', 'GST / Sarkari Tax'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['efund', 'Emergency Fund (30% net profit)'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['naksha', 'Naksha (Drawing)'], ['help', 'Madad (Help)']];
+  var TABS = [['dash', 'Overview'], ['master', 'Poora Dashboard'], ['khata', 'Khata (Bank me bacha)'], ['online', 'Online Payment (UPI / NEFT)'], ['sbi', 'SBI Current Khata (Guide)'], ['khoj', 'Khoj (Company / Candidate)'], ['appr', 'Approvals'], ['visit', 'Marketing Diary (mulakat / kharch)'], ['madv', 'Partner Advance (kharch ka paisa)'], ['enq', 'Enquiry'], ['parties', 'Party / Company'], ['staff', 'Staff aur links'], ['cands', 'Candidates'], ['kit', 'Company Kit (Form + Document)'], ['machine', 'Machine / Gaadi (party ka kharcha)'], ['hazri', 'Hazri (Daily)'], ['duty', 'Duty / Location'], ['scan', 'Scan IN / OUT'], ['shift', 'Shift (Day / Night)'], ['work', 'Daily Kaam'], ['pay', 'Payouts'], ['sup', 'Supplier (Site-wise)'], ['ids', 'ID dekhein'], ['money', 'Hisaab (aaya/gaya)'], ['gst', 'GST / Sarkari Tax'], ['inv', 'Invoices (GST bill)'], ['ext', 'Overtime / Bonus'], ['reg', 'Registers (Muster/Wage)'], ['owners', 'Owners ka hissa'], ['efund', 'Emergency Fund (30% net profit)'], ['remind', 'Reminder'], ['set', 'Settings'], ['prates', 'Website ke rate'], ['agr', 'Agreement / Forms'], ['audit', 'Auditor (Len-den + Kisne kya kiya)'], ['sec', 'Suraksha (Alert)'], ['plogin', 'Partner login (teeno partner)'], ['naksha', 'Naksha (Drawing)'], ['help', 'Madad (Help)']];
   var TYPE = { agent: 'Staff (agent)', supplier: 'Manpower supplier', supervisor: 'Site supervisor', office: 'Office staff' };
   var WHERE = function (t) { return t === 'office' ? '<span class="pill good">Office staff</span>' : t === 'supplier' ? '<span class="pill">Manpower supplier</span>' : '<span class="pill warn">Site / Jagah ka staff</span>'; };
   var CMODE = { percent: 'Percent (%)', fixed: 'Fixed rate (trade-wise)', none: 'Koi hissa nahi (admin tay karega)' };
@@ -705,6 +705,9 @@
   };
   document.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.eff) { if (S.ef.form) S.ef.form[t.dataset.eff] = t.value; return; } if (t.dataset && t.dataset.maf) { if (S.ma.form) S.ma.form[t.dataset.maf] = t.value; return; } if (t.dataset && t.dataset.vs && t.tagName !== 'SELECT') { S.vs.f[t.dataset.vs] = t.value; if (/^(travel|breakfast|lunch|dinner|other)$/.test(t.dataset.vs)) { var vt = document.getElementById('vTot'); if (vt) vt.textContent = inr(vsTotal(S.vs.f)); } return; } if (t.dataset && t.dataset.vsq === 'q') { return; } });
   document.addEventListener('change', function (e) { var t = e.target; if (!t.dataset) return;
+    if (t.dataset.fc !== undefined) { S.fc[t.dataset.fc] = t.value; if (t.dataset.fc === 'type' || t.dataset.fc === 'q') render(); return; }
+    if (t.dataset.fcsel !== undefined) { S.fc.sel[t.dataset.fcsel] = t.checked; return; }
+    if (t.dataset.au !== undefined) { S.au[t.dataset.au] = t.value; if (t.dataset.au === 'type') render(); return; }
     if (t.dataset.gstm !== undefined) { S.gstM = t.value; render(); return; }
     if (t.dataset.invm !== undefined) { if (/^\d{4}-\d{2}$/.test(t.value)) { S.month = t.value; S.pend = null; var tm = $('#month'); if (tm) tm.value = t.value; guard(loadFast)(); } return; }
     if (t.dataset.invfm !== undefined) { S.invMf = /^\d{4}-\d{2}$/.test(t.value) ? t.value : ''; render(); if (S.invMf) { S.oldDone = S.oldDone || {}; delete S.oldDone['invoices' + S.invMf]; ensureOld('invoices', S.invMf); } return; }
@@ -1154,6 +1157,58 @@
     });
     return [{ name: 'Supplier', rows: sum, widths: [14, 22, 14, 26, 12, 8, 8, 14, 14, 12, 14] }, { name: 'Site-wise', rows: site, widths: [14, 22, 24, 34, 10, 12, 8, 14, 16] }, { name: 'Candidates', rows: cl, widths: [14, 22, 16, 22, 14, 24, 12, 8, 12, 12, 12, 10, 12] }];
   }
+  /* ---------- AUDITOR: len-den register + kisne kab kya kiya ---------- */
+  S.au = { from: '', to: '', type: '', reg: null, trail: null, who: '', q: '', busy: false };
+  function auDefault() { var t = String((S.data && S.data.today) || (P.thisMonth() + '-01')), y = +t.slice(0, 4), fy = (+t.slice(5, 7) >= 4 ? y : y - 1) + '-04-01'; if (!S.au.from) S.au.from = t.slice(0, 7) + '-01'; if (!S.au.to) S.au.to = t; return { t: t, fy: fy, y: y }; }
+  function auRange(a, b) { S.au.from = a; S.au.to = b; S.au.reg = null; S.au.trail = null; render(); }
+  V.audit = function () {
+    var D = auDefault(), a = S.au, own = !myRole(), h = '<h2>Auditor: kaun si tarikh ko kaun sa len-den / kaun sa kaam</h2><div class="note">Yahan <b>koi bhi tarikh se tarikh tak</b> (purane saal bhi) saari money-entry ek list me milti hai: party se aaya paisa, payment, advance, kharch, invoice (radd hue bhi), emergency fund. ' + (own ? 'Neeche <b>"Kisne kab kya kiya"</b> me har badlav ka record bhi hai (purana bhi, kuch mitata nahi).' : '') + ' Har list Excel me download hoti hai.</div>';
+    h += '<div class="card"><div class="grid"><label>Se tarikh<input type="date" data-au="from" value="' + esc(a.from) + '"></label><label>Tak tarikh<input type="date" data-au="to" value="' + esc(a.to) + '"></label></div>' +
+      '<div class="row"><button class="btn sm sec" data-act="aurange" data-k="month">Is mahina</button><button class="btn sm sec" data-act="aurange" data-k="prev">Pichhla mahina</button><button class="btn sm sec" data-act="aurange" data-k="fy">Is vitt varsh (1 April se)</button><button class="btn sm sec" data-act="aurange" data-k="pfy">Pichhla vitt varsh</button><button class="btn sm sec" data-act="aurange" data-k="all">Shuru se aaj tak</button></div>' +
+      '<div class="row"><button class="btn" data-act="auload"' + (a.busy ? ' disabled' : '') + '>Len-den register dikhayein</button>' + (own ? '<button class="btn sec" data-act="autrail"' + (a.busy ? ' disabled' : '') + '>Kisne kab kya kiya dikhayein</button>' : '') + '</div></div>';
+    if (a.reg) {
+      var types = {}; a.reg.rows.forEach(function (r) { types[r.type] = 1; });
+      var rows = a.reg.rows.filter(function (r) { return !a.type || r.type === a.type; }), ti = 0, to = 0;
+      rows.forEach(function (r) { ti += r.inAmt; to += r.outAmt; });
+      h += '<div class="card"><h3>Len-den register: ' + esc(P.dd(a.reg.from)) + ' se ' + esc(P.dd(a.reg.to)) + ' tak (' + rows.length + ' entry)</h3><div class="row"><label>Kisme dekhein<select data-au="type"><option value="">Sab</option>' + Object.keys(types).sort().map(function (k) { return '<option' + (a.type === k ? ' selected' : '') + ' value="' + esc(k) + '">' + esc(k) + '</option>'; }).join('') + '</select></label><button class="btn sec" data-act="auxreg">Excel</button></div>' +
+        '<div class="cards">' + kpi('Kul aaya', inr(ti)) + kpi('Kul gaya', inr(to)) + kpi('Farak (aaya - gaya)', inr(ti - to)) + '</div>' +
+        '<div class="scroll"><table><thead><tr><th>Tarikh</th><th>Kya</th><th>No. / Ref</th><th>Kis se / Kisko</th><th>Tareeka</th><th class="n">Aaya</th><th class="n">Gaya</th><th class="n">Bill / Fund</th><th>Note</th><th>Entry kisne ki</th></tr></thead><tbody>' +
+        (rows.length ? rows.map(function (r) { return '<tr><td>' + esc(P.dd(r.date)) + '</td><td>' + esc(r.type) + '</td><td class="sm">' + esc(r.ref) + '</td><td>' + esc(r.who) + '</td><td>' + esc(r.mode) + '</td><td class="n good">' + (r.inAmt ? inr(r.inAmt) : '') + '</td><td class="n bad">' + (r.outAmt ? inr(r.outAmt) : '') + '</td><td class="n">' + (r.other ? inr(r.other) : '') + '</td><td class="sm">' + esc(r.note) + '</td><td class="sm">' + esc(r.by) + '</td></tr>'; }).join('') : '<tr><td colspan="10" class="mu">Is samay me koi entry nahi.</td></tr>') + '</tbody></table></div></div>';
+    }
+    if (own && a.trail) {
+      var tr = a.trail;
+      h += '<div class="card"><h3>Kisne kab kya kiya: ' + esc(P.dd(tr.from)) + ' se ' + esc(P.dd(tr.to)) + ' (' + tr.count + ' record' + (tr.capped ? ', pehle 3000 dikh rahe hain - tarikh chhoti karein' : '') + ')</h3><div class="grid"><label>Kisne (naam)<input data-au="who" value="' + esc(a.who) + '" placeholder="jaise owner, Sanjay"></label><label>Shabd khojein<input data-au="q" value="' + esc(a.q) + '" placeholder="jaise invoice, password, delete"></label></div><div class="row"><button class="btn sm" data-act="autrail">Filter lagayein</button><button class="btn sec" data-act="auxtrail">Excel</button></div>' +
+        '<div class="scroll"><table><thead><tr><th>Kab</th><th>Kisne</th><th>Kya kiya</th><th>Detail</th></tr></thead><tbody>' + (tr.rows.length ? tr.rows.map(function (l) { return '<tr><td class="sm">' + esc(P.dt(l.at)) + '</td><td>' + esc(l.who) + '</td><td>' + esc(l.action) + '</td><td class="sm">' + esc(l.detail) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="mu">Koi record nahi.</td></tr>') + '</tbody></table></div></div>';
+    }
+    return h;
+  };
+  KA.aurange = function (b) {
+    var D = auDefault(), k = b.dataset.k, t = D.t, y = D.y;
+    if (k === 'month') auRange(t.slice(0, 7) + '-01', t);
+    else if (k === 'prev') { var pm = monthShift(t.slice(0, 7), -1), e = new Date(Date.UTC(+pm.slice(0, 4), +pm.slice(5, 7), 0)).getUTCDate(); auRange(pm + '-01', pm + '-' + ('0' + e).slice(-2)); }
+    else if (k === 'fy') auRange(D.fy, t);
+    else if (k === 'pfy') auRange((+D.fy.slice(0, 4) - 1) + '-04-01', D.fy.slice(0, 4) + '-03-31');
+    else auRange('2020-01-01', t);
+  };
+  KA.auload = async function () {
+    var a = S.au; a.busy = true; render();
+    try { a.reg = await api('POST', '/api/admin/txn-register', { from: a.from, to: a.to }); a.type = ''; } catch (e) { P.toast(e.message || 'Nahi aaya'); }
+    a.busy = false; render();
+  };
+  KA.autrail = async function () {
+    var a = S.au; a.busy = true; render();
+    try { a.trail = await api('POST', '/api/admin/audit-trail', { from: a.from, to: a.to, who: a.who, q: a.q }); } catch (e) { P.toast(e.message || 'Nahi aaya'); }
+    a.busy = false; render();
+  };
+  KA.auxreg = function () {
+    var a = S.au, rows = [['Tarikh', 'Kya', 'No. / Ref', 'Kis se / Kisko', 'Tareeka', 'Aaya', 'Gaya', 'Bill / Fund', 'Note', 'Entry kisne ki', 'Entry ka samay']];
+    a.reg.rows.filter(function (r) { return !a.type || r.type === a.type; }).forEach(function (r) { rows.push([r.date, r.type, r.ref, r.who, r.mode, r.inAmt || '', r.outAmt || '', r.other || '', r.note, r.by, r.at]); });
+    xbook([{ name: 'Len-den register', rows: rows, title: 'Len-den register ' + a.reg.from + ' se ' + a.reg.to + ' tak', total: false }], 'A2Z-lenden-' + a.reg.from.slice(0, 7) + '-se-' + a.reg.to.slice(0, 7));
+  };
+  KA.auxtrail = function () {
+    var a = S.au, rows = [['Kab', 'Kisne', 'Kya kiya', 'Detail']]; a.trail.rows.forEach(function (l) { rows.push([l.at, l.who, l.action, l.detail]); });
+    xbook([{ name: 'Kisne kya kiya', rows: rows, title: 'Kisne kab kya kiya ' + a.trail.from + ' se ' + a.trail.to, total: false }], 'A2Z-audit-trail-' + a.trail.from.slice(0, 7) + '-se-' + a.trail.to.slice(0, 7));
+  };
   V.sec = function () {
     var d = S.sec; if (!d) return '<h2>Suraksha (Alert)</h2><div class="note">Jaanch ho rahi hai...</div>';
     var st = d.status, n = d.counts.n, h = '<div class="row between"><h2>Suraksha (Alert)</h2><div class="row"><button class="btn sec" data-act="xsec">Alerts Excel me</button>' + (n ? '<button class="btn sec" data-act="secackall">Sab dekh liya</button>' : '') + '</div></div>';
@@ -1213,6 +1268,89 @@
   };
 
   /* ---------- Registers: muster roll / wage register / wage slip ---------- */
+  /* ---------- FILE KENDRA: saari saved files ek jagah (naam + tarikh se), single ya ZIP; har tab me apni file pehle jaisi ---------- */
+  S.fc = { from: '', to: '', type: '', q: '', data: null, busy: false, sel: {}, lim: 200, loading: false };
+  var FC_TYPES = [['cand', 'Candidate photo / documents'], ['staff', 'Staff photo / documents'], ['duty', 'Duty selfie (IN / OUT)'], ['form', 'Agreement / Form ki files'], ['visit', 'Marketing bill / files'], ['nk', 'Naksha files']];
+  function fcLoad() { var f = S.fc; if (f.loading) return; f.loading = true; api('POST', '/api/admin/files-index', { from: f.from, to: f.to }).then(function (r) { f.data = r; f.loading = false; f.sel = {}; if (S.tab === 'reg') render(); }, function (e) { f.loading = false; f.data = { rows: [], counts: {}, total: 0, err: e.message || 'Nahi aaya' }; if (S.tab === 'reg') render(); }); }
+  function fcRows() { var f = S.fc, q = f.q.toLowerCase(); return ((f.data && f.data.rows) || []).map(function (r, i) { r.i = i; return r; }).filter(function (r) { return (!f.type || r.type === f.type) && (!q || (r.owner + ' ' + r.what + ' ' + r.label).toLowerCase().indexOf(q) >= 0); }); }
+  function fcView() {
+    var f = S.fc, d = f.data; if (!d && !f.loading) { setTimeout(fcLoad, 0); }
+    var h = '<h2 id="filekendra">File Kendra: app ki saari files ek jagah</h2><div class="note">Candidate / staff ki photo aur documents, duty selfie, agreement forms ki files, marketing bills aur naksha files - <b>sab yahin</b>. Tarikh, type ya naam se chhantein, ek-ek karke ya <b>ZIP me saari</b> download karein. Har tab me apni file pehle jaisi wahin se bhi download hoti hai. (Face-scan data privacy ke liye file nahi hai, isliye yahan nahi.) Candidate / staff ki file ki tarikh = unke form jama hone ki tarikh.</div>';
+    h += '<div class="card"><div class="grid"><label>Se tarikh<input type="date" data-fc="from" value="' + esc(f.from) + '"></label><label>Tak tarikh<input type="date" data-fc="to" value="' + esc(f.to) + '"></label><label>Kis tarah ki file<select data-fc="type"><option value="">Sab</option>' + FC_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (f.type === t[0] ? ' selected' : '') + '>' + esc(t[1]) + (d && d.counts[t[0]] ? ' (' + d.counts[t[0]] + ')' : '') + '</option>'; }).join('') + '</select></label><label>Naam / kaun se document se khojein<input data-fc="q" value="' + esc(f.q) + '" placeholder="jaise Raju, Aadhaar, A2Z-C-0012"></label></div>' +
+      '<div class="row"><button class="btn" data-act="fcgo">Files dikhayein</button><button class="btn sec" data-act="fcrange" data-k="month">Is mahina</button><button class="btn sec" data-act="fcrange" data-k="fy">Is vitt varsh</button><button class="btn sec" data-act="fcrange" data-k="all">Sab (shuru se)</button></div></div>';
+    if (f.loading && !d) return h + '<div class="note">Files ki list aa rahi hai...</div>';
+    if (!d) return h;
+    if (d.err) return h + '<div class="note warn">' + esc(d.err) + '</div>';
+    var rows = fcRows(), nsel = Object.keys(f.sel).filter(function (k) { return f.sel[k]; }).length;
+    h += '<div class="card"><h3>' + rows.length + ' file' + (d.capped ? ' (pehle 8000 dikh rahi hain - tarikh chhoti karein)' : '') + '</h3><div class="row"><button class="btn sm sec" data-act="fcall">Sab chuno (' + rows.length + ')</button><button class="btn sm sec" data-act="fcnone">Chuna hua hatayein</button><button class="btn sm" data-act="fczip" data-k="sel"' + (nsel ? '' : ' disabled') + '>Chuni hui (' + nsel + ') ZIP me</button><button class="btn sm" data-act="fczip" data-k="all"' + (rows.length ? '' : ' disabled') + '>Ye saari ' + rows.length + ' ZIP me</button><button class="btn sm sec" data-act="fcxls">List Excel me</button></div><div class="note" id="fcprog" role="status"></div>' +
+      '<div class="scroll"><table><thead><tr><th></th><th>Tarikh</th><th>Kya</th><th>Kiska / kaun</th><th>Kaun si file</th><th></th></tr></thead><tbody>' + (rows.length ? rows.slice(0, f.lim).map(function (r) { return '<tr><td><input type="checkbox" data-fcsel="' + r.i + '"' + (f.sel[r.i] ? ' checked' : '') + '></td><td>' + esc(P.dd(r.date)) + '</td><td>' + esc(r.label) + '</td><td>' + esc(r.owner) + '</td><td>' + esc(r.what) + '</td><td><button class="btn sm sec" data-act="fcone" data-i="' + r.i + '">Download</button></td></tr>'; }).join('') : '<tr><td colspan="6" class="mu">Is chhanni me koi file nahi.</td></tr>') + '</tbody></table></div>' +
+      (rows.length > f.lim ? '<div class="row"><button class="btn sm sec" data-act="fcmore">Aur dikhayein (' + (rows.length - f.lim) + ' baaki)</button></div>' : '') + '</div>';
+    return h;
+  }
+  function fcName(r) {
+    var base = [r.date, r.label, r.owner, r.what].join('_').replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+    return base;
+  }
+  var EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf', 'application/msword': 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx', 'text/plain': 'txt', 'image/webp': 'webp' };
+  async function fcFetch(r) {
+    var o = await api('POST', '/api/' + r.src.r, r.src.p), bin, mime = r.mime || '', nm = '';
+    if (o.photo) { var m = /^data:([^;]+);base64,(.*)$/.exec(o.photo); if (!m) throw new Error('Drive me file nahi mili'); mime = m[1]; bin = atob(m[2]); }
+    else { var x = o.file || o; if (!x || !x.data) throw new Error('Drive me file nahi mili'); mime = x.mime || mime; nm = x.name || ''; bin = atob(x.data); }
+    var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    var ext = (/\.([A-Za-z0-9]{2,5})$/.exec(nm) || [])[1] || EXT[mime] || (u[0] === 0xff ? 'jpg' : u[0] === 0x89 ? 'png' : u[0] === 0x25 ? 'pdf' : 'bin');
+    return { bytes: u, mime: mime || 'application/octet-stream', file: fcName(r) + '.' + ext.toLowerCase() };
+  }
+  var CRC = null;
+  function crc32(u) { if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } } var c2 = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) c2 = CRC[(c2 ^ u[i]) & 255] ^ (c2 >>> 8); return (c2 ^ 0xFFFFFFFF) >>> 0; }
+  function zipOf(files) {   // bina dabaye (store) ZIP: photo / pdf pehle se dabe hote hain
+    var enc = new TextEncoder(), parts = [], cd = [], off = 0, used = {};
+    files.forEach(function (f) {
+      var nm = f.name, k = 1, dot = nm.lastIndexOf('.'), b0 = dot > 0 ? nm.slice(0, dot) : nm, e0 = dot > 0 ? nm.slice(dot) : ''; while (used[nm.toLowerCase()]) nm = b0 + ' (' + (++k) + ')' + e0; used[nm.toLowerCase()] = 1;
+      var nb = enc.encode(nm), crc = crc32(f.bytes), sz = f.bytes.length, h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), nb, f.bytes);
+      var c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+      cd.push(new Uint8Array(c.buffer), nb); off += 30 + nb.length + sz;
+    });
+    var cdl = 0; cd.forEach(function (x) { cdl += x.length; });
+    var e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdl, true); e.setUint32(16, off, true);
+    return new Blob(parts.concat(cd, [new Uint8Array(e.buffer)]), { type: 'application/zip' });
+  }
+  window.A2ZZipTest = function (files) { return zipOf(files); };
+  KA.fcgo = function () { S.fc.data = null; fcLoad(); render(); };
+  KA.fcrange = function (b) { var D = auDefault(), k = b.dataset.k; S.fc.from = k === 'month' ? D.t.slice(0, 7) + '-01' : k === 'fy' ? D.fy : ''; S.fc.to = k === 'all' ? '' : D.t; S.fc.data = null; fcLoad(); render(); };
+  KA.fcall = function () { fcRows().forEach(function (r) { S.fc.sel[r.i] = true; }); render(); };
+  KA.fcnone = function () { S.fc.sel = {}; render(); };
+  KA.fcmore = function () { S.fc.lim += 300; render(); };
+  KA.fcone = async function (b) {
+    var r = S.fc.data.rows[+b.dataset.i]; b.disabled = true;
+    try { var x = await fcFetch(r); P.download(x.bytes, x.file, x.mime); } catch (e) { P.toast((e.message || 'Nahi aayi') + ' - ' + r.what); }
+    b.disabled = false;
+  };
+  KA.fczip = async function (b) {
+    var f = S.fc, rows = b.dataset.k === 'sel' ? f.data.rows.filter(function (r, i) { return f.sel[i]; }) : fcRows();
+    if (!rows.length) return; if (S.fc.busy) return; S.fc.busy = true; var prog = $('#fcprog'), bad = [], part = 1, files = [], done = 0, STEP = 80;
+    var flush = function () { if (!files.length) return; var z = zipOf(files.concat(bad.length ? [{ name: 'NAHI_AAYI_files.txt', bytes: new TextEncoder().encode('Ye files Drive se nahi aa payi (hata di gayi ho sakti hain):\n' + bad.join('\n')) }] : [])); P.download(z, 'A2Z-files-bhag-' + part + '.zip', 'application/zip'); part++; files = []; };
+    for (var i = 0; i < rows.length; i++) {
+      if (prog) prog.textContent = 'Download ho raha hai: ' + (i + 1) + ' / ' + rows.length + ' (ZIP bhag ' + part + ')...';
+      try { var x = await fcFetch(rows[i]); files.push({ name: x.file, bytes: x.bytes }); done++; } catch (e) { bad.push(fcName(rows[i]) + ' : ' + (e.message || 'nahi aayi')); }
+      if (files.length >= STEP) flush();
+    }
+    flush(); S.fc.busy = false;
+    if (prog) prog.textContent = done + ' file ZIP me gayi' + (bad.length ? ', ' + bad.length + ' nahi aa payi (ZIP me NAHI_AAYI_files.txt me naam likhe hain)' : ' - koi file chhuti nahi') + '.';
+    if (!done && bad.length) { var z = zipOf([{ name: 'NAHI_AAYI_files.txt', bytes: new TextEncoder().encode(bad.join('\n')) }]); P.download(z, 'A2Z-files-nahi-aayi.zip', 'application/zip'); }
+  };
+  KA.fcxls = function () {
+    var rows = [['Tarikh', 'Kya', 'Kiska / kaun', 'Kaun si file']]; fcRows().forEach(function (r) { rows.push([r.date, r.label, r.owner, r.what]); });
+    xbook([{ name: 'Files ki list', rows: rows, title: 'A2Z files ki list', total: false }], 'A2Z-files-list');
+  };
+  /* ---------- Report / Excel files (mahine ke hisaab se) ek jagah ---------- */
+  var XL = [['xall', 'Sab kuch ek Excel me (poora mahina)', 'money'], ['xhazriall', 'Sabki hazri', 'hazri'], ['xpaid', 'Kise kitna chukaya', 'pay'], ['xexp', 'Kharch', 'money'], ['xext', 'Overtime / Bonus', 'ext'], ['xgst', 'GST register', 'gst'], ['xowners', 'Owners ka hissa', 'owners'], ['xledger', 'Party ka kul hisaab', 'parties'], ['xparties', 'Party list', 'parties'], ['xstafflist', 'Staff list', 'staff'], ['xcands', 'Candidates list', 'cands'], ['xsup', 'Supplier (site-wise)', 'sup'], ['xmach', 'Machine / Gaadi', 'machine'], ['xvisit', 'Marketing Diary', 'visit'], ['xmadv', 'Partner Advance', 'madv'], ['xonline', 'Online payment', 'online'], ['xkhoj', 'Khoj list', 'khoj'], ['xenq', 'Enquiry', 'enq'], ['xforms', 'Agreement forms ki list', 'agr'], ['xefund', 'Emergency Fund', 'efund'], ['xrates', 'Rate list', 'parties'], ['xsec', 'Suraksha alerts', 'sec']];
+  function xlView() {
+    var tabs = myTabs().map(function (t) { return t[0]; }), own = XL.filter(function (x) { return tabs.indexOf(x[2]) >= 0 && KA[x[0]]; });
+    if (!own.length) return '';
+    return '<h2 id="reportfiles">Report / Excel files: ' + esc(P.monthName(S.month)) + '</h2><div class="note">Upar ki patti se mahina badlein (purana bhi), phir neeche se wo Excel download karein. Invoice, ID card, Muster / Wage registers aur agreement ke print / PDF apne tab (Invoices, ID dekhein, upar Registers, Agreement) me hain; Auditor tab me tarikh-wise len-den ki Excel hai.</div><div class="card"><div class="row">' + own.map(function (x) { return '<button class="btn sm sec" data-act="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div></div>';
+  }
   V.reg = function () {
     var ps = S.data.parties || [], pid = S.regParty || (ps[0] && ps[0].id) || '', R = window.A2ZReg;
     var h = '<h2>Registers (Muster Roll / Wage Register / Wage Slip)</h2><div class="note">Contract Labour ke niyam ke hisaab ke registers, hazri aur hisaab se apne-aap bante hain. Upar se mahina chunein, party chunein, phir Print/PDF ya Excel dabayein. Badi company ka audit hone par yehi maange jate hain.</div>';
@@ -1222,7 +1360,7 @@
     h += '<p class="sm mu">' + esc(P.monthName(S.month)) + ' ke liye ' + b.rows.length + ' candidate.</p><div class="row"><button class="btn" data-act="regdo" data-id="muster">Muster Roll (print/PDF)</button><button class="btn" data-act="regdo" data-id="wage">Wage Register (print/PDF)</button><button class="btn" data-act="regdo" data-id="slips">Sabki Wage Slip (print/PDF)</button><button class="btn" data-act="regdo" data-id="stat">PF / ESIC statement</button></div><div class="row"><button class="btn sec" data-act="regxls" data-id="muster">Muster Roll Excel</button><button class="btn sec" data-act="regxls" data-id="wage">Wage Register Excel</button><button class="btn sec" data-act="regxls" data-id="stat">PF / ESIC Excel</button></div></div>';
     var miss = b.rows.filter(function (r) { return !r.c.uan; }).length;
     h += '<div class="card"><b>PF / ESIC jaankari:</b> ' + (b.rows.length - miss) + ' candidate ka UAN bhara hai, ' + miss + ' ka baaki hai. UAN / ESIC "Candidates" tab me har candidate ke form me bharein.</div>';
-    return h;
+    return h + fcView() + xlView();
   };
   V.agr = function () {
     var fm = S.frmMf || '', all = (ensureOld('forms', fm), allOf('forms')).filter(function (f) { return !fm || String(f.createdAt).slice(0, 7) === fm; }), fl = S.formF || 'all', sh = all.filter(function (f) { return fl === 'all' || f.status === fl; }), A = window.A2ZAgr;
@@ -1740,14 +1878,14 @@
   var ROLE_TABS = {
     site: ['dash', 'khoj', 'appr', 'staff', 'cands', 'machine', 'hazri', 'duty', 'scan', 'shift', 'work', 'sup', 'ids', 'ext', 'reg', 'agr', 'kit', 'help'],
     mkt: ['dash', 'khoj', 'visit', 'madv', 'enq', 'parties', 'kit', 'remind', 'prates', 'agr', 'help'],
-    bill: ['dash', 'master', 'khata', 'visit', 'madv', 'online', 'sbi', 'money', 'gst', 'inv', 'ext', 'pay', 'reg', 'owners', 'remind', 'machine', 'help']
+    bill: ['dash', 'audit', 'master', 'khata', 'visit', 'madv', 'online', 'sbi', 'money', 'gst', 'inv', 'ext', 'pay', 'reg', 'owners', 'remind', 'machine', 'help']
   };
   var ROLE_NAME = { site: 'Site prabandhan aur labour samanvay', mkt: 'Client marketing aur naye project', bill: 'Billing, GST aur accounting' };
   function myRole() { var r = S.data && S.data.role; return r && r !== 'owner' ? r : ''; }
   function myTabs() { var r = myRole(); return TABS.filter(function (t) { return r ? ROLE_TABS[r].indexOf(t[0]) >= 0 : true; }); }
   function keepScroll() { var e = $('#hzs'); S.hzKeep = e ? e.scrollLeft : null; }
   /* jin tab ka hisaab "Mahina" se chalta hai, unke upar saaf patti: kaun sa mahina dikh raha hai + pichhla / is mahine / agla */
-  var MONTH_TABS = { cands: 1, staff: 1, dash: 1, master: 1, hazri: 1, duty: 1, shift: 1, work: 1, pay: 1, sup: 1, money: 1, ext: 1, reg: 1, owners: 1, efund: 1, machine: 1, parties: 1 };
+  var MONTH_TABS = { /* audit ki apni tarikh hoti hai */ cands: 1, staff: 1, dash: 1, master: 1, hazri: 1, duty: 1, shift: 1, work: 1, pay: 1, sup: 1, money: 1, ext: 1, reg: 1, owners: 1, efund: 1, machine: 1, parties: 1 };
   /* purane mahine ka record server se mangakar list me jodna (invoices / forms): 10 saal purana bhi dikhe */
   function oldFetch(kind, m) {
     return api('POST', '/api/admin/' + kind + '-month', { month: m }).then(function (r) {
