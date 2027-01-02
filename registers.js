@@ -84,6 +84,24 @@
     var body = rows.slice(1).map(function (row) { return '<tr>' + row.map(function (v, k) { return '<td' + (k >= 4 ? ' class="n"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('');
     return '<div class="slip reg" id="regDoc">' + head('PF / ESIC STATEMENT', 'Challan ke liye taiyari', b) + '<div class="reg-sc"><table class="slip-tb reg-tb"><thead>' + th + '</thead><tbody>' + body + '</tbody></table></div><div class="slip-f">PF mazdoori me overtime nahi judta; ESIC kamai me overtime judta hai. Dar / seema CA se pakki karein. Ye statement hai, mazdoori se kata nahi gaya.</div>' + sign() + '</div>';
   }
+  /* ---------------- Niyukti Patra / Appointment Letter (nayi labour codes me har mazdoor ko dena zaroori bataya gaya hai) ---------------- */
+  function letterOne(b, r) {
+    var c = r.c, jd = c.joinDate ? c.joinDate : '', rate = money(r.rate);
+    return '<div class="slip wslip"><div class="slip-h"><div class="slip-firm"><b>' + FIRM + '</b><div>' + ADDR + '</div></div><div class="slip-t"><h1>APPOINTMENT LETTER</h1><div>Niyukti Patra</div></div></div>' +
+      '<table class="slip-meta"><tr><td>Name</td><td><b>' + esc(c.name) + '</b></td><td>Serial / ID</td><td>' + esc(c.serial || '') + '</td></tr><tr><td>Father / husband</td><td>' + esc(c.father || '–') + '</td><td>Mobile</td><td>' + esc(c.mobile || '') + '</td></tr>' +
+      '<tr><td>Designation / trade</td><td>' + esc(c.trade) + '</td><td>Date of joining</td><td>' + esc(jd || '–') + '</td></tr><tr><td>Place of work (principal employer)</td><td colspan="3">' + esc(b.party.name) + '</td></tr></table>' +
+      '<div class="letter"><p>Dear ' + esc(c.name) + ',</p><p>You are engaged by <b>' + FIRM + '</b> as a <b>' + esc(c.trade) + '</b> on contract basis to work at the site / establishment of <b>' + esc(b.party.name) + '</b>, on the following terms:</p><ol>' +
+      '<li><b>Wages:</b> Rs. ' + rate + ' per day of 8 hours. Wages will not be less than the minimum wages notified by the Government of Madhya Pradesh from time to time.</li>' +
+      '<li><b>Payment:</b> Wages are paid through bank transfer / cheque, on or before the 7th of the following month.</li>' +
+      '<li><b>Working hours:</b> 8 hours a day and 48 hours a week, with a weekly rest day. Work beyond this is overtime and is paid at double the normal rate of wages.</li>' +
+      '<li><b>Social security:</b> Provident Fund and ESI apply as per law where you are eligible. Your UAN / ESIC number: ' + esc(c.uan || '__________') + ' / ' + esc(c.esic || '__________') + '.</li>' +
+      '<li><b>Deductions:</b> Only those permitted by law (such as advance taken, PF / ESI) will be made, and shown on your wage slip.</li>' +
+      '<li><b>Conduct and safety:</b> You will follow site safety rules, use the safety equipment given and the lawful instructions of the site supervisor.</li>' +
+      '<li><b>Period:</b> This engagement lasts while the work at the above site continues, and can be ended by either side with reasonable notice.</li></ol>' +
+      '<p>Please sign below to confirm that you have read / been read these terms and received a copy.</p></div>' +
+      '<div class="slip-sign"><div><span></span>Worker signature / thumb impression<br>Date: ________</div><div><span></span>For ' + FIRM + '<br>Authorised signatory</div></div></div>';
+  }
+  function lettersHtml(b) { return '<div id="regDoc">' + (b.rows.map(function (r) { return letterOne(b, r); }).join('') || '<p>Koi candidate nahi</p>') + '</div>'; }
   function slipsHtml(b) { return '<div id="regDoc">' + (b.rows.map(function (r) { return slipOne(b, r); }).join('') || '<p>Koi candidate nahi</p>') + '</div>'; }
   function sign() { return '<div class="slip-sign"><div><span></span>Contractor / authorised signatory</div><div><span></span>Principal employer representative</div></div>'; }
 
@@ -100,5 +118,5 @@
       if (a && a.getAttribute('data-sl') === 'print') { document.body.classList.add('printing-slip'); window.print(); setTimeout(function () { document.body.classList.remove('printing-slip'); }, 600); }
     });
   }
-  window.A2ZReg = { build: build, musterRows: musterRows, wageRows: wageRows, musterHtml: musterHtml, wageHtml: wageHtml, statHtml: statHtml, statTable: statTable, slipsHtml: slipsHtml, open: open, label: label };
+  window.A2ZReg = { build: build, musterRows: musterRows, wageRows: wageRows, musterHtml: musterHtml, wageHtml: wageHtml, statHtml: statHtml, statTable: statTable, slipsHtml: slipsHtml, lettersHtml: lettersHtml, open: open, label: label };
 }());

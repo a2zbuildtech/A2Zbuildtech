@@ -9,7 +9,7 @@
   function invTable(list) {
     if (!list.length) return '<div class="card mu">Abhi koi invoice nahi.</div>';
     return '<div class="card scroll"><table><thead><tr><th>Invoice no.</th><th>Tarikh</th>' + (KIND === 'acct' ? '<th>Party</th>' : '') + '<th>Mahina</th><th class="n">Kul</th><th class="n">Mila</th><th class="n">Baaki</th><th>Halat</th><th></th></tr></thead><tbody>' + list.map(function (i) {
-      return '<tr><td><b>' + esc(i.no) + '</b></td><td>' + esc(P.dd(i.date)) + '</td>' + (KIND === 'acct' ? '<td>' + esc(i.partyName) + '</td>' : '') + '<td>' + esc(P.monthName(i.month)) + '</td><td class="n">' + inr(i.total) + '</td><td class="n">' + inr(i.paid) + '</td><td class="n">' + inr(i.status === 'cancelled' ? 0 : i.total - i.paid) + '</td><td>' + (i.status === 'cancelled' ? '<span class="pill bad">Cancel</span>' : pill(i.status)) + '</td><td><button class="btn sm sec" data-v="inv" data-id="' + esc(i.id) + '">Dekhein / PDF</button></td></tr>';
+      return '<tr><td><b>' + esc(i.no) + '</b></td><td>' + esc(P.dd(i.date)) + '</td>' + (KIND === 'acct' ? '<td>' + esc(i.partyName) + '</td>' : '') + '<td>' + esc(P.monthName(i.month)) + '</td><td class="n">' + inr(i.total) + '</td><td class="n">' + inr(i.paid) + '</td><td class="n">' + inr(i.status === 'cancelled' ? 0 : i.total - i.paid - (+i.tds || 0) - (+i.ret || 0)) + '</td><td>' + (i.status === 'cancelled' ? '<span class="pill bad">Cancel</span>' : pill(i.status)) + '</td><td><button class="btn sm sec" data-v="inv" data-id="' + esc(i.id) + '">Dekhein / PDF</button></td></tr>';
     }).join('') + '</tbody></table></div>';
   }
   function worksCard(d) {
