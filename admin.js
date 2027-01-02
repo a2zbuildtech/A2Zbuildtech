@@ -260,7 +260,9 @@
   V.online = function () {
     var Z = window.A2ZPay, rows = olRows(), sel = S.online.sel, chosen = rows.filter(function (r) { return sel[r.key]; });
     var tot = function (a) { return a.reduce(function (t, r) { return t + r.left; }, 0); };
+    var cm = String(S.data.today || '').slice(0, 7);
     var h = '<div class="row between"><h2>Online Payment: labour ko UPI / NEFT (' + P.monthName(S.month) + ')</h2></div>';
+    h += '<div class="card"><h3>Kis mahine ki payment list chahiye?</h3><div class="row"><label>Mahina chunein (purana bhi)<input type="month" data-invm value="' + esc(S.month) + '"></label></div><div class="note">Purane mahine (jaise Dec 2026) ki list dekhne ke liye mahina badlein. Neeche us mahine ke jin candidates ka paisa abhi baaki hai unki list, UPI link aur NEFT CSV/Excel file us hi mahine ke naam se banegi.' + (S.month < cm ? ' <b>Dhyan: ye purana mahina hai. "Chukaya" likhne par payment isi mahine ke hisaab me judegi (tarikh aaj ki rahegi).</b>' : '') + '</div></div>';
     h += '<div class="note">Website khud paisa nahi bhejti. UPI me har labour ke liye apne phone ka UPI app khulta hai (PIN aap khud daalte ho). NEFT me website ek file banati hai jo aap SBI net banking me upload karte ho. Paisa jaane ke baad yahan "Chukaya" likhna hai, tabhi hisaab me jayega.</div>';
     h += '<div class="cards">' + kpi('Abhi dena baaki (candidates)', inr(tot(rows))) + kpi('Dena wale', String(rows.length)) + kpi('UPI se de sakte', String(rows.filter(function (r) { return r.upiOk; }).length)) + kpi('NEFT se de sakte', String(rows.filter(function (r) { return r.bankOk; }).length)) + kpi('Detail adhoori', String(rows.filter(function (r) { return !r.upiOk && !r.bankOk; }).length), rows.some(function (r) { return !r.upiOk && !r.bankOk; }) ? 'bad' : '') + '</div>';
     if (!rows.length) return h + '<div class="note">Is mahine kisi candidate ka paisa baaki nahi hai (ya hisaab abhi bana nahi).</div>';
@@ -1885,7 +1887,7 @@
   function myTabs() { var r = myRole(); return TABS.filter(function (t) { return r ? ROLE_TABS[r].indexOf(t[0]) >= 0 : true; }); }
   function keepScroll() { var e = $('#hzs'); S.hzKeep = e ? e.scrollLeft : null; }
   /* jin tab ka hisaab "Mahina" se chalta hai, unke upar saaf patti: kaun sa mahina dikh raha hai + pichhla / is mahine / agla */
-  var MONTH_TABS = { /* audit ki apni tarikh hoti hai */ cands: 1, staff: 1, dash: 1, master: 1, hazri: 1, duty: 1, shift: 1, work: 1, pay: 1, sup: 1, money: 1, ext: 1, reg: 1, owners: 1, efund: 1, machine: 1, parties: 1 };
+  var MONTH_TABS = { /* audit ki apni tarikh hoti hai */ cands: 1, staff: 1, dash: 1, master: 1, hazri: 1, duty: 1, shift: 1, work: 1, pay: 1, sup: 1, money: 1, ext: 1, reg: 1, owners: 1, efund: 1, machine: 1, parties: 1, online: 1 };
   /* purane mahine ka record server se mangakar list me jodna (invoices / forms): 10 saal purana bhi dikhe */
   function oldFetch(kind, m) {
     return api('POST', '/api/admin/' + kind + '-month', { month: m }).then(function (r) {
